@@ -1,0 +1,259 @@
+@using System.Reflection
+@using ExcelNumberFormat
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<header class="site-header">
+    <h1>ExcelNumberFormat <span>playground</span></h1>
+    <p>ExcelNumberFormat is a formatting library used to format Values how Microsoft Excel does. It is used in libraries like <a href="https://xlibur.github.io/XLibur/">Xlibur</a>.</p>
+</header>
+
+<div class="layout">
+<aside class="sidebar" aria-labelledby="examples-heading">
+    <h2 id="examples-heading">Examples</h2>
+    @foreach (var group in Examples.All.GroupBy(e => e.Category))
+    {
+        <h3>@group.Key</h3>
+        <ul class="examples">
+            @foreach (var example in group)
+            {
+                <li>
+                    <button type="button" title="@example.Note" aria-current="@(IsLoaded(example) ? "true" : null)"
+                            class="@(IsLoaded(example) ? "active" : null)" @onclick="() => Load(example)">
+                        <span class="mono code">@example.Format</span>
+                        <span class="mono value">@example.Value</span>
+                    </button>
+                </li>
+            }
+        </ul>
+    }
+</aside>
+
+<main>
+    <section class="card" aria-labelledby="try-heading">
+        <h2 id="try-heading">Try it</h2>
+
+        <div class="fields">
+            <label class="wide">
+                <span>Format code</span>
+                <input class="mono" type="text" spellcheck="false" autocomplete="off" autocapitalize="off"
+                       @bind="format" @bind:event="oninput" @bind:after="Recompute" />
+            </label>
+            <label>
+                <span>Value type</span>
+                <select @bind="kind" @bind:after="Recompute">
+                    @foreach (var k in Enum.GetValues<ValueKind>())
+                    {
+                        <option value="@k">@(k == ValueKind.Duration ? "Duration" : k == ValueKind.DateTime ? "Date and time" : k.ToString())</option>
+                    }
+                </select>
+            </label>
+            <label>
+                <span>Value</span>
+                <input class="mono" type="text" spellcheck="false" autocomplete="off" placeholder="@ValueParser.Hint(kind)"
+                       @bind="raw" @bind:event="oninput" @bind:after="Recompute" />
+            </label>
+            <label>
+                <span>Culture</span>
+                <select @bind="cultureTag" @bind:after="Recompute">
+                    @foreach (var c in CultureChoice.All)
+                    {
+                        <option value="@c.Tag">@c.Label</option>
+                    }
+                </select>
+            </label>
+            <label class="check">
+                <input type="checkbox" @bind="date1904" @bind:after="Recompute" />
+                <span>1904 date system</span>
+            </label>
+        </div>
+
+        <div class="result-panel" aria-live="polite">
+            @if (outcome.Error.Length > 0)
+            {
+                <p class="error">@outcome.Error</p>
+            }
+            else
+            {
+                <output class="result mono">@(outcome.Result.Length == 0 ? "\u200B" : outcome.Result)</output>
+                @if (outcome.Result.Length == 0)
+                {
+                    <p class="muted">The result is an empty string.</p>
+                }
+            }
+            <div class="badges">
+                <span class="badge @(outcome.IsValid ? "ok" : "bad")">@(outcome.IsValid ? "Valid format" : "Invalid format")</span>
+                <span class="badge @(outcome.IsDateTime ? "on" : "off")">IsDateTimeFormat: @outcome.IsDateTime</span>
+                <span class="badge @(outcome.IsTimeSpan ? "on" : "off")">IsTimeSpanFormat: @outcome.IsTimeSpan</span>
+            </div>
+        </div>
+
+        @if (outcome.Sections is { } sections)
+        {
+            <h3>Sections</h3>
+            <p class="muted">The same format applied to a positive, negative, zero and text value.</p>
+            <dl class="sections">
+                @foreach (var s in sections)
+                {
+                    <div>
+                        <dt>@s.Label</dt>
+                        <dd class="mono">@s.Result</dd>
+                    </div>
+                }
+            </dl>
+        }
+
+        <div class="snippet-head">
+            <h3>C#</h3>
+            <div class="actions">
+                @if (outcome.Snippet.Length > 0)
+                {
+                    <button type="button" @onclick="CopySnippet">@(copied == Copied.Snippet ? "Copied" : "Copy code")</button>
+                }
+                <button type="button" @onclick="CopyLink">@(copied == Copied.Link ? "Copied" : "Copy link")</button>
+            </div>
+        </div>
+        @if (outcome.Snippet.Length > 0)
+        {
+            <pre class="snippet"><code>@outcome.Snippet</code></pre>
+        }
+    </section>
+
+</main>
+</div>
+
+<footer>
+    <p>
+        ExcelNumberFormat @version
+        &middot; <a href="https://github.com/XLibur/ExcelNumberFormat">GitHub</a>
+        &middot; <a href="https://www.nuget.org/packages/Xlibur.ExcelNumberFormat">NuGet</a>
+    </p>
+</footer>
+
+@code {
+    const string DefaultFormat = "#,##0.00";
+    const string DefaultValue = "1234.5678";
+
+    enum Copied { None, Snippet, Link }
+
+    record SectionRow(string Label, string Result);
+
+    record Outcome(
+        string Error, string Result, bool IsValid, bool IsDateTime, bool IsTimeSpan,
+        string Snippet, SectionRow[]? Sections);
+
+    static readonly string version = ReadVersion();
+
+    string format = DefaultFormat;
+    ValueKind kind = ValueKind.Number;
+    string raw = DefaultValue;
+    string cultureTag = "";
+    bool date1904;
+    Copied copied;
+    Outcome outcome = null!;
+
+    protected override void OnInitialized()
+    {
+        var query = ReadQuery();
+        if (query.TryGetValue("f", out var f))
+        {
+            format = f;
+            raw = query.GetValueOrDefault("v", "");
+            if (query.TryGetValue("k", out var k) && Enum.TryParse<ValueKind>(k, ignoreCase: true, out var parsed)
+                && Enum.IsDefined(parsed))
+            {
+                kind = parsed;
+            }
+            cultureTag = CultureChoice.Find(query.GetValueOrDefault("c")).Tag;
+            date1904 = query.GetValueOrDefault("d1904") is "1" or "true";
+        }
+        outcome = Evaluate();
+    }
+
+    Dictionary<string, string> ReadQuery()
+    {
+        var query = new Uri(Navigation.Uri).Query.TrimStart('?');
+        var result = new Dictionary<string, string>();
+        foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = pair.Split('=', 2);
+            result[Decode(parts[0])] = parts.Length > 1 ? Decode(parts[1]) : "";
+        }
+        return result;
+
+        static string Decode(string s) => Uri.UnescapeDataString(s.Replace('+', ' '));
+    }
+
+    void Recompute()
+    {
+        outcome = Evaluate();
+        copied = Copied.None;
+        Navigation.NavigateTo(
+            Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+            {
+                ["f"] = format,
+                ["k"] = kind.ToString().ToLowerInvariant(),
+                ["v"] = raw,
+                ["c"] = cultureTag.Length == 0 ? null : cultureTag,
+                ["d1904"] = date1904 ? "1" : null,
+            }),
+            new NavigationOptions { ReplaceHistoryEntry = true });
+    }
+
+    bool IsLoaded(Example example) =>
+        example.Kind == kind && example.Format == format && example.Value == raw;
+
+    void Load(Example example)
+    {
+        format = example.Format;
+        kind = example.Kind;
+        raw = example.Value;
+        Recompute();
+    }
+
+    Outcome Evaluate()
+    {
+        var number = new NumberFormat(format);
+        var culture = CultureChoice.Find(cultureTag);
+        var info = culture.Culture;
+
+        if (!ValueParser.TryParseValue(kind, raw, out var value, out var error))
+        {
+            return new Outcome(error, "", number.IsValid, number.IsDateTimeFormat, number.IsTimeSpanFormat,
+                "", null);
+        }
+
+        SectionRow[]? sections = kind == ValueKind.Number
+            ? new (string Label, object Value)[] { ("Positive", 1234.5), ("Negative", -1234.5), ("Zero", 0d), ("Text", "text") }
+                .Select(s => new SectionRow(s.Label, number.Format(s.Value, info, date1904)))
+                .ToArray()
+            : null;
+
+        return new Outcome("", number.Format(value, info, date1904), number.IsValid, number.IsDateTimeFormat,
+            number.IsTimeSpanFormat, Snippet.Build(format, value, culture, date1904), sections);
+    }
+
+    Task CopySnippet() => CopyToClipboard(outcome.Snippet, Copied.Snippet);
+
+    Task CopyLink() => CopyToClipboard(Navigation.Uri, Copied.Link);
+
+    async Task CopyToClipboard(string text, Copied what)
+    {
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", text);
+        copied = what;
+        StateHasChanged();
+        await Task.Delay(1500);
+        if (copied == what)
+        {
+            copied = Copied.None;
+            StateHasChanged();
+        }
+    }
+
+    static string ReadVersion()
+    {
+        var info = typeof(NumberFormat).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        var plus = info?.IndexOf('+') ?? -1;
+        return plus >= 0 ? info![..plus] : info ?? "";
+    }
+}

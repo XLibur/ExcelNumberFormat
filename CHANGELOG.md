@@ -11,6 +11,10 @@
 
 ## Unreleased
 
+### ✨ New Features
+
+- **A playground runs in the browser.** Try a format code, a value and a culture at <https://xlibur.github.io/ExcelNumberFormat/>.
+
 ### 🐛 Bug Fixes
 
 - **A negative number's minus sign follows Excel's rule, not the section's position.** A section with a condition hid the sign whatever the condition was. Now it hides the sign only when no number of 0 or more can meet the condition, so -0.25 with `[<=0]0.00` is `-0.25` and with `[<0]0.00` is `0.25`. A second section without a condition keeps the sign after a first section with `=`, or with an operand above 0, so -2 with `[>5]0.00;0.00` is `-2.00`. A trailing `@` section does not count as a number section, so `[<0]0;@` shows -3 as `-3`. A number that misses the condition of a lone section is shown as General, so -0.25 with `[<-0.5]0.00` is `0.25`. A number that rounds to zero has no sign: -0.25 with `0` is `0`. A section of only literal text shows the sign: -2 with `"lit"` is `-lit`. A `General` section that hides the sign now hides it too: -2 with `0;General` is `2` ([XLibur/ExcelNumberFormat#31](https://github.com/XLibur/ExcelNumberFormat/issues/31)).
