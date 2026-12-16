@@ -163,6 +163,16 @@ namespace ExcelNumberFormat.Tests
         [Arguments(-0.05, "0.0", "-0.1")]
         [Arguments(-0.25, "#.#", "-.3")]
         [Arguments(-0.01, "# ?/?", "-0    ")]
+        [Arguments(-0.01, "?/8", "0/8")]
+        [Arguments(-0.0001, "0/8", "0/8")]
+        [Arguments(-0.01, "??/16", " 0/16")]
+        [Arguments(-0.07, "?/?", "0/1")]
+        [Arguments(-1E-10, "??/??", " 0/1 ")]
+        [Arguments(-0.06, "\"a\"?/8", "a0/8")]
+        [Arguments(-0.06, "?/8 \"x\"", "0/8 x")]
+        [Arguments(-0.07, "?/8", "-1/8")]
+        [Arguments(-1.01, "?/8", "-8/8")]
+        [Arguments(-0.01, "# ?/8", "-0    ")]
         [Arguments(-1E-9, "hh:mm:ss", "-00:00:00")]
         public async Task RoundedToZero(double value, string format, string expected)
         {
