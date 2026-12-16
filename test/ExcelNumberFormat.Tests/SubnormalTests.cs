@@ -1,4 +1,5 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using static ExcelNumberFormat.Tests.FormatHelper;
@@ -45,6 +46,17 @@ namespace ExcelNumberFormat.Tests
         public async Task SmallestNormalIsNotZero(double value, string format, string expected)
         {
             await Test(value, format, expected, isDate1904: false);
+        }
+
+        // No section takes 0 here, so the library prints the value itself, where Excel shows #####
+        [Test]
+        [Arguments(5E-324, "[>0]0;[<0]0")]
+        [Arguments(-7.887E-320, "[>0]0;[<0]0;@")]
+        public async Task SubnormalWithoutASectionIsZero(double value, string format)
+        {
+            var numberFormat = new NumberFormat(format);
+            await Assert.That(numberFormat.Format(value, CultureInfo.InvariantCulture)).IsEqualTo("0");
+            await Assert.That(numberFormat.Format((object)value, CultureInfo.InvariantCulture)).IsEqualTo("0");
         }
     }
 }
