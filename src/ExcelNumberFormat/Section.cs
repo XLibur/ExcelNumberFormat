@@ -12,6 +12,11 @@ namespace ExcelNumberFormat
 
         public Condition Condition { get; set; }
 
+        /// <summary>
+        /// Whether a negative number shows here without its minus sign. Set by the parser, as it depends on the other sections.
+        /// </summary>
+        public bool HidesSign { get; set; }
+
         public ExponentialSection Exponential { get; set; }
 
         public FractionSection Fraction { get; set; }

@@ -23,14 +23,17 @@ namespace ExcelNumberFormat
                     if (value.IsNegative && (isDate1904 || node.Type == SectionType.Duration))
                     {
                         var magnitude = FormatDateOrDuration(value.Negate(), node, culture, isDate1904);
-                        return HidesSign(node) ? magnitude : "-" + magnitude;
+                        return node.HidesSign ? magnitude : "-" + magnitude;
                     }
 
                     return FormatDateOrDuration(value, node, culture, isDate1904);
 
                 case SectionType.General:
                 case SectionType.Text:
-                    return FormatGeneralText(value.ToString(culture), node.GeneralTextDateDurationParts);
+                    var shown = node.HidesSign && value.IsNegative ? value.Negate() : value;
+                    var text = FormatGeneralText(shown.ToString(culture), node.GeneralTextDateDurationParts);
+                    // A section of only literal text, or an empty one, still shows the minus sign of a negative number
+                    return shown.IsNegative && node.Type == SectionType.Text && !Evaluator.IsTextPlaceholderSection(node) ? "-" + text : text;
 
                 case SectionType.Exponential:
                     return FormatExponential(ToDoubleHidingSign(value, node, culture), node, culture);
@@ -180,18 +183,12 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Converts the value to a double. The sign is hidden in the second section and in a conditional first section,
-        /// where the format itself decides how a negative number is shown.
+        /// Converts the value to a double, without its sign in a section that hides it.
         /// </summary>
         static double ToDoubleHidingSign(FormatValue value, Section node, CultureInfo culture)
         {
             var number = value.ToDouble(culture);
-            return HidesSign(node) ? Math.Abs(number) : number;
-        }
-
-        static bool HidesSign(Section node)
-        {
-            return (node.SectionIndex == 0 && node.Condition != null) || node.SectionIndex == 1;
+            return node.HidesSign ? Math.Abs(number) : number;
         }
 
         static string FormatGeneralText(string text, List<string> tokens)
@@ -485,7 +482,8 @@ namespace ExcelNumberFormat
             var thousandsString = decimalPoint < 0 ? valueString : valueString.Substring(0, decimalPoint);
             var decimalString = decimalPoint < 0 ? "" : valueString.Substring(decimalPoint + 1).TrimEnd('0');
 
-            if (value < 0)
+            // A number that rounds to zero has no sign
+            if (value < 0 && valueString.AsSpan().IndexOfAnyInRange('1', '9') >= 0)
             {
                 result.Append("-");
             }
