@@ -777,7 +777,8 @@ namespace ExcelNumberFormat
 
             var result = StringBuilderCache.Acquire();
 
-            if (sign)
+            // Without an integer part, a fraction that rounds to 0/8 has no sign. With one, -0.01 with "# ?/8" keeps it.
+            if (sign && (format.Fraction.IntegerPart != null || numerator != 0))
                 result.Append("-");
 
             // Print integer part with significant zero if fraction part is hidden
