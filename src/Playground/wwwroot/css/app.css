@@ -41,11 +41,30 @@ a { color: var(--accent); }
 
 .mono, code, pre, input.mono, output.mono { font-family: var(--mono); }
 
-.site-header, main, footer {
-    max-width: 62rem;
+.site-header, .layout, footer {
+    max-width: 82rem;
     margin: 0 auto;
     padding: 0 1rem;
 }
+
+.layout {
+    display: grid;
+    grid-template-columns: 18rem minmax(0, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+}
+
+.sidebar {
+    overflow-y: auto;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    padding: 1rem 0.75rem;
+}
+
+.sidebar h2 { margin: 0 0.25rem 0.5rem; }
+.sidebar h3 { margin: 1rem 0.25rem 0.35rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.sidebar h2 + h3 { margin-top: 0.5rem; }
 
 .site-header { padding-top: 2rem; }
 .site-header h1 { margin: 0; font-size: 1.75rem; }
@@ -159,21 +178,39 @@ button:hover { border-color: var(--accent); }
     font-size: 0.9rem;
 }
 
-.examples { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.examples { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.15rem; }
 
 .examples button {
     display: flex;
+    width: 100%;
     flex-direction: column;
     align-items: flex-start;
     text-align: left;
-    padding: 0.4rem 0.7rem;
-    max-width: 100%;
+    padding: 0.35rem 0.5rem;
+    border-color: transparent;
+    background: transparent;
 }
 
-.examples .code { font-size: 0.95rem; overflow-wrap: anywhere; }
-.examples .value { font-size: 0.8rem; color: var(--muted); }
+.examples button:hover { border-color: var(--border); background: var(--code-bg); }
+.examples button.active { border-color: var(--accent); background: var(--code-bg); }
+.examples .code { font-size: 0.8rem; overflow-wrap: anywhere; }
+.examples .value { font-size: 0.7rem; color: var(--muted); overflow-wrap: anywhere; }
 
 footer { padding-bottom: 2rem; color: var(--muted); font-size: 0.9rem; text-align: center; }
+
+@media (min-width: 52.01rem) {
+    #app { display: flex; flex-direction: column; height: 100dvh; }
+    .site-header, footer { width: 100%; flex: none; }
+    .layout { width: 100%; flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+    .sidebar, main { max-height: 100%; overflow-y: auto; }
+    main { padding-right: 0.25rem; }
+    footer { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+}
+
+@media (max-width: 52rem) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .sidebar { max-height: 18rem; }
+}
 
 @media (max-width: 30rem) {
     .result { font-size: 1.4rem; }

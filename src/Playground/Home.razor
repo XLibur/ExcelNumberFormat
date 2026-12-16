@@ -5,8 +5,29 @@
 
 <header class="site-header">
     <h1>ExcelNumberFormat <span>playground</span></h1>
-    <p>Type an Excel number format code and a value. The library formats it in your browser, with no server involved.</p>
+    <p>ExcelNumberFormat is a formatting library used to format Values how Microsoft Excel does. It is used in libraries like <a href="https://xlibur.github.io/XLibur/">Xlibur</a>.</p>
 </header>
+
+<div class="layout">
+<aside class="sidebar" aria-labelledby="examples-heading">
+    <h2 id="examples-heading">Examples</h2>
+    @foreach (var group in Examples.All.GroupBy(e => e.Category))
+    {
+        <h3>@group.Key</h3>
+        <ul class="examples">
+            @foreach (var example in group)
+            {
+                <li>
+                    <button type="button" title="@example.Note" aria-current="@(IsLoaded(example) ? "true" : null)"
+                            class="@(IsLoaded(example) ? "active" : null)" @onclick="() => Load(example)">
+                        <span class="mono code">@example.Format</span>
+                        <span class="mono value">@example.Value</span>
+                    </button>
+                </li>
+            }
+        </ul>
+    }
+</aside>
 
 <main>
     <section class="card" aria-labelledby="try-heading">
@@ -98,25 +119,8 @@
         }
     </section>
 
-    <section class="card" aria-labelledby="examples-heading">
-        <h2 id="examples-heading">Examples</h2>
-        @foreach (var group in Examples.All.GroupBy(e => e.Category))
-        {
-            <h3>@group.Key</h3>
-            <ul class="examples">
-                @foreach (var example in group)
-                {
-                    <li>
-                        <button type="button" title="@example.Note" @onclick="() => Load(example)">
-                            <span class="mono code">@example.Format</span>
-                            <span class="mono value">@example.Value</span>
-                        </button>
-                    </li>
-                }
-            </ul>
-        }
-    </section>
 </main>
+</div>
 
 <footer>
     <p>
@@ -195,6 +199,9 @@
             }),
             new NavigationOptions { ReplaceHistoryEntry = true });
     }
+
+    bool IsLoaded(Example example) =>
+        example.Kind == kind && example.Format == format && example.Value == raw;
 
     void Load(Example example)
     {
