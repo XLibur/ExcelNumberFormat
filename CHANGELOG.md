@@ -10,6 +10,11 @@
 
 ## Unreleased
 
+### 🐛 Bug Fixes
+
+- **A time is rounded to the nearest second.** A format without fractions of a second cut the time down: 0.7601 with `hh:mm:ss` showed `18:14:32`. It now shows `18:14:33`, as Excel does, and the carry reaches the minutes, hours and day, so 0.999995 with `yyyy-mm-dd` is `1900-01-01`. Elapsed tokens round the same way, so `[ss]` shows `03` for 2.5 seconds ([XLibur/XLibur#1276](https://github.com/XLibur/XLibur/issues/1276)).
+- **A negative date or time shows its sign as a number does.** It showed a calendar day before 1904, or kept its minus sign in a section for negative numbers. Now it shows the date or time of its magnitude, with a minus sign only where a number section would show one: -1 in the 1904 date system is `-1904-01-02` with `yyyy-mm-dd` and `1904-01-02` with `0;yyyy-mm-dd`. A last section with `@` is only for text, so `0.00;@` shows -1.5 as `-1.50` ([XLibur/ExcelNumberFormat#30](https://github.com/XLibur/ExcelNumberFormat/issues/30)).
+
 ## v1.2.3 - 2026-10-31
 
 ### 🐛 Bug Fixes
