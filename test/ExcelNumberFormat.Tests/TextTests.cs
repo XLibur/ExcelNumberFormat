@@ -23,5 +23,23 @@ namespace ExcelNumberFormat.Tests
             await Test("abc", "0;-0;0", "abc");
             await Test("abc", "0.00", "abc");
         }
+
+        // Excel ignores a lone text section for a number and shows the number as General
+        [Test]
+        [Arguments(-5.0, "\"a\"@", "-5")]
+        [Arguments(5.0, "@\"a\"", "5")]
+        [Arguments(5.0, "\"a\"@\"b\"", "5")]
+        [Arguments(-5.0, "[Red]\"a\"@", "-5")]
+        [Arguments(5.0, "\\a@", "5")]
+        [Arguments(5.0, "\"a\" @", "5")]
+        [Arguments(-5.0, "@@", "-5")]
+        [Arguments(5.0, "[$€-x-euro2]@", "5")]
+        [Arguments(0.0, "\"a\"@", "0")]
+        [Arguments(3.14159265358979, "\"a\"@", "3.141592654")]
+        [Arguments(-123456789012.0, "\"a\"@\"b\"", "-1.23457E+11")]
+        public async Task NumberInLoneTextSectionShowsGeneral(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }

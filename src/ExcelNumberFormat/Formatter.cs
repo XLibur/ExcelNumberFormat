@@ -30,6 +30,10 @@ namespace ExcelNumberFormat
 
                 case SectionType.General:
                 case SectionType.Text:
+                    // A number reaches a text section only when it is the lone section, and Excel then ignores the section
+                    if (node.Type == SectionType.Text && value.Kind == FormatValueKind.Number && Evaluator.IsTextPlaceholderSection(node))
+                        return value.ToString(culture);
+
                     if (node.Type == SectionType.Text && !Evaluator.IsTextPlaceholderSection(node))
                     {
                         // A section of only literal text, or an empty one, shows a minus sign where a number section would
