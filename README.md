@@ -9,6 +9,10 @@ ExcelNumberFormat
 >
 > Credit to the original author, [@andersnm](https://github.com/andersnm), who wrote the library this is built on. The original copyright and MIT license are kept in [LICENSE](LICENSE).
 
+## Try it in your browser
+
+The [playground](https://xlibur.github.io/ExcelNumberFormat/) runs the library in WebAssembly. Enter a format code and a value, pick a culture, and see the result and the C# call that produces it. A link reproduces your input.
+
 ## Install via NuGet
 
 If you want to include ExcelNumberFormat in your project, you can [install it directly from NuGet](https://www.nuget.org/packages/Xlibur.ExcelNumberFormat)
