@@ -783,7 +783,16 @@ namespace ExcelNumberFormat
 
             // Print integer part with significant zero if fraction part is hidden
             if (format.Fraction.IntegerPart != null)
+            {
                 FormatThousands(integral.ToString("F0", CultureInfo.InvariantCulture), false, hideFraction, format.Fraction.IntegerPart, culture, result);
+
+                // When the integer part prints no digit, Excel drops the literals after it, or blanks them if a ? pads the integer or starts the numerator
+                var integerSuffix = GetLiterals(format.Fraction.IntegerSuffix);
+                if (hideFraction || integral != 0 || GetZeroCount(format.Fraction.IntegerPart) != 0)
+                    result.Append(integerSuffix);
+                else if (format.Fraction.IntegerPart.Contains("?") || format.Fraction.Numerator.Find(Token.IsPlaceholder) == "?")
+                    result.Append(' ', integerSuffix.Length);
+            }
 
             var numeratorString = Math.Abs(numerator).ToString("F0", CultureInfo.InvariantCulture);
             var denominatorString = denominator.ToString("F0", CultureInfo.InvariantCulture);
@@ -961,6 +970,14 @@ namespace ExcelNumberFormat
                 }
             }
             return counter;
+        }
+
+        static string GetLiterals(List<string> tokens)
+        {
+            var result = new StringBuilder();
+            foreach (var token in tokens)
+                FormatLiteral(token, result);
+            return result.ToString();
         }
 
         static void FormatLiteral(string token, StringBuilder result)
