@@ -11,6 +11,8 @@
 
 ## Unreleased
 
+- **A playground runs in the browser.** Try a format code, a value and a culture at <https://xlibur.github.io/ExcelNumberFormat/>.
+
 ## v1.2.4 - 2026-12-16
 
 ### 🐛 Bug Fixes
