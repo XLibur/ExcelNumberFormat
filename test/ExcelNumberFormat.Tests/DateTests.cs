@@ -156,6 +156,7 @@ namespace ExcelNumberFormat.Tests
             await Test(2.5 / 86400, "[ss]", "03");
             await Test(1 + 2.5 / 86400, "[ss]", "86403");
             await Test(16831.058039430554, "[s]", "1454203415");
+            await Test(1442096.9350058436, "[s]", "124597175185");
 
             // The carry reaches the minutes, the hours and the day
             await Test(3599.5 / 86400, "hh:mm:ss", "01:00:00");
