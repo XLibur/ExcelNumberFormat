@@ -782,16 +782,18 @@ namespace ExcelNumberFormat
                 result.Append("-");
 
             // Print integer part with significant zero if fraction part is hidden
+            var integerSuffix = string.Empty;
             if (format.Fraction.IntegerPart != null)
             {
                 FormatThousands(integral.ToString("F0", CultureInfo.InvariantCulture), false, hideFraction, format.Fraction.IntegerPart, culture, result);
 
                 // When the integer part prints no digit, Excel drops the literals after it, or blanks them if a ? pads the integer or starts the numerator
-                var integerSuffix = GetLiterals(format.Fraction.IntegerSuffix);
-                if (hideFraction || integral != 0 || GetZeroCount(format.Fraction.IntegerPart) != 0)
-                    result.Append(integerSuffix);
-                else if (format.Fraction.IntegerPart.Contains("?") || format.Fraction.Numerator.Find(Token.IsPlaceholder) == "?")
-                    result.Append(' ', integerSuffix.Length);
+                integerSuffix = GetLiterals(format.Fraction.IntegerSuffix);
+                if (!hideFraction && integral == 0 && GetZeroCount(format.Fraction.IntegerPart) == 0)
+                {
+                    var blank = format.Fraction.IntegerPart.Contains("?") || format.Fraction.Numerator.Find(Token.IsPlaceholder) == "?";
+                    integerSuffix = blank ? new string(' ', integerSuffix.Length) : string.Empty;
+                }
             }
 
             var numeratorString = Math.Abs(numerator).ToString("F0", CultureInfo.InvariantCulture);
@@ -815,9 +817,16 @@ namespace ExcelNumberFormat
                 FormatThousands("", false, false, format.Fraction.DenominatorSuffix, culture, fraction);
 
             if (hideFraction)
-                result.Append(new string(' ', fraction.ToString().Length));
+            {
+                // Excel blanks a hidden fraction and the literals before it, or drops them when no ? would pad them
+                if (format.Fraction.IntegerPart.Contains("?") || format.Fraction.Numerator.Contains("?") || format.Fraction.Denominator.Contains("?"))
+                    result.Append(' ', integerSuffix.Length + fraction.Length);
+            }
             else
-                result.Append(fraction.ToString());
+            {
+                result.Append(integerSuffix);
+                result.Append(fraction);
+            }
 
             if (format.Fraction.FractionSuffix != null)
                 FormatThousands("", false, false, format.Fraction.FractionSuffix, culture, result);
