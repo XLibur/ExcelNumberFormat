@@ -109,6 +109,33 @@ namespace ExcelNumberFormat.Tests
             await Test(value, format, expected, true);
         }
 
+        // A lone conditional General section with a literal acts as if it ended with ";General", as a number section does.
+        // A bare General section, with only a color or a condition, does not
+        [Test]
+        [Arguments(-2.0, "[<0]\"a\"General", "a2")]
+        [Arguments(-2.0, "[<0]General\"a\"", "2a")]
+        [Arguments(-2.0, "[<0]\\aGeneral", "a2")]
+        [Arguments(-2.0, "[<0]\" \"General", " 2")]
+        [Arguments(-2.0, "[<0]General ", "2 ")]
+        [Arguments(-2.0, "[<0][$€-x-euro2]General", "€2")]
+        [Arguments(-2.0, "[<0][$-409]General", "2")]
+        [Arguments(-2.0, "[<0]\"\"General", "2")]
+        [Arguments(-2.0, "[<-1]\"a\"General", "a2")]
+        [Arguments(-2.0, "[=-2]\"a\"General", "a2")]
+        [Arguments(-2.0, "[<0]\"a\"General\"b\"", "a2b")]
+        [Arguments(-2.0, "[<=0]\"a\"General", "-a2")]
+        [Arguments(-2.0, "[<1]\"a\"General", "-a2")]
+        [Arguments(-2.0, "[<0][Red]General", "-2")]
+        [Arguments(-2.0, "[<-1]General", "-2")]
+        [Arguments(2.0, "[<0]\"a\"General", "2")]
+        [Arguments(2.0, "[<0][$-409]General", "2")]
+        [Arguments(-0.5, "[<-1]\"a\"General", "0.5")]
+        [Arguments(-0.5, "[=-2]\"a\"General", "-0.5")]
+        public async Task LoneConditionalGeneralWithLiteral(double value, string format, string expected)
+        {
+            await Test(value, format, expected, true);
+        }
+
         // The minus sign goes before the whole General section, its literals included
         [Test]
         [Arguments(-5.0, "\"a\"General", "-a5")]
