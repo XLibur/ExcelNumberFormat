@@ -43,7 +43,7 @@ namespace ExcelNumberFormat
 
         public TimeSpan TimeSpan => new TimeSpan(ticks);
 
-        public static FormatValue FromDouble(double value) => new FormatValue(FormatValueKind.Number, number: value);
+        public static FormatValue FromDouble(double value) => new FormatValue(FormatValueKind.Number, number: CompatibleConvert.FlushSubnormal(value));
 
         public static FormatValue FromDateTime(DateTime value) => new FormatValue(FormatValueKind.DateTime, ticks: value.Ticks, dateKind: value.Kind);
 
