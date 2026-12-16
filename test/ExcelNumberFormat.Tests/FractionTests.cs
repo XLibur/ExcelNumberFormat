@@ -235,5 +235,29 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(-0.01, "# #/#", "-0")]
+        [Arguments(0.0, "# #/#", "0")]
+        [Arguments(-0.99, "# #/#", "-1")]
+        [Arguments(-12345.001, "# #/#", "-12345")]
+        [Arguments(2.0, "# #/8", "2")]
+        [Arguments(0.0, "# ##/16", "0")]
+        [Arguments(0.0, "0 #/#", "0")]
+        [Arguments(2.0, "# #/# \"x\"", "2 x")]
+        [Arguments(0.0, "# \"and\" #/#", "0")]
+        [Arguments(-0.01, "# ?/?", "-0    ")]
+        [Arguments(0.0, "# #/?", "0    ")]
+        [Arguments(0.0, "# ?/#", "0    ")]
+        [Arguments(0.0, "? #/#", "0    ")]
+        [Arguments(0.0, "# \"and\" ?/?", "0        ")]
+        [Arguments(2.0, "# \"x\" ?/8", "2      ")]
+        [Arguments(0.0, "? \"and\" #/#", "0        ")]
+        [Arguments(0.0, "\"a\"# #/8", "a0")]
+        public async Task HiddenFraction(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
