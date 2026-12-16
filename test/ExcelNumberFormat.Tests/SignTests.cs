@@ -91,11 +91,38 @@ namespace ExcelNumberFormat.Tests
             await Test(value, format, expected, true);
         }
 
-        // A General section with a condition keeps the sign
+        // A General first section with a condition hides the sign by the same rule as any other first section
         [Test]
         [Arguments(-2.0, "[<0]General", "-2")]
         [Arguments(-2.0, "[<1]General", "-2")]
-        public async Task ConditionalGeneralKeepsTheSign(double value, string format, string expected)
+        [Arguments(-2.0, "[<0]General;0", "2")]
+        [Arguments(-2.0, "[<-1]General;0", "2")]
+        [Arguments(-2.0, "[<0]General;0;0", "2")]
+        [Arguments(-2.0, "[<0]General;[>5]0", "2")]
+        [Arguments(-2.0, "[<1]General;0", "-2")]
+        [Arguments(-2.0, "[<0]General;@", "-2")]
+        [Arguments(-2.0, "[<=0]General;0", "-2")]
+        [Arguments(-2.0, "[<0]0;General", "2")]
+        [Arguments(-5.0, "[<0]\"a\"General;0", "a5")]
+        public async Task ConditionalGeneral(double value, string format, string expected)
+        {
+            await Test(value, format, expected, true);
+        }
+
+        // The minus sign goes before the whole General section, its literals included
+        [Test]
+        [Arguments(-5.0, "\"a\"General", "-a5")]
+        [Arguments(-5.0, "General\"a\"", "-5a")]
+        [Arguments(-5.0, "\"a\"General\"b\"", "-a5b")]
+        [Arguments(-5.0, "[Red]\"a\"General", "-a5")]
+        [Arguments(-5.0, "\"a\" General", "-a 5")]
+        [Arguments(-5.0, "\\aGeneral", "-a5")]
+        [Arguments(-5.0, "[$€-x-euro2]General", "-€5")]
+        [Arguments(-0.002368494, "\"a\"General", "-a0.002368494")]
+        [Arguments(-123456789012.0, "\"a\"General", "-a1.23457E+11")]
+        [Arguments(-5.0, "\"a\"General;\"b\"General", "b5")]
+        [Arguments(-5.0, "0;\"a\"General", "a5")]
+        public async Task SignBeforeGeneralLiterals(double value, string format, string expected)
         {
             await Test(value, format, expected, true);
         }

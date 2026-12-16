@@ -54,8 +54,7 @@ namespace ExcelNumberFormat
             switch (index)
             {
                 case 0:
-                    return section.Condition != null && section.Condition.OnlyNegativesMeet
-                        && section.Type != SectionType.General && Evaluator.NumberSectionCount(sections) > 1;
+                    return section.Condition != null && section.Condition.OnlyNegativesMeet && Evaluator.NumberSectionCount(sections) > 1;
                 case 1:
                     if (section.Condition != null)
                         return section.Condition.OnlyNegativesMeet;
