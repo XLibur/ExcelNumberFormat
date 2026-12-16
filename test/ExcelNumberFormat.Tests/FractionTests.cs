@@ -210,5 +210,30 @@ namespace ExcelNumberFormat.Tests
             await Test(-2147483649.5, "# ?/?", "-2147483649 1/2");
             await Test(1e15, "# ?/?", "1000000000000000    ");
         }
+
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(-0.01, "# 0/8", "-0/8")]
+        [Arguments(-0.5, "# 0/8", "-4/8")]
+        [Arguments(0.07, "# 0/8", "1/8")]
+        [Arguments(-0.49, "# 0/0", "-1/2")]
+        [Arguments(0.0, "# 0/0", "0/1")]
+        [Arguments(-0.124, "# #/#", "-1/8")]
+        [Arguments(0.5, "# #/8", "4/8")]
+        [Arguments(0.5, "# 00/16", "08/16")]
+        [Arguments(0.5, "# #?/?", "1/2")]
+        [Arguments(0.5, "# ?#/?", "  1/2")]
+        [Arguments(0.5, "# ?/8", " 4/8")]
+        [Arguments(0.5, "# \"and\" #/#", "1/2")]
+        [Arguments(0.5, "# \"and\" ?/?", "     1/2")]
+        [Arguments(0.5, "? \"and\" #/#", "      1/2")]
+        [Arguments(-0.5, "\"a\"# #/8", "-a4/8")]
+        [Arguments(0.5, "#_)#/#", "1/2")]
+        [Arguments(0.5, "0 #/#", "0 1/2")]
+        [Arguments(1.75, "# \"and\" #/8", "1 and 6/8")]
+        public async Task FractionWithEmptyIntegerPart(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
