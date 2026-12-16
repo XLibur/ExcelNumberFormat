@@ -30,10 +30,15 @@ namespace ExcelNumberFormat
 
                 case SectionType.General:
                 case SectionType.Text:
+                    if (node.Type == SectionType.Text && !Evaluator.IsTextPlaceholderSection(node))
+                    {
+                        // A section of only literal text, or an empty one, shows a minus sign where a number section would
+                        var literal = FormatGeneralText(string.Empty, node.GeneralTextDateDurationParts);
+                        return value.IsNegative && !node.HidesSign ? "-" + literal : literal;
+                    }
+
                     var shown = node.HidesSign && value.IsNegative ? value.Negate() : value;
-                    var text = FormatGeneralText(shown.ToString(culture), node.GeneralTextDateDurationParts);
-                    // A section of only literal text, or an empty one, still shows the minus sign of a negative number
-                    return shown.IsNegative && node.Type == SectionType.Text && !Evaluator.IsTextPlaceholderSection(node) ? "-" + text : text;
+                    return FormatGeneralText(shown.ToString(culture), node.GeneralTextDateDurationParts);
 
                 case SectionType.Exponential:
                     return FormatExponential(ToDoubleHidingSign(value, node, culture), node, culture);
@@ -482,8 +487,8 @@ namespace ExcelNumberFormat
             var thousandsString = decimalPoint < 0 ? valueString : valueString.Substring(0, decimalPoint);
             var decimalString = decimalPoint < 0 ? "" : valueString.Substring(decimalPoint + 1).TrimEnd('0');
 
-            // A number that rounds to zero has no sign
-            if (value < 0 && valueString.AsSpan().IndexOfAnyInRange('1', '9') >= 0)
+            // A number that rounds to zero has no sign. Scaling can overflow a finite number, and infinity keeps it.
+            if (value < 0 && (double.IsInfinity(value) || valueString.AsSpan().IndexOfAnyInRange('1', '9') >= 0))
             {
                 result.Append("-");
             }

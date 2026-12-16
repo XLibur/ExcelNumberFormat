@@ -319,6 +319,8 @@ namespace ExcelNumberFormat.Tests
             await Test(double.NaN, "0.00", "NaN");
             await Test(double.PositiveInfinity, "#,##0.00", "Infinity");
             await Test(double.NegativeInfinity, "0.0", "-Infinity");
+            // Scaling a finite number can overflow, and the result keeps its sign
+            await Test(-double.MaxValue, "0%", "-Infinity%");
             await Test(double.NaN, "0%", "NaN");
             await Test(double.NaN, "# ?/?", "NaN");
             await Test(double.PositiveInfinity, "# ?/?", "Infinity");
