@@ -37,8 +37,15 @@ namespace ExcelNumberFormat
                         return value.IsNegative && !node.HidesSign ? "-" + literal : literal;
                     }
 
-                    var shown = node.HidesSign && value.IsNegative ? value.Negate() : value;
-                    return FormatGeneralText(shown.ToString(culture), node.GeneralTextDateDurationParts);
+                    if (!value.IsNegative)
+                        return FormatGeneralText(value.ToString(culture), node.GeneralTextDateDurationParts);
+
+                    // The minus sign goes before the whole section, its literals included: -5 with "a"General is -a5
+                    var general = FormatGeneralText(value.Negate().ToString(culture), node.GeneralTextDateDurationParts);
+                    if (node.HidesSign)
+                        return general;
+                    var sign = value.Kind == FormatValueKind.TimeSpan ? "-" : NumberFormatInfo.GetInstance(culture).NegativeSign;
+                    return sign + general;
 
                 case SectionType.Exponential:
                     return FormatExponential(ToDoubleHidingSign(value, node, culture), node, culture);
