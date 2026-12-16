@@ -32,8 +32,9 @@ namespace ExcelNumberFormat
                 }
             }
 
-            // Excel shows a number that misses the condition of a lone section as General, as if "[<0]0.00" were "[<0]0.00;General"
-            if (sections.Count == 1 && sections[0].Condition != null && sections[0].Type != SectionType.General && !Evaluator.IsTextPlaceholderSection(sections[0]))
+            // Excel shows a number that misses the condition of a lone section as General, as if "[<0]0.00" were "[<0]0.00;General".
+            // A General section with a literal, even an empty one such as "", counts too. Only a bare "[<0]General" does not.
+            if (sections.Count == 1 && sections[0].Condition != null && !IsBareGeneral(sections[0]) && !Evaluator.IsTextPlaceholderSection(sections[0]))
                 sections.Add(CreateGeneralSection(1));
 
             for (var i = 0; i < sections.Count; i++)
@@ -64,6 +65,11 @@ namespace ExcelNumberFormat
                 default:
                     return false;
             }
+        }
+
+        private static bool IsBareGeneral(Section section)
+        {
+            return section.Type == SectionType.General && section.GeneralTextDateDurationParts.TrueForAll(Token.IsGeneral);
         }
 
         private static Section CreateGeneralSection(int index)
