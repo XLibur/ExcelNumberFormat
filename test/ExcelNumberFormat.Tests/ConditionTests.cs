@@ -64,6 +64,16 @@ namespace ExcelNumberFormat.Tests
             await Test(0, "0;0.00;@", "0");
             await Test(-1.5, "0.00;\"neg\";@", "neg");
             await Test(-1.5, "0.00;\"neg\"", "neg");
+
+            // With a condition, a number that fails it goes to the next number section
+            await Test(3, "[>5]0;0.0;@", "3.0");
+            await Test(0, "[>5]0;0.0;@", "0.0");
+            await Test(7, "[<0]0;0.0;@", "7.0");
+            await Test(3, "[>5]0;[<0]0.0;0.000;@", "3.000");
+
+            // or, with none left, has no section: Excel shows #####, the library the plain number
+            await Test(3, "[>5]0;@", "3");
+            await Test(3, "[>5]0.00;@", "3");
         }
     }
 }
