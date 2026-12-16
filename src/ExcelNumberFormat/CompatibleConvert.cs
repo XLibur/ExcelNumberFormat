@@ -29,12 +29,26 @@ namespace ExcelNumberFormat
             switch (value)
             {
                 case double d:
-                    return d.ToString("G15", provider);
+                    return ToString(d, provider);
                 case float f:
                     return f.ToString("G7", provider);
                 default:
                     return Convert.ToString(value, provider);
             }
+        }
+
+        /// <inheritdoc cref="ToString(object, IFormatProvider)"/>
+        public static string ToString(double value, IFormatProvider provider)
+        {
+            return FlushSubnormal(value).ToString("G15", provider);
+        }
+
+        /// <summary>
+        /// Excel stores a subnormal number, one smaller in size than 2.2250738585072014E-308, as 0, so it is shown as 0 with any sign or section.
+        /// </summary>
+        public static double FlushSubnormal(double value)
+        {
+            return Math.Abs(value) < 2.2250738585072014E-308 ? 0.0 : value;
         }
     }
 }

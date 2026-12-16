@@ -105,7 +105,7 @@ namespace ExcelNumberFormat
         /// <returns>The formatted string.</returns>
         public string Format(double value, CultureInfo culture, bool isDate1904 = false)
         {
-            return FormatCore(FormatValue.FromDouble(value), culture, isDate1904) ?? value.ToString("G15", culture);
+            return FormatCore(FormatValue.FromDouble(value), culture, isDate1904) ?? CompatibleConvert.ToString(value, culture);
         }
 
         /// <inheritdoc cref="Format(double, CultureInfo, bool)"/>

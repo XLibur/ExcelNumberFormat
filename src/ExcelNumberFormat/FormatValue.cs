@@ -43,9 +43,7 @@ namespace ExcelNumberFormat
 
         public TimeSpan TimeSpan => new TimeSpan(ticks);
 
-        // Excel stores a subnormal number as 0, so it is shown as 0 with any sign or section.
-        public static FormatValue FromDouble(double value) =>
-            new FormatValue(FormatValueKind.Number, number: Math.Abs(value) < 2.2250738585072014E-308 ? 0.0 : value);
+        public static FormatValue FromDouble(double value) => new FormatValue(FormatValueKind.Number, number: CompatibleConvert.FlushSubnormal(value));
 
         public static FormatValue FromDateTime(DateTime value) => new FormatValue(FormatValueKind.DateTime, ticks: value.Ticks, dateKind: value.Kind);
 
