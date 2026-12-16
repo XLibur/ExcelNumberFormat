@@ -51,6 +51,12 @@ namespace ExcelNumberFormat
 
         public static FormatValue FromSingle(float value) => FromDouble(CompatibleConvert.SingleToDouble(value));
 
+        /// <summary>A number or a duration below zero.</summary>
+        public bool IsNegative => Kind == FormatValueKind.Number ? number < 0 : Kind == FormatValueKind.TimeSpan && ticks < 0;
+
+        /// <summary>The number or duration with its sign flipped.</summary>
+        public FormatValue Negate() => Kind == FormatValueKind.Number ? FromDouble(-number) : FromTimeSpan(TimeSpan.Negate());
+
         public static FormatValue FromObject(object value)
         {
             switch (value)
