@@ -1,5 +1,6 @@
 <Solution>
   <Project Path="src/Example/Example.csproj" />
   <Project Path="src/ExcelNumberFormat/ExcelNumberFormat.csproj" />
+  <Project Path="src/Playground/Playground.csproj" />
   <Project Path="test/ExcelNumberFormat.Tests/ExcelNumberFormat.Tests.csproj" />
 </Solution>

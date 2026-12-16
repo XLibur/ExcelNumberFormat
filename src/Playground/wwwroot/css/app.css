@@ -1,0 +1,230 @@
+:root {
+    color-scheme: light dark;
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --text: #1d2330;
+    --muted: #5d667a;
+    --border: #d9dde5;
+    --accent: #1a6b3c;
+    --accent-text: #ffffff;
+    --good: #1a6b3c;
+    --bad: #b3261e;
+    --code-bg: #eef1f5;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #12151c;
+        --card: #1b2029;
+        --text: #e6e9ef;
+        --muted: #9aa3b5;
+        --border: #2f3644;
+        --accent: #4cc38a;
+        --accent-text: #0d1f16;
+        --good: #4cc38a;
+        --bad: #ff8a80;
+        --code-bg: #12151c;
+    }
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+a { color: var(--accent); }
+
+.mono, code, pre, input.mono, output.mono { font-family: var(--mono); }
+
+.site-header, main, footer {
+    max-width: 62rem;
+    margin: 0 auto;
+    padding: 0 1rem;
+}
+
+.site-header { padding-top: 2rem; }
+.site-header h1 { margin: 0; font-size: 1.75rem; }
+.site-header h1 span { color: var(--muted); font-weight: 400; }
+.site-header p { margin: 0.25rem 0 1.25rem; color: var(--muted); }
+
+.card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    padding: 1.25rem;
+    margin-bottom: 1.25rem;
+}
+
+h2 { margin: 0 0 1rem; font-size: 1.2rem; }
+h3 { margin: 1.25rem 0 0.5rem; font-size: 1rem; }
+.muted { color: var(--muted); margin: 0 0 0.5rem; font-size: 0.9rem; }
+
+.fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 0.75rem 1rem;
+    align-items: end;
+}
+
+.fields .wide { grid-column: 1 / -1; }
+.fields label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85rem; color: var(--muted); }
+.fields label.check { flex-direction: row; align-items: center; gap: 0.5rem; padding-bottom: 0.5rem; color: var(--text); font-size: 1rem; }
+
+input[type="text"], select {
+    font: inherit;
+    color: var(--text);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.65rem;
+    width: 100%;
+}
+
+input.mono { font-size: 1rem; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.result-panel {
+    margin-top: 1.25rem;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--code-bg);
+}
+
+.result {
+    display: block;
+    font-size: 1.75rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    min-height: 2.6rem;
+}
+
+.error { margin: 0; color: var(--bad); }
+
+.badges { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+
+.badge {
+    font-size: 0.8rem;
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+}
+
+.badge.ok { color: var(--good); border-color: var(--good); }
+.badge.bad { color: var(--bad); border-color: var(--bad); }
+.badge.on { color: var(--text); border-color: var(--text); }
+
+.sections {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: 0.5rem;
+    margin: 0;
+}
+
+.sections div { border: 1px solid var(--border); border-radius: 0.5rem; padding: 0.5rem 0.75rem; }
+.sections dt { font-size: 0.8rem; color: var(--muted); }
+.sections dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.5rem; }
+
+.snippet-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.snippet-head h3 { margin: 1.25rem 0 0.5rem; }
+.actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
+
+button {
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+    color: var(--text);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    padding: 0.3rem 0.75rem;
+}
+
+button:hover { border-color: var(--accent); }
+
+.snippet {
+    margin: 0;
+    padding: 0.85rem 1rem;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    overflow-x: auto;
+    font-size: 0.9rem;
+}
+
+.examples { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+.examples button {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+    padding: 0.4rem 0.7rem;
+    max-width: 100%;
+}
+
+.examples .code { font-size: 0.95rem; overflow-wrap: anywhere; }
+.examples .value { font-size: 0.8rem; color: var(--muted); }
+
+footer { padding-bottom: 2rem; color: var(--muted); font-size: 0.9rem; text-align: center; }
+
+@media (max-width: 30rem) {
+    .result { font-size: 1.4rem; }
+    .snippet-head { flex-wrap: wrap; }
+}
+
+/* Blazor loading and error UI */
+#blazor-error-ui {
+    color-scheme: light only;
+    background: lightyellow;
+    color: #1d2330;
+    bottom: 0;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, 0.2);
+    display: none;
+    left: 0;
+    padding: 0.6rem 1.25rem 0.7rem 1.25rem;
+    position: fixed;
+    width: 100%;
+    z-index: 1000;
+}
+
+#blazor-error-ui .dismiss { cursor: pointer; position: absolute; right: 0.75rem; top: 0.5rem; }
+
+.loading-progress {
+    position: absolute;
+    display: block;
+    width: 8rem;
+    height: 8rem;
+    inset: 20vh 0 auto 0;
+    margin: 0 auto;
+}
+
+.loading-progress circle {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 0.6rem;
+    transform-origin: 50% 50%;
+    transform: rotate(-90deg);
+}
+
+.loading-progress circle:last-child {
+    stroke: var(--accent);
+    stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
+    transition: stroke-dasharray 0.05s ease-in-out;
+}
+
+.loading-progress-text {
+    position: absolute;
+    text-align: center;
+    font-weight: bold;
+    inset: calc(20vh + 3.25rem) 0 auto 0.2rem;
+}
+
+.loading-progress-text:after { content: var(--blazor-load-percentage-text, "Loading"); }
