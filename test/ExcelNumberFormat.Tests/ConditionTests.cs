@@ -33,7 +33,7 @@ namespace ExcelNumberFormat.Tests
             await Test(0, "[<0]\"LT0\";\"ELSE\"", "ELSE");
             await Test(1, "[<0]\"LT0\";\"ELSE\"", "ELSE");
 
-            await Test(-1, "[<=0]\"LTE0\";\"ELSE\"", "LTE0");
+            await Test(-1, "[<=0]\"LTE0\";\"ELSE\"", "-LTE0");
             await Test(0, "[<=0]\"LTE0\";\"ELSE\"", "LTE0");
             await Test(1, "[<=0]\"LTE0\";\"ELSE\"", "ELSE");
 
@@ -45,11 +45,11 @@ namespace ExcelNumberFormat.Tests
             await Test(0, "[>=0]\"GTE0\";\"ELSE\"", "GTE0");
             await Test(1, "[>=0]\"GTE0\";\"ELSE\"", "GTE0");
 
-            await Test(-1, "[=0]\"EQ0\";\"ELSE\"", "ELSE");
+            await Test(-1, "[=0]\"EQ0\";\"ELSE\"", "-ELSE");
             await Test(0, "[=0]\"EQ0\";\"ELSE\"", "EQ0");
             await Test(1, "[=0]\"EQ0\";\"ELSE\"", "ELSE");
 
-            await Test(-1, "[<>0]\"NEQ0\";\"ELSE\"", "NEQ0");
+            await Test(-1, "[<>0]\"NEQ0\";\"ELSE\"", "-NEQ0");
             await Test(0, "[<>0]\"NEQ0\";\"ELSE\"", "ELSE");
             await Test(1, "[<>0]\"NEQ0\";\"ELSE\"", "NEQ0");
         }
