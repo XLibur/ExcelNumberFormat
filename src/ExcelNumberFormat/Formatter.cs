@@ -18,8 +18,9 @@ namespace ExcelNumberFormat
 
                 case SectionType.Date:
                 case SectionType.Duration:
-                    // A negative date or time shows its magnitude, and a minus sign where a number would show one
-                    if (value.IsNegative)
+                    // A negative date or time shows its magnitude, and a minus sign where a number would show one.
+                    // The 1900 date system has no negative dates (Excel shows #####), so there a date gets the serial as it is.
+                    if (value.IsNegative && (isDate1904 || node.Type == SectionType.Duration))
                     {
                         var magnitude = FormatDateOrDuration(value.Negate(), node, culture, isDate1904);
                         return HidesSign(node) ? magnitude : "-" + magnitude;
@@ -44,13 +45,11 @@ namespace ExcelNumberFormat
 
         static string FormatDateOrDuration(FormatValue value, Section node, CultureInfo culture, bool isDate1904)
         {
-            value = RoundSeconds(value, GetFractionDigits(node.GeneralTextDateDurationParts));
+            var digits = GetFractionDigits(node.GeneralTextDateDurationParts);
+            value = RoundSeconds(value, digits);
             if (node.Type == SectionType.Duration)
             {
-                // Not TimeSpan.FromDays, which cuts to the tick below: 86403 seconds would show as 86402 in [ss]
-                var timeSpan = value.Kind == FormatValueKind.TimeSpan
-                    ? value.TimeSpan
-                    : TimeSpan.FromTicks(checked((long)Math.Round(value.ToDouble(null) * TimeSpan.TicksPerDay)));
+                var timeSpan = value.Kind == FormatValueKind.TimeSpan ? value.TimeSpan : DaysToTimeSpan(value.Number, digits);
                 return FormatTimeSpan(timeSpan, node.GeneralTextDateDurationParts, culture);
             }
 
@@ -64,6 +63,17 @@ namespace ExcelNumberFormat
                 return excelDateTime.ToString(culture.DateTimeFormat.LongTimePattern, culture);
 
             return FormatDate(excelDateTime, node.DateTokens, node.DateContainsAmPm, node.Lcid, culture);
+        }
+
+        /// <summary>
+        /// A day count already rounded to the displayed digits, as a duration. It goes through the whole number of displayed
+        /// units, because days times ticks per day can fall a tick short past about 1e4 days, and the [s] token then drops a second.
+        /// </summary>
+        static TimeSpan DaysToTimeSpan(double days, int digits)
+        {
+            var unitsPerSecond = PowersOfTen[digits];
+            var units = Math.Round(days * 86400 * unitsPerSecond);
+            return TimeSpan.FromTicks(checked((long)units * (TimeSpan.TicksPerSecond / unitsPerSecond)));
         }
 
         /// <summary>
@@ -223,21 +233,22 @@ namespace ExcelNumberFormat
                 }
                 else if (token.StartsWith("[h", StringComparison.OrdinalIgnoreCase))
                 {
-                    var value = (long)timeSpan.TotalHours;
+                    var value = timeSpan.Ticks / TimeSpan.TicksPerHour;
                     var digits = token.Length - 2;
                     AppendPadded(result, value, digits);
                     timeSpan = new TimeSpan(0, 0, timeSpan.Minutes, timeSpan.Seconds, timeSpan.Milliseconds);
                 }
                 else if (token.StartsWith("[m", StringComparison.OrdinalIgnoreCase))
                 {
-                    var value = (long)timeSpan.TotalMinutes;
+                    var value = timeSpan.Ticks / TimeSpan.TicksPerMinute;
                     var digits = token.Length - 2;
                     AppendPadded(result, value, digits);
                     timeSpan = new TimeSpan(0, 0, 0, timeSpan.Seconds, timeSpan.Milliseconds);
                 }
                 else if (token.StartsWith("[s", StringComparison.OrdinalIgnoreCase))
                 {
-                    var value = (long)timeSpan.TotalSeconds;
+                    // Integer ticks: TotalSeconds goes through a double, which past 2^53 ticks can cut a second
+                    var value = timeSpan.Ticks / TimeSpan.TicksPerSecond;
                     var digits = token.Length - 2;
                     AppendPadded(result, value, digits);
                     timeSpan = new TimeSpan(0, 0, 0, 0, timeSpan.Milliseconds);
