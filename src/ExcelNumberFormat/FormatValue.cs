@@ -123,7 +123,7 @@ namespace ExcelNumberFormat
             switch (Kind)
             {
                 case FormatValueKind.Number:
-                    return number.ToString("G15", culture);
+                    return GeneralNumber.Format(number, culture);
                 case FormatValueKind.DateTime:
                     return DateTime.ToString(culture);
                 case FormatValueKind.TimeSpan:
