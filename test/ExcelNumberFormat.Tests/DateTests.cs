@@ -108,6 +108,10 @@ namespace ExcelNumberFormat.Tests
             await Test(new TimeSpan(0, -2, -31, -45), "[hh]:mm:ss", "-02:31:45");
             await Test(new TimeSpan(0, -2, -31, -44, -500), "[hh]:mm:ss", "-02:31:45");
             await Test(new TimeSpan(0, -2, -31, -44, -500), "[hh]:mm:ss.000", "-02:31:44.500");
+
+            // A literal or empty section needs no magnitude, which TimeSpan.MinValue does not have
+            await Test(TimeSpan.MinValue, "0;\"neg\"", "neg");
+            await Test(TimeSpan.MinValue, "0;", "");
         }
 
         [Test]

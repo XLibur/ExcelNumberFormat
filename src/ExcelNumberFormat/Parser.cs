@@ -32,11 +32,53 @@ namespace ExcelNumberFormat
                 }
             }
 
+            // Excel shows a number that misses the condition of a lone section as General, as if "[<0]0.00" were "[<0]0.00;General"
+            if (sections.Count == 1 && sections[0].Condition != null && sections[0].Type != SectionType.General && !Evaluator.IsTextPlaceholderSection(sections[0]))
+                sections.Add(CreateGeneralSection(1));
+
+            for (var i = 0; i < sections.Count; i++)
+                sections[i].HidesSign = HidesSign(sections, i);
+
             return sections;
         }
 
         /// <summary>
-        /// An empty section, as in the middle of "0;;0". It formats every value as an empty string.
+        /// Excel's rule, found by testing Excel 16: only the first two sections can hide the minus sign, and show the number's magnitude.
+        /// A section with a condition that only a negative number can meet hides it, but a first section does so only if another number section follows.
+        /// A second section without a condition hides it, except after a first section with "=", or with an operand above 0, when they are the only two number sections.
+        /// </summary>
+        private static bool HidesSign(List<Section> sections, int index)
+        {
+            var section = sections[index];
+            var firstCondition = sections[0].Condition;
+            switch (index)
+            {
+                case 0:
+                    return section.Condition != null && section.Condition.OnlyNegativesMeet
+                        && section.Type != SectionType.General && Evaluator.NumberSectionCount(sections) > 1;
+                case 1:
+                    if (section.Condition != null)
+                        return section.Condition.OnlyNegativesMeet;
+                    if (firstCondition == null || Evaluator.NumberSectionCount(sections) > 2)
+                        return true;
+                    return firstCondition.Operator != "=" && firstCondition.Value <= 0;
+                default:
+                    return false;
+            }
+        }
+
+        private static Section CreateGeneralSection(int index)
+        {
+            return new Section()
+            {
+                Type = SectionType.General,
+                SectionIndex = index,
+                GeneralTextDateDurationParts = new List<string>() { "General" }
+            };
+        }
+
+        /// <summary>
+        /// An empty section, as in the middle of "0;;0". It formats every value as an empty string, or a lone minus sign where one is due.
         /// </summary>
         private static Section CreateEmptySection(int index)
         {

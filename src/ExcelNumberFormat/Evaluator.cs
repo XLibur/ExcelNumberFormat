@@ -45,7 +45,16 @@ namespace ExcelNumberFormat
             return null;
         }
 
-        private static bool IsTextPlaceholderSection(Section section)
+        /// <summary>
+        /// The number of sections that can take a number. A last section with @ is the text section, as in "0.00;@", and takes no numbers.
+        /// </summary>
+        public static int NumberSectionCount(List<Section> sections)
+        {
+            var count = sections.Count;
+            return count > 1 && IsTextPlaceholderSection(sections[count - 1]) ? count - 1 : count;
+        }
+
+        public static bool IsTextPlaceholderSection(Section section)
         {
             return section.Type == SectionType.Text && section.GeneralTextDateDurationParts.Contains("@");
         }
@@ -65,16 +74,10 @@ namespace ExcelNumberFormat
             // - There is 1 section, or
             // - There are 2 sections, and the value is 0 or positive, or
             // - There are >2 sections, and the value is positive
-            var count = sections.Count;
+            var count = NumberSectionCount(sections);
             if (count < 1)
             {
                 return null;
-            }
-
-            // A last section with @ is the text section, as in "0.00;@", and takes no numbers
-            if (count > 1 && IsTextPlaceholderSection(sections[count - 1]))
-            {
-                count--;
             }
 
             var section0 = sections[0];
