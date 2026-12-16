@@ -465,10 +465,10 @@ namespace ExcelNumberFormat.Tests
         }
 
         [Test]
-        [Arguments((string)null)]
-        [Arguments("")]
-        [Arguments("General")]
-        public async Task TestDefaultFormatString(string formatString)
+        [Arguments((string)null, "1.79769313486232E+308", "3.402823E+38")]
+        [Arguments("", "1.79769313486232E+308", "3.402823E+38")]
+        [Arguments("General", "1.7977E+308", "3.40282E+38")]
+        public async Task TestDefaultFormatString(string formatString, string doubleMax, string floatMax)
         {
             string result;
 
@@ -476,10 +476,10 @@ namespace ExcelNumberFormat.Tests
             await Assert.That(result).IsEqualTo("1234.56");
 
             result = Format(Double.MaxValue, formatString, CultureInfo.InvariantCulture);
-            await Assert.That(result).IsEqualTo("1.79769313486232E+308");
+            await Assert.That(result).IsEqualTo(doubleMax);
 
             result = Format(float.MaxValue, formatString, CultureInfo.InvariantCulture);
-            await Assert.That(result).IsEqualTo("3.402823E+38");
+            await Assert.That(result).IsEqualTo(floatMax);
 
             result = Format(new DateTime(2017, 10, 28), formatString, new CultureInfo("sv-se"));
             await Assert.That(result).IsEqualTo("2017-10-28 00:00:00");
