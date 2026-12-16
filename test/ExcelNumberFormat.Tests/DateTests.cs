@@ -140,6 +140,63 @@ namespace ExcelNumberFormat.Tests
         }
 
         [Test]
+        public async Task TestRoundsToTheNearestSecond()
+        {
+            // Excel 16 rounds a time to the second when the format shows no fractions of a second.
+            // 0.7601 is 18:14:32.64.
+            await Test(0.7601, "hh:mm:ss", "18:14:33");
+            await Test(0.7601, "mm:ss", "14:33");
+            await Test(0.7601, "ss", "33");
+            await Test(0.7601, "h:mm", "18:14");
+            await Test(0.7601, "yyyy-mm-dd hh:mm:ss", "1900-01-00 18:14:33");
+            await Test(0.7601, "[h]:mm:ss", "18:14:33");
+            await Test(0.7601, "[mm]:ss", "1094:33");
+            await Test(0.7601, "[ss]", "65673");
+            await Test(1E-5, "hh:mm:ss", "00:00:01");
+            await Test(2.5 / 86400, "[ss]", "03");
+
+            // The carry reaches the minutes, the hours and the day
+            await Test(3599.5 / 86400, "hh:mm:ss", "01:00:00");
+            await Test(3599.5 / 86400, "[mm]:ss", "60:00");
+            await Test(0.999995, "hh:mm:ss", "00:00:00");
+            await Test(0.999995, "hh:mm AM/PM", "12:00 AM");
+            await Test(0.999995, "yyyy-mm-dd", "1900-01-01");
+            await Test(0.999995, "[h]:mm:ss", "24:00:00");
+            await Test(0.999995, "[h]", "24");
+            await Test(0.999995, "[m]", "1440");
+            await Test(42369.999995, "yyyy-mm-dd hh:mm:ss", "2016-01-01 00:00:00");
+
+            await Test(new DateTime(2024, 7, 25, 2, 57, 59, 600), "hh:mm:ss", "02:58:00");
+            await Test(new TimeSpan(0, 0, 59, 59, 500), "[h]:mm:ss", "1:00:00");
+        }
+
+        [Test]
+        public async Task TestNegativeDateAndTimeShowTheSignAsANumberDoes()
+        {
+            // Excel 16 with the 1904 date system: the magnitude, with a minus sign only where a number would get one
+            await Test(-1, "yyyy-mm-dd", "-1904-01-02", isDate1904: true);
+            await Test(-1, "0;yyyy-mm-dd", "1904-01-02", isDate1904: true);
+            await Test(-1, "General;yyyy-mm-dd", "1904-01-02", isDate1904: true);
+            await Test(-1, "[<0]yyyy-mm-dd;0", "1904-01-02", isDate1904: true);
+            await Test(-1, "[>0]0;[<-5]0;yyyy-mm-dd", "-1904-01-02", isDate1904: true);
+            await Test(-1, "yyyy-mm-dd;0", "1", isDate1904: true);
+            await Test(-1.5, "h:mm", "-12:00", isDate1904: true);
+            await Test(-1.5, "[h]:mm", "-36:00", isDate1904: true);
+            await Test(-1.5, "0;[h]:mm", "36:00", isDate1904: true);
+            await Test(-1.5, "[h]:mm;[h]:mm", "36:00", isDate1904: true);
+            await Test(-0.7601, "hh:mm:ss", "-18:14:33", isDate1904: true);
+            await Test(-0.7601, "[h]:mm:ss;-[h]:mm:ss", "-18:14:33", isDate1904: true);
+            await Test(-0.7601, "mm:ss.0", "-14:32.6", isDate1904: true);
+            await Test(-2.5 / 86400, "[ss]", "-03", isDate1904: true);
+
+            // A text section is not a section for negative numbers
+            await Test(-1, "yyyy-mm-dd;@", "-1904-01-02", isDate1904: true);
+            await Test(-1.5, "[h]:mm;@", "-36:00", isDate1904: true);
+
+            await Test(new TimeSpan(-1, -12, 0, 0), "[h]:mm;[h]:mm", "36:00");
+        }
+
+        [Test]
         public async Task TestFractionalSecondsDuration()
         {
             await Test(1.96 / 86400, "[ss].0", "02.0");
