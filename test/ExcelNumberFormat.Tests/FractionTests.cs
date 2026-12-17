@@ -281,5 +281,26 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(-123456789.01, "??/??", "-123456789/1 ")]
+        [Arguments(-123456789.01, "???/???", "-123456789/1  ")]
+        [Arguments(123456789.01, "00/00", "123456789/01")]
+        [Arguments(123456789.01, "????/????", "123456789/1   ")]
+        [Arguments(20000000.0101, "??/??", "1980000001/99")]
+        [Arguments(21691754.0101, "??/??", "2147483647/99")]
+        [Arguments(22000000.0101, "??/??", "22000000/1 ")]
+        [Arguments(715827883.33, "?/?", "715827883/1")]
+        [Arguments(200000000.3125, "??/??", "600000001/3 ")]
+        [Arguments(100000000.3125, "??/??", "1600000005/16")]
+        [Arguments(1500000000.5, "?/?", "1500000001/1")]
+        [Arguments(1073741824.5, "#/#", "1073741825/1")]
+        [Arguments(1073741823.4, "?/?", "3221225470/3")]
+        [Arguments(1073741823.6, "??/??", "3221225471/3 ")]
+        public async Task FractionLargeNumerator(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
