@@ -302,5 +302,30 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Expected values were recorded with Excel 16. Each % multiplies the value by 100, an escaped or quoted % does not.
+        [Test]
+        [Arguments(0.5, "#%?/?", "50    ")]
+        [Arguments(0.123, "#%?/?", "12%1/3")]
+        [Arguments(0.004, "0%?/?", "0%2/5")]
+        [Arguments(0.123, "%# ?/?", "%12 1/3")]
+        [Arguments(0.5, "# ?/?%", "50    %")]
+        [Arguments(-0.0123, "# ?/?%", "-1 2/9%")]
+        [Arguments(0.123, "?/?%", "37/3%")]
+        [Arguments(-0.5, "%?/?", "-%50/1")]
+        [Arguments(0.123, "# ?%/?", "12 1%/3")]
+        [Arguments(0.123, "# ?/%?", "12 1/%3")]
+        [Arguments(0.123, "# ?/8%", "12 2/8%")]
+        [Arguments(0.5, "?/8%", "400/8%")]
+        [Arguments(0.123, "# ?/?%%", "1230    %%")]
+        [Arguments(0.123, "%# ?/?%", "%1230    %")]
+        [Arguments(0.004, "%%?/?", "%%40/1")]
+        [Arguments(0.5, "\\%# ?/?", "% 1/2")]
+        [Arguments(0.5, "\"%\"# ?/?", "% 1/2")]
+        [Arguments(0.5, "# ?/?\\%", " 1/2%")]
+        public async Task FractionPercent(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
