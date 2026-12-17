@@ -821,8 +821,8 @@ namespace ExcelNumberFormat
 
             if (hideFraction)
             {
-                // Excel blanks a hidden fraction and the literals before it, or drops them when no ? would pad them
-                if (format.Fraction.IntegerPart.Contains("?") || format.Fraction.Numerator.Contains("?") || format.Fraction.Denominator.Contains("?"))
+                // Excel blanks a hidden fraction and the literals before it when a ? ends the integer part or is in the fraction, and drops them otherwise
+                if (format.Fraction.IntegerPart.FindLast(Token.IsPlaceholder) == "?" || format.Fraction.Numerator.Contains("?") || format.Fraction.Denominator.Contains("?"))
                     result.Append(' ', integerSuffix.Length + fraction.Length);
             }
             else

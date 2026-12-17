@@ -14,6 +14,7 @@
 
 ### 🐛 Bug Fixes
 
+- **A hidden fraction is padded with spaces only when a `?` ends the integer part or is in the fraction, as Excel does.** A `?` anywhere in the integer part padded it, so -0.001 with `?# #/#` was `- 0    `. Now it is `- 0`, 3 with `#?# #/#` is ` 3` and 0 with `?0 #/#` is ` 0`. A `?` at the end of the integer part still pads, so -0.001 with `#? #/#` is `-0    `, and a `?` in the fraction still pads, so 0 with `?# ?/8` is ` 0    ` ([XLibur/ExcelNumberFormat#60](https://github.com/XLibur/ExcelNumberFormat/issues/60)).
 - **A `%` in a fraction format multiplies the value by 100, as Excel does.** The `%` was shown but the value was not scaled, so 0.5 with `#%?/?` was ` 1/2`. Now it is `50    `, 0.123 with `# ?/?%` is `12 1/3%` and with `?/?%` is `37/3%`. Each `%` multiplies by 100 again, so 0.123 with `# ?/?%%` is `1230    %%`. An escaped or quoted `%` does not scale, so 0.5 with `\%# ?/?` is still `% 1/2` ([XLibur/ExcelNumberFormat#58](https://github.com/XLibur/ExcelNumberFormat/issues/58)).
 - **A fraction with a fixed denominator rounds a half up, as Excel does.** It rounded a half to the even numerator, so 0.5 with `?/1` was `0/1` and 2.5 was `2/1`. Now 0.5 with `?/1` is `1/1`, 2.5 is `3/1`, 0.25 with `?/2` is `1/2` and -0.625 with `# ?/4` is `- 3/4`. A half that rounds up to the denominator carries to the integer part, so 7.75 with `# ?/2` is `8` ([XLibur/ExcelNumberFormat#61](https://github.com/XLibur/ExcelNumberFormat/issues/61)).
 
