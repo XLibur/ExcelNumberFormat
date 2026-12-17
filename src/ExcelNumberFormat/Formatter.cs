@@ -726,6 +726,8 @@ namespace ExcelNumberFormat
 
         static string FormatFraction(double value, Section format, CultureInfo culture)
         {
+            value *= format.Fraction.PercentMultiplier;
+
             // NaN and infinity have no digits to lay out
             if (double.IsNaN(value) || double.IsInfinity(value))
                 return value.ToString(culture);
@@ -747,7 +749,7 @@ namespace ExcelNumberFormat
             if (format.Fraction.DenominatorConstant != 0)
             {
                 denominator = format.Fraction.DenominatorConstant;
-                var rr = Math.Round(value * denominator);
+                var rr = Math.Round(value * denominator, MidpointRounding.AwayFromZero);
 
                 // Without an integer part the fraction stays improper (7/4). With one, a carry (3/3) goes to the integer part.
                 if (format.Fraction.IntegerPart != null)

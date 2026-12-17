@@ -313,5 +313,50 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Expected values were recorded with Excel 16. Each % multiplies the value by 100, an escaped or quoted % does not.
+        [Test]
+        [Arguments(0.5, "#%?/?", "50    ")]
+        [Arguments(0.123, "#%?/?", "12%1/3")]
+        [Arguments(0.004, "0%?/?", "0%2/5")]
+        [Arguments(0.123, "%# ?/?", "%12 1/3")]
+        [Arguments(0.5, "# ?/?%", "50    %")]
+        [Arguments(-0.0123, "# ?/?%", "-1 2/9%")]
+        [Arguments(0.123, "?/?%", "37/3%")]
+        [Arguments(-0.5, "%?/?", "-%50/1")]
+        [Arguments(0.123, "# ?%/?", "12 1%/3")]
+        [Arguments(0.123, "# ?/%?", "12 1/%3")]
+        [Arguments(0.123, "# ?/8%", "12 2/8%")]
+        [Arguments(0.5, "?/8%", "400/8%")]
+        [Arguments(0.123, "# ?/?%%", "1230    %%")]
+        [Arguments(0.123, "%# ?/?%", "%1230    %")]
+        [Arguments(0.004, "%%?/?", "%%40/1")]
+        [Arguments(0.5, "\\%# ?/?", "% 1/2")]
+        [Arguments(0.5, "\"%\"# ?/?", "% 1/2")]
+        [Arguments(0.5, "# ?/?\\%", " 1/2%")]
+        public async Task FractionPercent(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Expected values were recorded with Excel 16. A half rounds up. 1.15 is 11.5 tenths as a double, but its fraction part is just under 1.5 tenths.
+        [Test]
+        [Arguments(0.5, "?/1", "1/1")]
+        [Arguments(2.5, "?/1", "3/1")]
+        [Arguments(-2.5, "# ?/1", "-3    ")]
+        [Arguments(0.25, "?/2", "1/2")]
+        [Arguments(7.75, "# ?/2", "8    ")]
+        [Arguments(0.125, "?/4", "1/4")]
+        [Arguments(-0.625, "# ?/4", "- 3/4")]
+        [Arguments(1.15, "?/10", "12/10")]
+        [Arguments(1.15, "# ?/10", "1 1/10")]
+        [Arguments(-0.9995, "?/1000", "-1000/1000")]
+        [Arguments(0.9995, "# ?/1000", "1       ")]
+        [Arguments(1.0005, "# ?/1000", "1       ")]
+        [Arguments(12345.05, "# ?/10", "12345     ")]
+        public async Task FractionConstantDenominatorHalf(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
