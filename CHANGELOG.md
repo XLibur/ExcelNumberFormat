@@ -12,6 +12,10 @@
 
 ## Unreleased
 
+### 🐛 Bug Fixes
+
+- **A fraction with a fixed denominator rounds a half up, as Excel does.** It rounded a half to the even numerator, so 0.5 with `?/1` was `0/1` and 2.5 was `2/1`. Now 0.5 with `?/1` is `1/1`, 2.5 is `3/1`, 0.25 with `?/2` is `1/2` and -0.625 with `# ?/4` is `- 3/4`. A half that rounds up to the denominator carries to the integer part, so 7.75 with `# ?/2` is `8` ([XLibur/ExcelNumberFormat#61](https://github.com/XLibur/ExcelNumberFormat/issues/61)).
+
 ## v1.2.5 - 2026-12-17
 
 ### ✨ New Features
