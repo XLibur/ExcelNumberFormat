@@ -744,9 +744,12 @@ namespace ExcelNumberFormat
                 value -= integral;
             }
 
-            if (format.Fraction.DenominatorConstant != 0)
+            // Excel keeps a constant denominator in 16 bits, so 70000 is 4464. A result of 0, or one from 32769 up,
+            // makes Excel approximate as for ? digits: 65535 as for "?/?", 65534 as for "?/??", the rest as for 7 digits.
+            var constant = format.Fraction.DenominatorConstant % 65536;
+            if (constant >= 1 && constant <= 32768)
             {
-                denominator = format.Fraction.DenominatorConstant;
+                denominator = constant;
                 var rr = Math.Round(value * denominator);
 
                 // Without an integer part the fraction stays improper (7/4). With one, a carry (3/3) goes to the integer part.
@@ -761,7 +764,10 @@ namespace ExcelNumberFormat
             }
             else
             {
-                var denominatorDigits = Math.Min(GetDigitCount(format.Fraction.Denominator), 7);
+                var denominatorDigits = format.Fraction.DenominatorConstant == 0 ? GetDigitCount(format.Fraction.Denominator)
+                    : constant == 0 ? 7
+                    : 65536 - constant;
+                denominatorDigits = Math.Min(denominatorDigits, 7);
                 GetFraction(value, (int)Math.Pow(10, denominatorDigits) - 1, out numerator, out denominator);
 
                 if (format.Fraction.IntegerPart != null && numerator >= denominator)
@@ -810,7 +816,17 @@ namespace ExcelNumberFormat
                 FormatThousands("", false, false, format.Fraction.DenominatorPrefix, culture, fraction);
 
             if (format.Fraction.DenominatorConstant != 0)
-                fraction.Append(format.Fraction.DenominatorConstant.ToString());
+            {
+                // Excel shows one digit of the constant as written for each digit of the denominator it used.
+                // A ? before the slash pads the unused digits with spaces; without one, extra denominator digits follow.
+                var constantString = format.Fraction.DenominatorConstant.ToString(CultureInfo.InvariantCulture);
+                var shown = Math.Min(denominatorString.Length, constantString.Length);
+                fraction.Append(constantString, 0, shown);
+                if ((format.Fraction.IntegerPart?.Contains("?") ?? false) || format.Fraction.Numerator.Contains("?"))
+                    fraction.Append(' ', constantString.Length - shown);
+                else
+                    fraction.Append(denominatorString, shown, denominatorString.Length - shown);
+            }
             else
                 FormatDenominator(denominatorString, format.Fraction.Denominator, fraction);
 

@@ -205,9 +205,9 @@ namespace ExcelNumberFormat
 
             // Finally extract the detected token ranges
 
-            // A constant too large for an int is not a usable denominator
+            // Excel rejects a constant of more than 5 digits
             denominatorConstant = 0;
-            if (hasConstant && !int.TryParse(constant.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out denominatorConstant))
+            if (hasConstant && (constant.Length > 5 || !int.TryParse(constant.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out denominatorConstant)))
             {
                 denominatorPrefix = null;
                 denominatorPart = null;

@@ -12,6 +12,10 @@
 
 ## Unreleased
 
+### 🐛 Bug Fixes
+
+- **A constant denominator over 32768 gives the fraction Excel gives.** Excel keeps a constant denominator in 16 bits, but the library used the number as written, so 0.5 with `?/99999` was `50000/99999`. Now a constant wraps at 65536, so 0.3 with `?/70000` is `1339/7000 ` (70000 is 4464). A constant that wraps to 0, or to 32769 or more, makes Excel approximate as for `?` digits and show the leading digits of the constant, one for each digit of the denominator it used: 0.5 with `?/99999` is `1/9    `, 0.3 is `3/99   `, and 0.3 with `?/65535` is `2/6    `, as for `?/?`. Without a `?` before the slash there is no padding, and extra digits follow, so 3.14159265358979 with `#/99999` is `5419351/9999933`. A constant of more than 5 digits, such as `?/100000`, makes the format invalid ([XLibur/ExcelNumberFormat#59](https://github.com/XLibur/ExcelNumberFormat/issues/59)).
+
 ## v1.2.5 - 2026-12-17
 
 ### ✨ New Features
