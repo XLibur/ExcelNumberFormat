@@ -12,6 +12,10 @@
 
 ## Unreleased
 
+### 🐛 Bug Fixes
+
+- **A best-fit fraction with a numerator near Int32 is the one Excel picks.** The search stopped when the next numerator passed Int32 and took the nearer of the last fraction and the mediant of the last two. Excel stops on a different test and keeps the last fraction. Now 700000000.412594 with `?/?` is `1400000001/2`, 1200000032.7114048 is `1200000033/1` and 700000000.75 is `2800000003/4` ([XLibur/ExcelNumberFormat#57](https://github.com/XLibur/ExcelNumberFormat/issues/57)).
+
 ## v1.2.5 - 2026-12-17
 
 ### ✨ New Features

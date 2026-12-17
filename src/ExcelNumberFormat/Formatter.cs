@@ -851,26 +851,18 @@ namespace ExcelNumberFormat
             while (Q_1 < D)
             {
                 A = Math.Floor(B);
-                P = A * P_1 + P_2;
-                Q = A * Q_1 + Q_2;
 
-                // Excel keeps a numerator after the first within Int32: it takes the nearer of the last fraction and the mediant of the last two
-                if (Q_1 > 0 && P > int.MaxValue)
+                // Excel stops when the next term times the last numerator passes Int32. It keeps the last denominator and rounds the value to it,
+                // which gives the last numerator again unless the value is halfway: 1500000000.5 is 1500000001/1.
+                if (Q_1 > 0 && A * P_1 > int.MaxValue)
                 {
-                    var mediantP = P_1 + P_2;
-                    var mediantQ = Q_1 + Q_2;
-                    if (mediantQ <= D && Math.Abs(mediantP / mediantQ - target) <= Math.Abs(P_1 / Q_1 - target))
-                    {
-                        P = mediantP;
-                        Q = mediantQ;
-                    }
-                    else
-                    {
-                        P = P_1;
-                        Q = Q_1;
-                    }
+                    Q = Q_1;
+                    P = Math.Floor(target * Q + 0.5);
                     break;
                 }
+
+                P = A * P_1 + P_2;
+                Q = A * Q_1 + Q_2;
 
                 if ((B - A) < 0.00000005) break;
                 B = 1 / (B - A);
