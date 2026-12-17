@@ -13,6 +13,11 @@ namespace ExcelNumberFormat
         /// </summary>
         public List<string> IntegerSuffix { get; set; }
 
+        /// <summary>
+        /// A comma between placeholders of the integer part groups its digits. A fraction has no trailing comma scaling.
+        /// </summary>
+        public bool ThousandSeparator { get; set; }
+
         public List<string> Numerator { get; set; }
 
         public List<string> DenominatorPrefix { get; set; }
@@ -60,6 +65,7 @@ namespace ExcelNumberFormat
             {
                 IntegerPart = integerPart,
                 IntegerSuffix = integerSuffix,
+                ThousandSeparator = integerPart != null && integerPart.IndexOf(",", integerPart.FindIndex(Token.IsPlaceholder)) >= 0,
                 Numerator = numeratorPart,
                 DenominatorPrefix = denominatorPrefix,
                 Denominator = denominatorPart,

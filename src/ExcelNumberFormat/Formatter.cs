@@ -785,7 +785,7 @@ namespace ExcelNumberFormat
             var integerSuffix = string.Empty;
             if (format.Fraction.IntegerPart != null)
             {
-                FormatThousands(integral.ToString("F0", CultureInfo.InvariantCulture), false, hideFraction, format.Fraction.IntegerPart, culture, result);
+                FormatThousands(integral.ToString("F0", CultureInfo.InvariantCulture), format.Fraction.ThousandSeparator, hideFraction, format.Fraction.IntegerPart, culture, result);
 
                 // When the integer part prints no digit, Excel drops the literals after it, or blanks them if a ? pads the integer or starts the numerator
                 integerSuffix = GetLiterals(format.Fraction.IntegerSuffix);
