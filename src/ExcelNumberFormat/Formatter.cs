@@ -726,6 +726,8 @@ namespace ExcelNumberFormat
 
         static string FormatFraction(double value, Section format, CultureInfo culture)
         {
+            value *= format.Fraction.PercentMultiplier;
+
             // NaN and infinity have no digits to lay out
             if (double.IsNaN(value) || double.IsInfinity(value))
                 return value.ToString(culture);
@@ -750,7 +752,7 @@ namespace ExcelNumberFormat
             if (constant >= 1 && constant <= 32768)
             {
                 denominator = constant;
-                var rr = Math.Round(value * denominator);
+                var rr = Math.Round(value * denominator, MidpointRounding.AwayFromZero);
 
                 // Without an integer part the fraction stays improper (7/4). With one, a carry (3/3) goes to the integer part.
                 if (format.Fraction.IntegerPart != null)
@@ -835,8 +837,8 @@ namespace ExcelNumberFormat
 
             if (hideFraction)
             {
-                // Excel blanks a hidden fraction and the literals before it, or drops them when no ? would pad them
-                if (format.Fraction.IntegerPart.Contains("?") || format.Fraction.Numerator.Contains("?") || format.Fraction.Denominator.Contains("?"))
+                // Excel blanks a hidden fraction and the literals before it when a ? ends the integer part or is in the fraction, and drops them otherwise
+                if (format.Fraction.IntegerPart.FindLast(Token.IsPlaceholder) == "?" || format.Fraction.Numerator.Contains("?") || format.Fraction.Denominator.Contains("?"))
                     result.Append(' ', integerSuffix.Length + fraction.Length);
             }
             else
