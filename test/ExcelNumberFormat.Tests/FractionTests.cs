@@ -259,5 +259,27 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Expected values were recorded with Excel 16. A trailing comma does not scale a fraction.
+        [Test]
+        [Arguments(-12345.001, "#,##0 ?/?", "-12,345    ")]
+        [Arguments(-123456789.01, "#,##0 ?/?", "-123,456,789    ")]
+        [Arguments(1E+15, "#,##0 ?/?", "1,000,000,000,000,000    ")]
+        [Arguments(1234.5, "#,### ?/?", "1,234 1/2")]
+        [Arguments(999.5, "0,000 ?/?", "0,999 1/2")]
+        [Arguments(1234.5, "#,#,0 ?/?", "1,234 1/2")]
+        [Arguments(1234567.25, "#,##0, ?/?", "1,234,567 1/4")]
+        [Arguments(1234567.25, "#,##0,, ?/?", "1,234,567 1/4")]
+        [Arguments(1234.5, "0, ?/?", "1234 1/2")]
+        [Arguments(1234.5, "#, ?/?", "1234 1/2")]
+        [Arguments(-12345.001, "#,##0 #/#", "-12,345")]
+        [Arguments(12345678.75, "#,##0 ?/8", "12,345,678 6/8")]
+        [Arguments(-123456789.01, "#,##0 ??/??", "-123,456,789  1/99")]
+        [Arguments(1234567.25, "#,##0 \"a\" ?/?", "1,234,567 a 1/4")]
+        [Arguments(0.5, "#,### ?/?", " 1/2")]
+        public async Task FractionIntegerThousands(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
