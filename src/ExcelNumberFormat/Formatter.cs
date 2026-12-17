@@ -726,6 +726,8 @@ namespace ExcelNumberFormat
 
         static string FormatFraction(double value, Section format, CultureInfo culture)
         {
+            value *= format.Fraction.PercentMultiplier;
+
             // NaN and infinity have no digits to lay out
             if (double.IsNaN(value) || double.IsInfinity(value))
                 return value.ToString(culture);
@@ -744,10 +746,13 @@ namespace ExcelNumberFormat
                 value -= integral;
             }
 
-            if (format.Fraction.DenominatorConstant != 0)
+            // Excel keeps a constant denominator in 16 bits, so 70000 is 4464. A result of 0, or one from 32769 up,
+            // makes Excel approximate as for ? digits: 65535 as for "?/?", 65534 as for "?/??", the rest as for 7 digits.
+            var constant = format.Fraction.DenominatorConstant % 65536;
+            if (constant >= 1 && constant <= 32768)
             {
-                denominator = format.Fraction.DenominatorConstant;
-                var rr = Math.Round(value * denominator);
+                denominator = constant;
+                var rr = Math.Round(value * denominator, MidpointRounding.AwayFromZero);
 
                 // Without an integer part the fraction stays improper (7/4). With one, a carry (3/3) goes to the integer part.
                 if (format.Fraction.IntegerPart != null)
@@ -761,7 +766,10 @@ namespace ExcelNumberFormat
             }
             else
             {
-                var denominatorDigits = Math.Min(GetDigitCount(format.Fraction.Denominator), 7);
+                var denominatorDigits = format.Fraction.DenominatorConstant == 0 ? GetDigitCount(format.Fraction.Denominator)
+                    : constant == 0 ? 7
+                    : 65536 - constant;
+                denominatorDigits = Math.Min(denominatorDigits, 7);
                 GetFraction(value, (int)Math.Pow(10, denominatorDigits) - 1, out numerator, out denominator);
 
                 if (format.Fraction.IntegerPart != null && numerator >= denominator)
@@ -810,7 +818,17 @@ namespace ExcelNumberFormat
                 FormatThousands("", false, false, format.Fraction.DenominatorPrefix, culture, fraction);
 
             if (format.Fraction.DenominatorConstant != 0)
-                fraction.Append(format.Fraction.DenominatorConstant.ToString());
+            {
+                // Excel shows one digit of the constant as written for each digit of the denominator it used.
+                // A ? before the slash pads the unused digits with spaces; without one, extra denominator digits follow.
+                var constantString = format.Fraction.DenominatorConstant.ToString(CultureInfo.InvariantCulture);
+                var shown = Math.Min(denominatorString.Length, constantString.Length);
+                fraction.Append(constantString, 0, shown);
+                if ((format.Fraction.IntegerPart?.Contains("?") ?? false) || format.Fraction.Numerator.Contains("?"))
+                    fraction.Append(' ', constantString.Length - shown);
+                else
+                    fraction.Append(denominatorString, shown, denominatorString.Length - shown);
+            }
             else
                 FormatDenominator(denominatorString, format.Fraction.Denominator, fraction);
 
@@ -819,8 +837,8 @@ namespace ExcelNumberFormat
 
             if (hideFraction)
             {
-                // Excel blanks a hidden fraction and the literals before it, or drops them when no ? would pad them
-                if (format.Fraction.IntegerPart.Contains("?") || format.Fraction.Numerator.Contains("?") || format.Fraction.Denominator.Contains("?"))
+                // Excel blanks a hidden fraction and the literals before it when a ? ends the integer part or is in the fraction, and drops them otherwise
+                if (format.Fraction.IntegerPart.FindLast(Token.IsPlaceholder) == "?" || format.Fraction.Numerator.Contains("?") || format.Fraction.Denominator.Contains("?"))
                     result.Append(' ', integerSuffix.Length + fraction.Length);
             }
             else

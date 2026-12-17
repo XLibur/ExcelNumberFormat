@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
@@ -29,6 +30,11 @@ namespace ExcelNumberFormat
         public List<string> DenominatorSuffix { get; set; }
 
         public List<string> FractionSuffix { get; set; }
+
+        /// <summary>
+        /// Each % anywhere in the section multiplies the value by 100.
+        /// </summary>
+        public double PercentMultiplier { get; set; }
 
         static public bool TryParse(List<string> tokens, out FractionSection format)
         {
@@ -71,7 +77,8 @@ namespace ExcelNumberFormat
                 Denominator = denominatorPart,
                 DenominatorConstant = denominatorConstant,
                 DenominatorSuffix = denominatorSuffix,
-                FractionSuffix = fractionSuffix
+                FractionSuffix = fractionSuffix,
+                PercentMultiplier = Math.Pow(100, tokens.FindAll(token => token == "%").Count)
             };
 
             return true;
@@ -205,9 +212,9 @@ namespace ExcelNumberFormat
 
             // Finally extract the detected token ranges
 
-            // A constant too large for an int is not a usable denominator
+            // Excel rejects a constant of more than 5 digits
             denominatorConstant = 0;
-            if (hasConstant && !int.TryParse(constant.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out denominatorConstant))
+            if (hasConstant && (constant.Length > 5 || !int.TryParse(constant.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out denominatorConstant)))
             {
                 denominatorPrefix = null;
                 denominatorPart = null;
