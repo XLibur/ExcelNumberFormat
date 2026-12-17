@@ -12,6 +12,10 @@
 
 ## Unreleased
 
+### 🐛 Bug Fixes
+
+- **A hidden fraction is padded with spaces only when a `?` ends the integer part or is in the fraction, as Excel does.** A `?` anywhere in the integer part padded it, so -0.001 with `?# #/#` was `- 0    `. Now it is `- 0`, 3 with `#?# #/#` is ` 3` and 0 with `?0 #/#` is ` 0`. A `?` at the end of the integer part still pads, so -0.001 with `#? #/#` is `-0    `, and a `?` in the fraction still pads, so 0 with `?# ?/8` is ` 0    ` ([XLibur/ExcelNumberFormat#60](https://github.com/XLibur/ExcelNumberFormat/issues/60)).
+
 ## v1.2.5 - 2026-12-17
 
 ### ✨ New Features
