@@ -173,6 +173,38 @@ namespace ExcelNumberFormat.Tests
         }
 
         [Test]
+        [Arguments(0.5, "?/99999", "1/9    ")]
+        [Arguments(0.3, "?/99999", "3/99   ")]
+        [Arguments(2.123456, "?/99999", "33179/99999")]
+        [Arguments(0.3, "?/99999 \"y\"", "3/99    y")]
+        [Arguments(-2.125, "# ?/65534", "-2 1/6    ")]
+        [Arguments(0.3, "?/65535", "2/6    ")]
+        [Arguments(3.14159265358979, "?/65533", "355/655  ")]
+        [Arguments(3.14159265358979, "?/50000", "5419351/50000")]
+        [Arguments(0.3, "?/65536", "3/65   ")]
+        [Arguments(0.3, "?/65537", "0/6    ")]
+        [Arguments(0.3, "?/70000", "1339/7000 ")]
+        [Arguments(0.3, "00/98304", "9830/98304")]
+        [Arguments(0.3, "?/32768", "9830/32768")]
+        [Arguments(0.3, "0/99999", "3/99")]
+        [Arguments(-1.25, "# #/99999", "-1 1/9")]
+        [Arguments(3.14159265358979, "#/99999", "5419351/9999933")]
+        [Arguments(0.3, "#/70000", "1339/7000")]
+        public async Task TestFractionConstantDenominatorWrapsAt16Bits(double value, string format, string expected)
+        {
+            // Expected values were checked against Excel 16
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments("?/100000")]
+        [Arguments("# ?/12345678")]
+        public async Task TestFractionConstantDenominatorOverFiveDigitsIsInvalid(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        [Test]
         public async Task TestFractionRoundingCarry()
         {
             await Test(2.99, "# ?/4", "3    ");
