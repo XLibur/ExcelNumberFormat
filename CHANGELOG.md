@@ -12,6 +12,10 @@
 
 ## Unreleased
 
+### 🐛 Bug Fixes
+
+- **A `%` in a fraction format multiplies the value by 100, as Excel does.** The `%` was shown but the value was not scaled, so 0.5 with `#%?/?` was ` 1/2`. Now it is `50    `, 0.123 with `# ?/?%` is `12 1/3%` and with `?/?%` is `37/3%`. Each `%` multiplies by 100 again, so 0.123 with `# ?/?%%` is `1230    %%`. An escaped or quoted `%` does not scale, so 0.5 with `\%# ?/?` is still `% 1/2` ([XLibur/ExcelNumberFormat#58](https://github.com/XLibur/ExcelNumberFormat/issues/58)).
+
 ## v1.2.5 - 2026-12-17
 
 ### ✨ New Features
