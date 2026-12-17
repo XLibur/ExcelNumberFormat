@@ -732,7 +732,8 @@ namespace ExcelNumberFormat
 
             // Kept as double, a whole part can be larger than an int
             double integral = 0;
-            int numerator, denominator;
+            double numerator;
+            int denominator;
 
             bool sign = value < 0;
             value = Math.Abs(value);
@@ -756,7 +757,7 @@ namespace ExcelNumberFormat
                     rr -= carry * denominator;
                 }
 
-                numerator = (int)rr;
+                numerator = rr;
             }
             else
             {
@@ -765,7 +766,7 @@ namespace ExcelNumberFormat
 
                 if (format.Fraction.IntegerPart != null && numerator >= denominator)
                 {
-                    integral += numerator / denominator;
+                    integral += Math.Floor(numerator / denominator);
                     numerator = 0;
                     denominator = 1;
                 }
@@ -782,8 +783,19 @@ namespace ExcelNumberFormat
                 result.Append("-");
 
             // Print integer part with significant zero if fraction part is hidden
+            var integerSuffix = string.Empty;
             if (format.Fraction.IntegerPart != null)
-                FormatThousands(integral.ToString("F0", CultureInfo.InvariantCulture), false, hideFraction, format.Fraction.IntegerPart, culture, result);
+            {
+                FormatThousands(integral.ToString("F0", CultureInfo.InvariantCulture), format.Fraction.ThousandSeparator, hideFraction, format.Fraction.IntegerPart, culture, result);
+
+                // When the integer part prints no digit, Excel drops the literals after it, or blanks them if a ? pads the integer or starts the numerator
+                integerSuffix = GetLiterals(format.Fraction.IntegerSuffix);
+                if (!hideFraction && integral == 0 && GetZeroCount(format.Fraction.IntegerPart) == 0)
+                {
+                    var blank = format.Fraction.IntegerPart.Contains("?") || format.Fraction.Numerator.Find(Token.IsPlaceholder) == "?";
+                    integerSuffix = blank ? new string(' ', integerSuffix.Length) : string.Empty;
+                }
+            }
 
             var numeratorString = Math.Abs(numerator).ToString("F0", CultureInfo.InvariantCulture);
             var denominatorString = denominator.ToString("F0", CultureInfo.InvariantCulture);
@@ -806,9 +818,16 @@ namespace ExcelNumberFormat
                 FormatThousands("", false, false, format.Fraction.DenominatorSuffix, culture, fraction);
 
             if (hideFraction)
-                result.Append(new string(' ', fraction.ToString().Length));
+            {
+                // Excel blanks a hidden fraction and the literals before it, or drops them when no ? would pad them
+                if (format.Fraction.IntegerPart.Contains("?") || format.Fraction.Numerator.Contains("?") || format.Fraction.Denominator.Contains("?"))
+                    result.Append(' ', integerSuffix.Length + fraction.Length);
+            }
             else
-                result.Append(fraction.ToString());
+            {
+                result.Append(integerSuffix);
+                result.Append(fraction);
+            }
 
             if (format.Fraction.FractionSuffix != null)
                 FormatThousands("", false, false, format.Fraction.FractionSuffix, culture, result);
@@ -817,10 +836,11 @@ namespace ExcelNumberFormat
         }
 
         // Adapted from ssf.js 'frac()' helper
-        static void GetFraction(double x, int D, out int nom, out int den)
+        static void GetFraction(double x, int D, out double nom, out int den)
         {
             var sgn = x < 0 ? -1 : 1;
-            var B = x * sgn;
+            var target = x * sgn;
+            var B = target;
             var P_2 = 0.0;
             var P_1 = 1.0;
             var P = 0.0;
@@ -833,13 +853,32 @@ namespace ExcelNumberFormat
                 A = Math.Floor(B);
                 P = A * P_1 + P_2;
                 Q = A * Q_1 + Q_2;
+
+                // Excel keeps a numerator after the first within Int32: it takes the nearer of the last fraction and the mediant of the last two
+                if (Q_1 > 0 && P > int.MaxValue)
+                {
+                    var mediantP = P_1 + P_2;
+                    var mediantQ = Q_1 + Q_2;
+                    if (mediantQ <= D && Math.Abs(mediantP / mediantQ - target) <= Math.Abs(P_1 / Q_1 - target))
+                    {
+                        P = mediantP;
+                        Q = mediantQ;
+                    }
+                    else
+                    {
+                        P = P_1;
+                        Q = Q_1;
+                    }
+                    break;
+                }
+
                 if ((B - A) < 0.00000005) break;
                 B = 1 / (B - A);
                 P_2 = P_1; P_1 = P;
                 Q_2 = Q_1; Q_1 = Q;
             }
             if (Q > D) { if (Q_1 > D) { Q = Q_2; P = P_2; } else { Q = Q_1; P = P_1; } }
-            nom = (int)(sgn * P);
+            nom = sgn * P;
             den = (int)Q;
         }
 
@@ -961,6 +1000,14 @@ namespace ExcelNumberFormat
                 }
             }
             return counter;
+        }
+
+        static string GetLiterals(List<string> tokens)
+        {
+            var result = new StringBuilder();
+            foreach (var token in tokens)
+                FormatLiteral(token, result);
+            return result.ToString();
         }
 
         static void FormatLiteral(string token, StringBuilder result)

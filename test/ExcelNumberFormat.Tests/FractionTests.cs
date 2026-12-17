@@ -210,5 +210,97 @@ namespace ExcelNumberFormat.Tests
             await Test(-2147483649.5, "# ?/?", "-2147483649 1/2");
             await Test(1e15, "# ?/?", "1000000000000000    ");
         }
+
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(-0.01, "# 0/8", "-0/8")]
+        [Arguments(-0.5, "# 0/8", "-4/8")]
+        [Arguments(0.07, "# 0/8", "1/8")]
+        [Arguments(-0.49, "# 0/0", "-1/2")]
+        [Arguments(0.0, "# 0/0", "0/1")]
+        [Arguments(-0.124, "# #/#", "-1/8")]
+        [Arguments(0.5, "# #/8", "4/8")]
+        [Arguments(0.5, "# 00/16", "08/16")]
+        [Arguments(0.5, "# #?/?", "1/2")]
+        [Arguments(0.5, "# ?#/?", "  1/2")]
+        [Arguments(0.5, "# ?/8", " 4/8")]
+        [Arguments(0.5, "# \"and\" #/#", "1/2")]
+        [Arguments(0.5, "# \"and\" ?/?", "     1/2")]
+        [Arguments(0.5, "? \"and\" #/#", "      1/2")]
+        [Arguments(-0.5, "\"a\"# #/8", "-a4/8")]
+        [Arguments(0.5, "#_)#/#", "1/2")]
+        [Arguments(0.5, "0 #/#", "0 1/2")]
+        [Arguments(1.75, "# \"and\" #/8", "1 and 6/8")]
+        public async Task FractionWithEmptyIntegerPart(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(-0.01, "# #/#", "-0")]
+        [Arguments(0.0, "# #/#", "0")]
+        [Arguments(-0.99, "# #/#", "-1")]
+        [Arguments(-12345.001, "# #/#", "-12345")]
+        [Arguments(2.0, "# #/8", "2")]
+        [Arguments(0.0, "# ##/16", "0")]
+        [Arguments(0.0, "0 #/#", "0")]
+        [Arguments(2.0, "# #/# \"x\"", "2 x")]
+        [Arguments(0.0, "# \"and\" #/#", "0")]
+        [Arguments(-0.01, "# ?/?", "-0    ")]
+        [Arguments(0.0, "# #/?", "0    ")]
+        [Arguments(0.0, "# ?/#", "0    ")]
+        [Arguments(0.0, "? #/#", "0    ")]
+        [Arguments(0.0, "# \"and\" ?/?", "0        ")]
+        [Arguments(2.0, "# \"x\" ?/8", "2      ")]
+        [Arguments(0.0, "? \"and\" #/#", "0        ")]
+        [Arguments(0.0, "\"a\"# #/8", "a0")]
+        public async Task HiddenFraction(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Expected values were recorded with Excel 16. A trailing comma does not scale a fraction.
+        [Test]
+        [Arguments(-12345.001, "#,##0 ?/?", "-12,345    ")]
+        [Arguments(-123456789.01, "#,##0 ?/?", "-123,456,789    ")]
+        [Arguments(1E+15, "#,##0 ?/?", "1,000,000,000,000,000    ")]
+        [Arguments(1234.5, "#,### ?/?", "1,234 1/2")]
+        [Arguments(999.5, "0,000 ?/?", "0,999 1/2")]
+        [Arguments(1234.5, "#,#,0 ?/?", "1,234 1/2")]
+        [Arguments(1234567.25, "#,##0, ?/?", "1,234,567 1/4")]
+        [Arguments(1234567.25, "#,##0,, ?/?", "1,234,567 1/4")]
+        [Arguments(1234.5, "0, ?/?", "1234 1/2")]
+        [Arguments(1234.5, "#, ?/?", "1234 1/2")]
+        [Arguments(-12345.001, "#,##0 #/#", "-12,345")]
+        [Arguments(12345678.75, "#,##0 ?/8", "12,345,678 6/8")]
+        [Arguments(-123456789.01, "#,##0 ??/??", "-123,456,789  1/99")]
+        [Arguments(1234567.25, "#,##0 \"a\" ?/?", "1,234,567 a 1/4")]
+        [Arguments(0.5, "#,### ?/?", " 1/2")]
+        public async Task FractionIntegerThousands(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(-123456789.01, "??/??", "-123456789/1 ")]
+        [Arguments(-123456789.01, "???/???", "-123456789/1  ")]
+        [Arguments(123456789.01, "00/00", "123456789/01")]
+        [Arguments(123456789.01, "????/????", "123456789/1   ")]
+        [Arguments(20000000.0101, "??/??", "1980000001/99")]
+        [Arguments(21691754.0101, "??/??", "2147483647/99")]
+        [Arguments(22000000.0101, "??/??", "22000000/1 ")]
+        [Arguments(715827883.33, "?/?", "715827883/1")]
+        [Arguments(200000000.3125, "??/??", "600000001/3 ")]
+        [Arguments(100000000.3125, "??/??", "1600000005/16")]
+        [Arguments(1500000000.5, "?/?", "1500000001/1")]
+        [Arguments(1073741824.5, "#/#", "1073741825/1")]
+        [Arguments(1073741823.4, "?/?", "3221225470/3")]
+        [Arguments(1073741823.6, "??/??", "3221225471/3 ")]
+        public async Task FractionLargeNumerator(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }

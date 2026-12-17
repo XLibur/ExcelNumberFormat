@@ -8,6 +8,16 @@ namespace ExcelNumberFormat
     {
         public List<string> IntegerPart { get; set; }
 
+        /// <summary>
+        /// The literals between the integer part and the numerator, such as the space in "# ?/?".
+        /// </summary>
+        public List<string> IntegerSuffix { get; set; }
+
+        /// <summary>
+        /// A comma between placeholders of the integer part groups its digits. A fraction has no trailing comma scaling.
+        /// </summary>
+        public bool ThousandSeparator { get; set; }
+
         public List<string> Numerator { get; set; }
 
         public List<string> DenominatorPrefix { get; set; }
@@ -43,7 +53,7 @@ namespace ExcelNumberFormat
                 return false;
             }
 
-            GetNumerator(numeratorParts, out var integerPart, out var numeratorPart);
+            GetNumerator(numeratorParts, out var integerPart, out var integerSuffix, out var numeratorPart);
 
             if (!TryGetDenominator(denominatorParts, out var denominatorPrefix, out var denominatorPart, out var denominatorConstant, out var denominatorSuffix, out var fractionSuffix))
             {
@@ -54,6 +64,8 @@ namespace ExcelNumberFormat
             format = new FractionSection()
             {
                 IntegerPart = integerPart,
+                IntegerSuffix = integerSuffix,
+                ThousandSeparator = integerPart != null && integerPart.IndexOf(",", integerPart.FindIndex(Token.IsPlaceholder)) >= 0,
                 Numerator = numeratorPart,
                 DenominatorPrefix = denominatorPrefix,
                 Denominator = denominatorPart,
@@ -65,12 +77,13 @@ namespace ExcelNumberFormat
             return true;
         }
 
-        static void GetNumerator(List<string> tokens, out List<string> integerPart, out List<string> numeratorPart)
+        static void GetNumerator(List<string> tokens, out List<string> integerPart, out List<string> integerSuffix, out List<string> numeratorPart)
         {
             var hasPlaceholder = false;
             var hasSpace = false;
             var hasIntegerPart = false;
             var numeratorIndex = -1;
+            var integerEndIndex = -1;
             var index = tokens.Count - 1;
             while (index >= 0)
             {
@@ -82,6 +95,7 @@ namespace ExcelNumberFormat
                     if (hasSpace)
                     {
                         hasIntegerPart = true;
+                        integerEndIndex = index + 1;
                         break;
                     }
                 }
@@ -99,12 +113,14 @@ namespace ExcelNumberFormat
 
             if (hasIntegerPart)
             {
-                integerPart = tokens.GetRange(0, numeratorIndex);
+                integerPart = tokens.GetRange(0, integerEndIndex);
+                integerSuffix = tokens.GetRange(integerEndIndex, numeratorIndex - integerEndIndex);
                 numeratorPart = tokens.GetRange(numeratorIndex, tokens.Count - numeratorIndex);
             }
             else
             {
                 integerPart = null;
+                integerSuffix = null;
                 numeratorPart = tokens;
             }
         }
