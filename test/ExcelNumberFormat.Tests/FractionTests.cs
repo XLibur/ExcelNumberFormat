@@ -298,6 +298,21 @@ namespace ExcelNumberFormat.Tests
         [Arguments(0.0, "#?\" x \"#/#", "0      ")]
         [Arguments(-0.001, "?# #/?", "- 0    ")]
         [Arguments(0.0, "?# ?/8", " 0    ")]
+        [Arguments(0.0, "?# #/#?", " 0 ")]
+        [Arguments(3.0, "?# #/#?", " 3 ")]
+        [Arguments(-0.001, "# #/#?", "-0 ")]
+        [Arguments(0.0, "?0 #/#?", " 0 ")]
+        [Arguments(0.0, "# #/#??", "0  ")]
+        [Arguments(0.0, "# #/#?#", "0 ")]
+        [Arguments(0.0, "# #/#?0", "0  ")]
+        [Arguments(0.0, "# #/0??", "0  ")]
+        [Arguments(3.0, "# \"and\" #/#?", "3 ")]
+        [Arguments(3.0, "# #/#?\"c\"", "3 c")]
+        [Arguments(0.0, "# #/?#", "0    ")]
+        [Arguments(0.0, "# #?/#?", "0    ")]
+        [Arguments(7.0, "# #/#\"cd\"?", "7   ")]
+        [Arguments(7.0, "# #/#\"c\"0\"d\"?", "7  ")]
+        [Arguments(7.0, "# #/16\"c\"?", "7  ")]
         public async Task HiddenFraction(double value, string format, string expected)
         {
             await Test(value, format, expected);
