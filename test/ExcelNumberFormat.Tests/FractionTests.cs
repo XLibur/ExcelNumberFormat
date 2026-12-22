@@ -430,6 +430,7 @@ namespace ExcelNumberFormat.Tests
         [Arguments(1.99999, "# ?/32767", "2        ")]
         [Arguments(32768, "# ?/32768", "32768        ")]
         [Arguments(40000.25, "# ?/8", "40000 2/8")]
+        [Arguments(32768, "?/1 0", "32768/1 0")]
         [Arguments(40000.25, "?/65535", "160001/6    ")]
         [Arguments(40000.25, "?/?", "160001/4")]
         public async Task FractionConstantDenominatorNumeratorOver16Bits(double value, string format, string expected)
