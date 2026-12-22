@@ -405,5 +405,26 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Expected values were recorded with Excel 16. The last placeholder of a zero integer part decides what happens to the literals after it.
+        [Test]
+        [Arguments(0.5, "?# #/#", " 1/2")]
+        [Arguments(-0.5, "?# #/#", "- 1/2")]
+        [Arguments(0.5, "?0# #/#", " 01/2")]
+        [Arguments(0.5, "0# #/#", "01/2")]
+        [Arguments(-0.5, "#?# #/#", "- 1/2")]
+        [Arguments(0.5, "#,?# #/#", " 1/2")]
+        [Arguments(0.5, "?0#\" and \"#/#", " 01/2")]
+        [Arguments(0.5, "?0#\\x#/8", " 04/8")]
+        [Arguments(0.5, "#? #/#", "  1/2")]
+        [Arguments(0.5, "0?\" and \"#/#", "0      1/2")]
+        [Arguments(-0.5, "0?\\x#/8", "-0  4/8")]
+        [Arguments(0.5, "?0 #/#", " 0 1/2")]
+        [Arguments(0.5, "?0#\\x?#/#", " 0  1/2")]
+        [Arguments(0.5, "?# 0/#", " 1/2")]
+        public async Task ZeroIntegerPartLiterals(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
