@@ -406,7 +406,7 @@ namespace ExcelNumberFormat.Tests
             await Test(value, format, expected);
         }
 
-        // Expected values were recorded with Excel 16. The last placeholder of a zero integer part decides what happens to the literals after it.
+        // Expected values were recorded with Excel 16
         [Test]
         [Arguments(0.5, "?# #/#", " 1/2")]
         [Arguments(-0.5, "?# #/#", "- 1/2")]

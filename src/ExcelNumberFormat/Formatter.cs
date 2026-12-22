@@ -796,7 +796,7 @@ namespace ExcelNumberFormat
             {
                 FormatThousands(integral.ToString("F0", CultureInfo.InvariantCulture), format.Fraction.ThousandSeparator, hideFraction, format.Fraction.IntegerPart, culture, result);
 
-                // After an integer part of 0, Excel keeps the literals if its last placeholder is 0. It blanks them if that is ? or the numerator starts with ?, and drops them otherwise.
+                // Between a 0 integer part and a nonzero numerator, Excel keeps the literals if the last integer placeholder is 0. It blanks them if that is ? or the numerator starts with ?, and drops them otherwise.
                 var lastPlaceholder = format.Fraction.IntegerPart.FindLast(Token.IsPlaceholder);
                 integerSuffix = GetLiterals(format.Fraction.IntegerSuffix);
                 if (!hideFraction && integral == 0 && lastPlaceholder != "0")
