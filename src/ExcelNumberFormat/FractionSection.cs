@@ -62,7 +62,7 @@ namespace ExcelNumberFormat
                 }
             }
 
-            if (numeratorParts == null || HasThousandSeparator(Enumerable.Reverse(numeratorParts)) || HasThousandSeparator(denominatorParts))
+            if (numeratorParts == null)
             {
                 format = null;
                 return false;
@@ -98,26 +98,80 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Excel rejects a comma between the digits next to the slash, as in "#,##0/##". A trailing comma, or one after a literal, is allowed.
+        /// Whether Excel accepts a section with a /, other than a date. Excel's rules, found by testing Excel 16:
+        /// the section has one fraction and no exponent, with a digit, placeholder or decimal point before the slash, and a digit or placeholder after it.
+        /// The numerator and the integer part have no placeholder after a decimal point, and the denominator has no decimal point.
+        /// The denominator is either placeholders or a constant of up to 5 digits.
         /// </summary>
-        /// <param name="tokens">The tokens on one side of the slash, from the slash outwards.</param>
-        static bool HasThousandSeparator(IEnumerable<string> tokens)
+        public static bool IsValid(List<string> tokens)
+        {
+            // Everything from a colon on is literal text, unless a digit or an exponent follows
+            var colon = tokens.IndexOf(":");
+            if (colon >= 0)
+            {
+                if (tokens.FindIndex(colon, token => Token.IsPlaceholderOrDigit(token) || Token.IsExponent(token)) >= 0)
+                    return false;
+
+                tokens = tokens.GetRange(0, colon);
+            }
+
+            var slash = tokens.IndexOf("/");
+            if (slash < 0)
+                return true;
+
+            if (tokens.LastIndexOf("/") != slash || tokens.Exists(Token.IsExponent))
+                return false;
+
+            var before = tokens.GetRange(0, slash);
+            var numeratorEnd = before.FindLastIndex(Token.IsNumberPart) + 1;
+            if (numeratorEnd == 0)
+                return false;
+
+            var numeratorStart = before.FindLastIndex(numeratorEnd - 1, token => !Token.IsNumberPart(token) && token != ",") + 1;
+            var integerPart = before.GetRange(0, numeratorStart);
+            var numerator = before.GetRange(numeratorStart, numeratorEnd - numeratorStart);
+            if (HasPlaceholderAfterPoint(integerPart) || HasPlaceholderAfterPoint(numerator) || HasThousandSeparator(numerator, integerPart.Contains(".")))
+                return false;
+
+            var denominatorStart = tokens.FindIndex(slash, Token.IsNumberPart);
+            if (denominatorStart < 0)
+                return false;
+
+            var denominator = tokens.Skip(denominatorStart).TakeWhile(token => Token.IsNumberPart(token) || token == ",").ToList();
+            if (denominator.Contains(".") || HasThousandSeparator(denominator, before.Contains(".")))
+                return false;
+
+            denominator.RemoveAll(token => token == ",");
+            return denominator.TrueForAll(Token.IsPlaceholder) || (denominator.TrueForAll(Token.IsDigit09) && denominator.Count <= 5);
+        }
+
+        static bool HasPlaceholderAfterPoint(List<string> tokens)
+        {
+            var point = tokens.IndexOf(".");
+            return point >= 0 && tokens.FindIndex(point, Token.IsPlaceholder) >= 0;
+        }
+
+        /// <summary>
+        /// Excel rejects a comma between the digits next to the slash, as in "#,##0/##". After a decimal point a comma does not separate thousands, and is allowed.
+        /// </summary>
+        static bool HasThousandSeparator(List<string> tokens, bool afterPoint)
         {
             var hasDigit = false;
             var hasComma = false;
             foreach (var token in tokens)
             {
-                if (Token.IsPlaceholder(token) || Token.IsDigit19(token))
+                if (token == ".")
+                    return false;
+
+                if (token == ",")
                 {
-                    if (hasComma)
+                    hasComma = hasDigit;
+                }
+                else
+                {
+                    if (hasComma && !afterPoint)
                         return true;
                     hasDigit = true;
-                }
-                else if (hasDigit)
-                {
-                    if (token != ",")
-                        return false;
-                    hasComma = true;
                 }
             }
 
@@ -222,6 +276,13 @@ namespace ExcelNumberFormat
             var constant = new StringBuilder();
             denominatorValue = 0;
 
+            // A comma between two digits, as in "#./#,#", is not part of the denominator
+            for (var i = tokens.Count - 2; i > 0; i--)
+            {
+                if (tokens[i] == "," && Token.IsPlaceholderOrDigit(tokens[i + 1]) && (tokens[i - 1] == "," || Token.IsPlaceholderOrDigit(tokens[i - 1])))
+                    tokens.RemoveAt(i);
+            }
+
             // Read literals until the first number placeholder or digit
             while (index < tokens.Count)
             {
@@ -297,16 +358,7 @@ namespace ExcelNumberFormat
 
             // Finally extract the detected token ranges
 
-            // Excel rejects a constant of more than 5 digits, and one with a placeholder directly after it
-            denominatorConstant = 0;
-            if (hasConstant && (constant.Length > 5 || (index < tokens.Count && Token.IsPlaceholder(tokens[index])) || !int.TryParse(constant.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out denominatorConstant)))
-            {
-                denominatorPrefix = null;
-                denominatorPart = null;
-                denominatorSuffix = null;
-                fractionSuffix = null;
-                return false;
-            }
+            denominatorConstant = hasConstant ? int.Parse(constant.ToString(), NumberStyles.None, CultureInfo.InvariantCulture) : 0;
 
             if (denominatorIndex > 0)
                 denominatorPrefix = tokens.GetRange(0, denominatorIndex);

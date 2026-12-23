@@ -98,7 +98,7 @@ namespace ExcelNumberFormat
         private static Section ParseSection(Tokenizer reader, int index, out bool syntaxError, out bool endedWithSeparator)
         {
             endedWithSeparator = false;
-            var invalidCondition = false;
+            var invalidBrackets = false;
             bool hasDateParts = false;
             bool hasDurationParts = false;
             bool hasGeneralPart = false;
@@ -145,9 +145,13 @@ namespace ExcelNumberFormat
                     if (TryParseCondition(expression, out var parseCondition))
                         condition = parseCondition;
                     else if (IsConditionLike(expression))
-                        invalidCondition = true;
+                        invalidBrackets = true;
                     else if (TryParseColor(expression, out var parseColor))
+                    {
+                        // Excel rejects a second color in a section
+                        invalidBrackets |= color != null;
                         color = parseColor;
+                    }
                     else if (TryParseCurrencySymbol(expression, out var parseCurrencySymbol))
                     {
                         tokens.Add("\"" + parseCurrencySymbol + "\"");
@@ -161,7 +165,7 @@ namespace ExcelNumberFormat
                 }
             }
 
-            if (invalidCondition)
+            if (invalidBrackets)
                 syntaxError = true;
 
             if (syntaxError)
@@ -179,6 +183,18 @@ namespace ExcelNumberFormat
                 (hasTextPart && (hasGeneralPart || hasDateParts)))
             {
                 // Cannot mix date, general and/or text parts
+                syntaxError = true;
+                return null;
+            }
+
+            if (tokens.Exists(Token.IsBareLiteral) && !AllowsBareLiterals(tokens, hasDateParts))
+            {
+                syntaxError = true;
+                return null;
+            }
+
+            if (!hasDateParts && tokens.Contains("/") && !FractionSection.IsValid(tokens))
+            {
                 syntaxError = true;
                 return null;
             }
@@ -270,6 +286,23 @@ namespace ExcelNumberFormat
                 DateTokens = dateTokens,
                 DateContainsAmPm = dateContainsAmPm
             };
+        }
+
+        /// <summary>
+        /// Letters often contain a code by accident. Excel rejects "0 pcs", because the s is a date code next to a number, and "0E+x", because one exponent with a digit on both sides is allowed.
+        /// </summary>
+        private static bool AllowsBareLiterals(List<string> tokens, bool hasDateParts)
+        {
+            if (hasDateParts)
+                return !tokens.Exists(Token.IsPlaceholderOrDigit);
+
+            var exponent = tokens.FindIndex(Token.IsExponent);
+            if (exponent < 0)
+                return true;
+
+            return tokens.FindLastIndex(Token.IsExponent) == exponent
+                && tokens.FindIndex(Token.IsNumberPart) < exponent
+                && tokens.FindLastIndex(Token.IsPlaceholderOrDigit) > exponent;
         }
 
         /// <summary>
@@ -483,7 +516,8 @@ namespace ExcelNumberFormat
                 reader.ReadOneOrMore('S') ||
                 reader.ReadOneOrMore('g') ||
                 reader.ReadOneOrMore('G') ||
-                reader.ReadOneOrMore('e'))
+                reader.ReadOneOrMore('e') ||
+                (!IsWeekday(reader) && reader.ReadOneOf(Token.BareLiterals)))
             {
                 syntaxError = false;
                 var length = reader.Position - offset;
@@ -492,6 +526,15 @@ namespace ExcelNumberFormat
 
             syntaxError = reader.Position < reader.Length;
             return null;
+        }
+
+        /// <summary>
+        /// Excel reads three or more A in one case as the weekday, which the library does not support. Other runs, such as "aa" and "aAa", are literals.
+        /// </summary>
+        private static bool IsWeekday(Tokenizer reader)
+        {
+            var c = reader.Peek();
+            return (c == 'a' || c == 'A') && reader.Peek(1) == c && reader.Peek(2) == c;
         }
 
         private static bool ReadLiteral(Tokenizer reader)
