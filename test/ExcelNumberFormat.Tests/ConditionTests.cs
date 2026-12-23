@@ -202,5 +202,55 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Excel drops the digits of an operand after the 15th, and takes one below the smallest normal double for 0. Recorded with Excel 16
+        [Test]
+        [Arguments(1.2345678901234568e+17, "[<=123456789012345678]\"y\";\"n\"", "n")]
+        [Arguments(1.23456789012345e+17, "[=123456789012345678]\"y\";\"n\"", "y")]
+        [Arguments(1.23456789012345e+17, "[<123456789012345678]\"y\";\"n\"", "n")]
+        [Arguments(9.99999999999999e+17, "[=999999999999999999]\"y\";\"n\"", "y")]
+        [Arguments(0.123456789012345, "[=0.1234567890123456789]\"y\";\"n\"", "y")]
+        [Arguments(0.12345678901234568, "[=0.1234567890123456789]\"y\";\"n\"", "n")]
+        [Arguments(-1.23456789012345e+17, "[=-123456789012345678]\"y\";\"n\"", "y")]
+        [Arguments(0.3, "[=0.30000000000000004]\"y\";\"n\"", "y")]
+        [Arguments(0.123456789012345, "[=12345678901234567890e-20]\"y\";\"n\"", "y")]
+        [Arguments(0.0, "[=2.2e-308]\"y\";\"n\"", "y")]
+        [Arguments(0.0, "[=2.3e-308]\"y\";\"n\"", "n")]
+        [Arguments(0.0, "[=1e-309]\"y\";\"n\"", "y")]
+        public async Task OperandHasFifteenDigits(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Written as 0.1 to 1 times a power of ten, an operand must have a power from -308 to 308, also when it is 0. Recorded with Excel 16
+        [Test]
+        [Arguments("[<1e307]0", true)]
+        [Arguments("[<1e308]0", false)]
+        [Arguments("[<-1e308]0", false)]
+        [Arguments("[<9.99e307]0", true)]
+        [Arguments("[<10e307]0", false)]
+        [Arguments("[<0.1e308]0", true)]
+        [Arguments("[<0.1e309]0", false)]
+        [Arguments("[<100e305]0", true)]
+        [Arguments("[<100e306]0", false)]
+        [Arguments("[<1e-309]0", true)]
+        [Arguments("[<1e-310]0", false)]
+        [Arguments("[<0.1e-308]0", true)]
+        [Arguments("[<0.1e-309]0", false)]
+        [Arguments("[<10000e-313]0", true)]
+        [Arguments("[<10000e-314]0", false)]
+        [Arguments("[<0e308]0", true)]
+        [Arguments("[<0e309]0", false)]
+        [Arguments("[<0.0e309]0", true)]
+        [Arguments("[<0.0e310]0", false)]
+        [Arguments("[<0e-308]0", true)]
+        [Arguments("[<0e-309]0", false)]
+        [Arguments("[<0.0e-308]0", false)]
+        [Arguments("[<1e99999999999999999999]0", false)]
+        [Arguments("[<1e00000000000000000000001]0", true)]
+        public async Task ExponentOfOperandHasLimits(string format, bool isValid)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
     }
 }
