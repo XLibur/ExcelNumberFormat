@@ -185,6 +185,36 @@ namespace ExcelNumberFormat.Tests
         }
 
         [Test]
+        [Arguments(0.0, "0 января 1900")]
+        [Arguments(59.0, "28 февраля 1900")]
+        [Arguments(60.0, "29 февраля 1900")]
+        public async Task SystemLongDateKeepsTheFormOfTheMonthName(double value, string expected)
+        {
+            var culture = (CultureInfo)CultureInfo.GetCultureInfo("ru-RU").Clone();
+            culture.DateTimeFormat.LongDatePattern = "d MMMM yyyy";
+            await Assert.That(Format(value, "[$-F800]yyyy", culture)).IsEqualTo(expected);
+        }
+
+        [Test]
+        [Arguments("1.02:59:59.5", "[h]:mm:ss", "27:00:00")]
+        [Arguments("00:00:59.5", "[m]:ss", "1:00")]
+        [Arguments("1.02:59:59.95", "[h]:mm:ss.0", "27:00:00.0")]
+        [Arguments("1.02:59:59.9995", "[h]:mm:ss.000", "27:00:00.000")]
+        public async Task ElapsedTimeOfATimeSpanCarriesAHalfSecond(string value, string format, string expected)
+        {
+            await Test(System.TimeSpan.Parse(value, CultureInfo.InvariantCulture), format, expected);
+        }
+
+        [Test]
+        [Arguments("mm:[ss]", "02:2264016")]
+        [Arguments("d m [s]", "11 2 2264016")]
+        [Arguments("m:[s] m", "2:26 37733")]
+        public async Task MonthBeforeAnElapsedSecond(string format, string expected)
+        {
+            await Test(Morning, format, expected);
+        }
+
+        [Test]
         public async Task SystemLongDateRoundsToTheSecond()
         {
             await Test(2958465.999995, "[$-F800]yyyy.0", "2958465.999995");
