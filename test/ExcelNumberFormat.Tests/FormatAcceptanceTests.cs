@@ -210,5 +210,32 @@ namespace ExcelNumberFormat.Tests
         {
             await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
         }
+
+        // Recorded with an Australian Excel 16, which spells these as [Colour5]. A file always has [Color5]
+        [Test]
+        [Arguments("[Color5][Color6]0", false)]
+        [Arguments("[Color5][Red]0", false)]
+        [Arguments("[Red][Color5]0", false)]
+        [Arguments("[Color5][Color6]h", false)]
+        [Arguments("0[Color5]0[Color6]", false)]
+        [Arguments("[Color0]0", false)]
+        [Arguments("[Color57]0", false)]
+        [Arguments("[Color100]0", false)]
+        [Arguments("[Color 99999999999]0", false)]
+        [Arguments("[Color]0", false)]
+        [Arguments("[Color-1]0", false)]
+        [Arguments("[Color57]h", false)]
+        [Arguments("[Color5]0", true)]
+        [Arguments("[color5]0", true)]
+        [Arguments("[Color 5]0", true)]
+        [Arguments("[Color01]0", true)]
+        [Arguments("[Color56]0", true)]
+        [Arguments("[Color5x]0", true)]
+        [Arguments("[Color5]0;[Color6]-0", true)]
+        [Arguments("[Color5][>5]0", true)]
+        public async Task NumberedColors(string format, bool isValid)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
     }
 }
