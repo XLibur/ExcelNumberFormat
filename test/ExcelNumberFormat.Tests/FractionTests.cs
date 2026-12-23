@@ -1004,5 +1004,37 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // With a decimal point before the slash, the denominator starts at its first placeholder, as decimals do. Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(0, "./0#x#", "0./1x0")]
+        [Arguments(0.5, "./0#x#", "1./2x0")]
+        [Arguments(0.04, "./0#x#", "1./25x")]
+        [Arguments(3, "# #./? #", "3      ")]
+        [Arguments(0.5, "# #./? #", "1./2 ")]
+        [Arguments(0.5, "./0#", "1./2")]
+        [Arguments(3, "./#0", "3./10")]
+        [Arguments(3, "./00", "3./10")]
+        [Arguments(0.3, "./00", "3./10")]
+        [Arguments(3, "./#?", "3./1 ")]
+        [Arguments(0.5, "./#?#", "1./2 0")]
+        [Arguments(0.5, "./00#", "1./200")]
+        [Arguments(0.04, "./00#", "1./25")]
+        [Arguments(0.5, "./??", "1./2 ")]
+        [Arguments(0.5, "./0#x?", "1./2x0")]
+        [Arguments(0.04, "./00x#", "1./25x")]
+        [Arguments(0.5, "./00x#", "1./20x0")]
+        [Arguments(0.5, "./#x#", "1./2x")]
+        [Arguments(0.5, "./#x#?", "1./2x0")]
+        [Arguments(0.5, "./??#x?", "1./2 0x ")]
+        [Arguments(0.3, "./#?x??", "3./10x  ")]
+        [Arguments(0.123, "./##0#x00?", "123./1000x000")]
+        [Arguments(0.3, "./##0#x00?", "3./1000x000")]
+        [Arguments(3, "# #./#?", "3 ")]
+        [Arguments(-0.04, "# #./#?", "-1./25")]
+        public async Task DenominatorAfterDecimalPoint(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
