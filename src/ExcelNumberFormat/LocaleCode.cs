@@ -8,8 +8,6 @@ namespace ExcelNumberFormat
     /// </summary>
     internal static class LocaleCode
     {
-        private const int EnglishLanguage = 0x09;
-
         private static readonly ConcurrentDictionary<int, DateTimeFormatInfo> Formats = new ConcurrentDictionary<int, DateTimeFormatInfo>();
 
         /// <summary>
@@ -31,7 +29,7 @@ namespace ExcelNumberFormat
             }
             catch (CultureNotFoundException)
             {
-                return null;
+                format = null;
             }
 
             Formats[language] = format;
@@ -41,7 +39,7 @@ namespace ExcelNumberFormat
         /// <summary>
         /// Whether a locale id names a language. [$-1] and [$-2] select the user's own settings, [$-F800] and [$-F400] the system formats.
         /// </summary>
-        public static bool SelectsLanguage(int lcid)
+        private static bool SelectsLanguage(int lcid)
         {
             switch (lcid & 0xFFFF)
             {
@@ -58,9 +56,16 @@ namespace ExcelNumberFormat
 
         private static DateTimeFormatInfo CreateDateTimeFormat(int language)
         {
-            // Excel shows Sep for almost every English locale, and .NET shows Sept for some of them
-            if ((language & 0x3FF) == EnglishLanguage)
-                return DateTimeFormatInfo.InvariantInfo;
+            switch (language)
+            {
+                // The United Kingdom, Australia, Canada, India and Malaysia: Excel shows Sep, AM and PM, and .NET shows Sept or another AM and PM
+                case 0x809:
+                case 0xC09:
+                case 0x1009:
+                case 0x4009:
+                case 0x4409:
+                    return DateTimeFormatInfo.InvariantInfo;
+            }
 
             var format = CultureInfo.GetCultureInfo(language).DateTimeFormat;
 

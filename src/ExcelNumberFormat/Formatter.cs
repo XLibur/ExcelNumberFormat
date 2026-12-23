@@ -112,6 +112,12 @@ namespace ExcelNumberFormat
             var rounded = RoundSeconds(value, digits);
             if (node.Type == SectionType.Duration)
             {
+                // Excel rounds an elapsed time to the whole second in another way if there is no other date code.
+                // At an exact half second it follows no rule found: of 392 recorded ties AppendElapsedTime matches 375, and RoundDays 355.
+                var needsDate = Array.Exists(node.DateTokens, DateToken.NeedsDate);
+                if (value.Kind == FormatValueKind.Number && !needsDate && digits == 0)
+                    rounded = value;
+
                 value = ToDays(value);
                 rounded = ToDays(rounded);
                 if (!double.IsFinite(value.Number * SecondsPerDay))
@@ -119,14 +125,10 @@ namespace ExcelNumberFormat
 
                 // An elapsed time without any other date code has no upper limit
                 ExcelDateTime date = null;
-                var needsDate = Array.Exists(node.DateTokens, DateToken.NeedsDate);
                 if (needsDate && !ExcelDateTime.TryConvert(rounded, isDate1904, culture, out date))
                     throw new FormatException("Unexpected date value");
 
-                // Excel rounds an elapsed time to the whole second in another way if there is no other date code.
-                // At an exact half second it follows no rule found: of 392 recorded ties AppendElapsedTime matches 375, and RoundDays 355.
-                var elapsedDays = needsDate || digits > 0 ? rounded.Number : value.Number;
-                var text = FormatDate(date, node, culture, value.Number, elapsedDays, digits);
+                var text = FormatDate(date, node, culture, value.Number, rounded.Number, digits);
                 if (text.Length > MaxTextLength)
                     throw new FormatException("Too long for a cell");
 
@@ -378,7 +380,7 @@ namespace ExcelNumberFormat
                         break;
 
                     case DateTokenKind.AmPmShort:
-                        if (LocaleCode.SelectsLanguage(lcid))
+                        if (LocaleCode.GetDateTimeFormat(lcid) != null)
                             result.Append(GetAmPmDesignator(date.Hour, lcid, culture));
                         else
                             result.Append(token.Text[date.Hour < 12 ? 0 : 2]);
