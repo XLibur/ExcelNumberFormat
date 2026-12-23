@@ -119,10 +119,14 @@ namespace ExcelNumberFormat
 
                 // An elapsed time without any other date code has no upper limit
                 ExcelDateTime date = null;
-                if (Array.Exists(node.DateTokens, DateToken.NeedsDate) && !ExcelDateTime.TryConvert(rounded, isDate1904, culture, out date))
+                var needsDate = Array.Exists(node.DateTokens, DateToken.NeedsDate);
+                if (needsDate && !ExcelDateTime.TryConvert(rounded, isDate1904, culture, out date))
                     throw new FormatException("Unexpected date value");
 
-                var text = FormatDate(date, node, culture, value.Number, rounded.Number, digits);
+                // Excel rounds an elapsed time to the whole second in another way if there is no other date code.
+                // At an exact half second it follows no rule found: of 392 recorded ties AppendElapsedTime matches 375, and RoundDays 355.
+                var elapsedDays = needsDate || digits > 0 ? rounded.Number : value.Number;
+                var text = FormatDate(date, node, culture, value.Number, elapsedDays, digits);
                 if (text.Length > MaxTextLength)
                     throw new FormatException("Too long for a cell");
 
@@ -156,7 +160,7 @@ namespace ExcelNumberFormat
         /// </summary>
         static void AppendElapsedTime(StringBuilder result, double days, DateToken token, int digits)
         {
-            var units = Math.Round((digits == 0 ? days : RoundSubSeconds(days, digits)) * SecondsPerDay * PowersOfTen[digits], MidpointRounding.AwayFromZero);
+            var units = Math.Round((digits == 0 ? days : RoundDays(days, digits)) * SecondsPerDay * PowersOfTen[digits], MidpointRounding.AwayFromZero);
             result.Append(RoundToFixed(Math.Floor(units / (PowersOfTen[digits] * token.SecondsPerUnit)), 0, 0).PadLeft(token.Digits, '0'));
         }
 
@@ -199,7 +203,7 @@ namespace ExcelNumberFormat
             switch (value.Kind)
             {
                 case FormatValueKind.Number:
-                    return FormatValue.FromDouble(digits == 0 ? RoundToSecond(value.Number) : RoundSubSeconds(value.Number, digits));
+                    return FormatValue.FromDouble(RoundDays(value.Number, digits));
                 case FormatValueKind.DateTime:
                     var dt = value.DateTime;
                     var unit = TicksPerFractionDigit(digits);
@@ -227,55 +231,33 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Rounds a numeric day count to whole seconds, half away from zero.
-        /// At an exact half second Excel follows no rule found: of 223 recorded ties this matches 186 for [s] and 141 for
-        /// the time of day, more in all than rounding the exact value of the double or its 15 significant digits.
+        /// Rounds a numeric day count to whole seconds, or to a whole number of 10^-digits seconds.
+        /// Excel adds half a unit and then takes the hours, minutes and seconds off one after the other. It reads the decimals of the second from 15 significant digits.
+        /// The steps here are the same, as its text also has their rounding errors.
         /// </summary>
-        static double RoundToSecond(double days)
+        static double RoundDays(double value, int digits)
         {
-            return Math.Round(days * 86400, MidpointRounding.AwayFromZero) / 86400;
-        }
+            // The units of a larger value do not fit in a double
+            if (!(Math.Abs(value) <= 1e7))
+                return digits == 0 ? Math.Round(value * SecondsPerDay, MidpointRounding.AwayFromZero) / SecondsPerDay : value;
 
-        /// <summary>
-        /// Rounds a numeric day count to a whole number of 10^-digits seconds, half away from zero on the exact value of the double.
-        /// Excel does the same: 3661.25 seconds is stored just below .25 and shows as .2, while 12.35 is stored just above and shows as .4.
-        /// </summary>
-        static double RoundSubSeconds(double value, int digits)
-        {
-            if (double.IsNaN(value) || double.IsInfinity(value) || Math.Abs(value) > 1e7)
-                return value;
-
-            // |value| = mantissa * 2^exponent
-            var bits = BitConverter.DoubleToInt64Bits(Math.Abs(value));
-            var exponent = (int)((bits >> 52) & 0x7FF);
-            var mantissa = bits & 0xFFFFFFFFFFFFFL;
-            if (exponent == 0)
-                exponent++;
-            else
-                mantissa |= 1L << 52;
-            exponent -= 1075;
-
-            // Units per day: 86400 seconds, each split in 10^digits parts. The mantissa has 53 bits and the
-            // units per day fit in 27, so the product fits in a UInt128 and nothing is allocated.
-            var unitsPerDay = 86400UL * (digits == 1 ? 10UL : digits == 2 ? 100UL : 1000UL);
-            var numerator = (UInt128)(ulong)mantissa * unitsPerDay;
-
-            // The guard above keeps the value under 1e7 days, so the exponent is always negative here
-            var shift = -exponent;
-            ulong units;
-            if (shift > 120)
+            var unitsPerDay = SecondsPerDay * PowersOfTen[digits];
+            var rest = Math.Abs(value) + 0.5 / unitsPerDay;
+            var units = Math.Floor(rest);
+            foreach (var count in stackalloc double[] { 24, 60, 60 })
             {
-                // The value is far below one unit
-                units = 0;
-            }
-            else
-            {
-                var denominator = UInt128.One << shift;
-                units = (ulong)((numerator * 2 + denominator) / (denominator * 2));
+                rest = (rest - Math.Floor(rest)) * count;
+                units = units * count + Math.Floor(rest);
             }
 
-            var rounded = (double)units / (double)unitsPerDay;
-            return value < 0 ? -rounded : rounded;
+            if (digits > 0)
+            {
+                rest = (rest - Math.Floor(rest)) * PowersOfTen[digits];
+                var places = rest < 1 ? 15 : rest < 10 ? 14 : rest < 100 ? 13 : 12;
+                units = units * PowersOfTen[digits] + Math.Floor(Math.Round(rest, places));
+            }
+
+            return Math.CopySign(units / unitsPerDay, value);
         }
 
         /// <summary>
@@ -489,7 +471,7 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// Appends the fractional seconds with exactly as many digits as the format asks for.
-        /// The value is expected to be rounded already by RoundSubSeconds.
+        /// The value is expected to be rounded already by RoundDays.
         /// </summary>
         static void AppendSubSeconds(StringBuilder result, int milliseconds, int digits)
         {

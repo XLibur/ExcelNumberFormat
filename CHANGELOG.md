@@ -14,6 +14,7 @@
 
 ### 🐛 Bug Fixes
 
+- **The seconds of a date or time, and their decimals, round as in Excel at a half.** 740234.1492908391 with `s.000` was `58.728` and is now `58.729` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A locale code with a space at its end, such as `[$-407 ]`, has no effect.** Excel ignores it, and the library used it ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A locale code such as `[$-407]` selects the language of `mmm`, `mmmm` and `mmmmm`.** It selected only the names of the weekdays, so `[$-407]mmmm` showed `February` and is now `Februar` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **`[$-1]` and `[$-2]` select no language.** `[$-1]dddd` showed the weekday in Arabic and is now `Monday`, and `[$-1]h A/P` shows `A` or `P` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
