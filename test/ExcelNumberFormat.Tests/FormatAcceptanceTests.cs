@@ -293,5 +293,18 @@ namespace ExcelNumberFormat.Tests
         {
             await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
         }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments("aaa0", false)]
+        [Arguments("aaa%", false)]
+        [Arguments("aaa @", false)]
+        [Arguments("aaa:0", false)]
+        [Arguments("aaaE", false)]
+        [Arguments("aaa", true)]
+        public async Task WeekdayNextToNumber(string format, bool isValid)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
     }
 }
