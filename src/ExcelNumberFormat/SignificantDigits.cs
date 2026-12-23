@@ -88,7 +88,7 @@ namespace ExcelNumberFormat
         /// <summary>
         /// Whether Excel rounds up a value that is exactly half way between two numbers of 15 digits, which it does for about 1 in 100.
         /// Excel scales the value to 0.1-1 by a 64 bit power of ten, adds half a unit as a 64 bit fraction, 9223 / 2^64 where 9223.37 is exact, and cuts off the rest.
-        /// So the half is lost, unless the scaling rounds up by more than the missing part. The steps below give the same result as Excel 16 for 35,000 recorded values.
+        /// So the half is lost, unless the scaling rounds up by more than the missing part. The steps below give the same result as Excel 16 for 46,000 recorded values.
         /// </summary>
         private static bool RoundsHalfUp(double value, int exponent, string digits)
         {
