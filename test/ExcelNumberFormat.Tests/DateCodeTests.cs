@@ -189,5 +189,48 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(2958465.999995, "[$-F800]yyyy.0", "2958465.999995");
         }
+
+        [Test]
+        [Arguments(Morning, "ý", "01")]
+        [Arguments(45001.70833, "Ý", "23")]
+        [Arguments(Morning, "ýýýý", "1901")]
+        [Arguments(Morning, "ýy", "01")]
+        [Arguments(Morning, "ĥĥ:ḿḿ:şş", "11:47:26")]
+        [Arguments(Morning, "đđđ", "Mon")]
+        [Arguments(Morning, "ḿḿḿ", "Feb")]
+        [Arguments(Morning, "[ĥ]:mm", "9803:47")]
+        [Arguments(Morning, "š.00 x", "25.70 x")]
+        [Arguments(Morning, "aaaý", "Mon01")]
+        [Arguments(Morning, "[$-411]ĝe", "M34")]
+        [Arguments(Morning, "\"ý\"\\ý", "ýý")]
+        [Arguments(Morning, "ĥ AM/PM", "11 AM")]
+        public async Task LettersThatExcelTakesForDateCodes(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments(Morning, "yY", "01")]
+        [Arguments(Morning, "Yyyy", "1901")]
+        [Arguments(Morning, "dD", "11")]
+        [Arguments(Morning, "mmM", "Feb")]
+        [Arguments(Morning, "hH", "11")]
+        public async Task RunOfDateCodeInAnyCaseIsOne(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments("ý0")]
+        [Arguments("0ý")]
+        [Arguments("ý%")]
+        [Arguments("/ý")]
+        [Arguments("ý@")]
+        [Arguments("0é")]
+        [Arguments("ñ")]
+        public async Task RejectsLettersThatExcelTakesForDateCodes(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
     }
 }
