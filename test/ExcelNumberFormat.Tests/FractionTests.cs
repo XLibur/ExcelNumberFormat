@@ -405,5 +405,32 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Without an integer part, a value of 2147483647 or more shows ##### in Excel and TEXT gives #VALUE!, and the library shows the plain number.
+        // The other expected values were recorded with Excel 16.
+        [Test]
+        [Arguments(2147483647, "?/?", "2147483647")]
+        [Arguments(2147483646.9999998, "?/?", "2147483647/1")]
+        [Arguments(2147483646.5, "?/?", "2147483647/1")]
+        [Arguments(-2147483647, "?/?", "-2147483647")]
+        [Arguments(-2147483646, "?/?", "-2147483646/1")]
+        [Arguments(3000000000.5, "??/??", "3000000000.5")]
+        [Arguments(3000000000.5, "#?/?", "3000000000.5")]
+        [Arguments(3000000000.5, "\"x\"?/? \"y\"", "3000000000.5")]
+        [Arguments(3000000000.5, "?/65535", "3000000000.5")]
+        [Arguments(3000000000.5, "?/8", "3000000000.5")]
+        [Arguments(3000000000.5, "?/1 0", "3000000000.5")]
+        [Arguments(-3000000000.5, "0;?/?", "-3000000000.5")]
+        [Arguments(3000000000.5, "[>5]?/?;0", "3000000000.5")]
+        [Arguments(21474836.47, "?/?%", "21474836.47")]
+        [Arguments(21474836.469999995, "?/?%", "2147483647/1%")]
+        [Arguments(21474836.47, "?/?\\%", "42949673/2%")]
+        [Arguments(2147483647, "# ?/?", "2147483647    ")]
+        [Arguments(3000000000.5, "# ?/?", "3000000000 1/2")]
+        [Arguments(3000000000.5, "# ?/8", "3000000000 4/8")]
+        public async Task FractionWithoutIntegerPartOverInt32(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
