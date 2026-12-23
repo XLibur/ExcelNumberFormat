@@ -23,7 +23,7 @@ namespace ExcelNumberFormat
 
         private bool afterPoint;
 
-        // A comma that continues a number is not printed. After a literal it is a literal too.
+        // A comma that continues a number, or another comma, is not printed. After any other literal it is a literal too.
         private bool afterNumber = true;
 
         public ConstantDenominatorSuffix(string digits, int unused)
@@ -43,7 +43,7 @@ namespace ExcelNumberFormat
                 if (token == "," && afterNumber)
                     continue;
 
-                afterNumber = Token.IsDigit09(token) || Token.IsPlaceholder(token) || token == ".";
+                afterNumber = Token.IsDigit09(token) || Token.IsPlaceholder(token) || token == "." || token == ",";
 
                 if (token == "?" || (token == "#" && afterPoint))
                 {
