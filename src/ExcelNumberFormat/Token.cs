@@ -121,8 +121,7 @@ namespace ExcelNumberFormat
                 case 'g':
                     return !IsGeneral(token);
                 case 'a':
-                    return string.Equals(token, "am/pm", StringComparison.OrdinalIgnoreCase) ||
-                           string.Equals(token, "a/p", StringComparison.OrdinalIgnoreCase);
+                    return IsAmPm(token);
                 case '[':
                     return IsDurationPart(token);
                 default:
@@ -130,10 +129,23 @@ namespace ExcelNumberFormat
             }
         }
 
+        public static bool IsAmPm(string token)
+        {
+            return string.Equals(token, "am/pm", StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(token, "a/p", StringComparison.OrdinalIgnoreCase);
+        }
+
         public static bool IsDurationPart(string token)
         {
-            if (token.Length < 2 || token[0] != '[')
+            if (token.Length < 3 || token[0] != '[')
                 return false;
+
+            // One letter repeated, as in [hh]. [Magenta] is a color.
+            for (var i = 2; i < token.Length - 1; i++)
+            {
+                if (char.ToLowerInvariant(token[i]) != char.ToLowerInvariant(token[1]))
+                    return false;
+            }
 
             switch (char.ToLowerInvariant(token[1]))
             {

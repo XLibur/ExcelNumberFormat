@@ -192,6 +192,16 @@ namespace ExcelNumberFormat
             var dateContainsAmPm = false;
 
             var hasNumberPart = tokens.Exists(Token.IsNumberPart);
+            var hasPercent = tokens.Contains("%");
+            if (
+                (hasTextPart && (hasNumberPart || hasPercent)) ||
+                (hasGeneralPart && hasNumberPart) ||
+                (hasDateParts && HasNumberInDate(tokens)))
+            {
+                // Excel accepts General% and AM/PM%, but no other % or digit next to these parts
+                syntaxError = true;
+                return null;
+            }
 
             if (hasDateParts)
             {
@@ -361,6 +371,34 @@ namespace ExcelNumberFormat
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Whether a date section has a %, a digit or a placeholder that is not part of a fraction of a second such as ".00". Excel rejects these.
+        /// A section with only AM/PM is not a date to Excel in this respect, and may have them.
+        /// </summary>
+        private static bool HasNumberInDate(List<string> tokens)
+        {
+            if (!tokens.Exists(token => Token.IsDatePart(token) && !Token.IsAmPm(token)))
+                return false;
+
+            var inSubSecond = false;
+            var afterDatePart = false;
+            foreach (var token in tokens)
+            {
+                if (token == "." && afterDatePart)
+                    inSubSecond = true;
+                else if (token != "0" || !inSubSecond)
+                {
+                    if (token == "%" || Token.IsPlaceholderOrDigit(token))
+                        return true;
+
+                    inSubSecond = false;
+                    afterDatePart |= Token.IsDatePart(token);
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
