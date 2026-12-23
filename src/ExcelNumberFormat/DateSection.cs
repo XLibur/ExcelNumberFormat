@@ -28,7 +28,9 @@ namespace ExcelNumberFormat
                     continue;
                 }
 
-                if (Token.IsPlaceholderOrDigit(token) || (token == "%" && !allowsPercent))
+                // A lowercase e is the year, and the sign after it is text
+                var isExponent = Token.IsExponent(token) && token[0] == 'E';
+                if (Token.IsPlaceholderOrDigit(token) || isExponent || (token == "%" && !allowsPercent))
                     return false;
 
                 if ((token == "." || token == "/") && !hasStarted)
