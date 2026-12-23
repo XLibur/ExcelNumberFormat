@@ -850,9 +850,11 @@ namespace ExcelNumberFormat
 
             if (hideFraction)
             {
-                // Excel blanks a hidden fraction and the literals before it when a ? ends the integer part or is in the fraction, and drops them otherwise
-                if (format.Fraction.IntegerPart.FindLast(Token.IsPlaceholder) == "?" || format.Fraction.Numerator.Contains("?") || format.Fraction.Denominator.Contains("?"))
+                // Excel blanks a hidden fraction and the literals before it when a ? ends the integer part, is in the numerator or starts the denominator
+                if (format.Fraction.IntegerPart.FindLast(Token.IsPlaceholder) == "?" || format.Fraction.Numerator.Contains("?") || format.Fraction.Denominator[0] == "?")
                     result.Append(' ', integerSuffix.Length + fraction.Length);
+                else
+                    result.Append(' ', GetHiddenDenominatorWidth(format.Fraction, culture));
             }
             else
             {
@@ -864,6 +866,28 @@ namespace ExcelNumberFormat
                 FormatThousands("", false, false, format.Fraction.FractionSuffix, culture, result);
 
             return StringBuilderCache.GetStringAndRelease(result);
+        }
+
+        /// <summary>
+        /// Returns the width Excel blanks when the first ? of a hidden fraction comes after the first digit of the denominator.
+        /// Excel drops what is before that ?, except literals of the denominator suffix directly before it.
+        /// </summary>
+        static int GetHiddenDenominatorWidth(FractionSection fraction, CultureInfo culture)
+        {
+            var tokens = new List<string>(fraction.Denominator);
+            if (fraction.DenominatorSuffix != null)
+                tokens.AddRange(fraction.DenominatorSuffix);
+
+            var start = tokens.IndexOf("?");
+            if (start < 0)
+                return 0;
+
+            while (start > fraction.Denominator.Count && !Token.IsPlaceholder(tokens[start - 1]))
+                start--;
+
+            var blanked = new StringBuilder();
+            FormatThousands("", false, false, tokens.GetRange(start, tokens.Count - start), culture, blanked);
+            return blanked.Length;
         }
 
         // Adapted from ssf.js 'frac()' helper
