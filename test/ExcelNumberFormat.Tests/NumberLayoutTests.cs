@@ -233,5 +233,19 @@ namespace ExcelNumberFormat.Tests
             if (length < 255)
                 await Assert.That(text).IsEqualTo(value.ToString("R", CultureInfo.InvariantCulture));
         }
+
+        // A color or a condition ends a run of colons. Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(408.4912697209919, "h::mm", "11:47")]
+        [Arguments(408.4912697209919, "h:[Red]:mm", "11::47")]
+        [Arguments(408.4912697209919, "[h]::mm", "9803:47")]
+        [Arguments(408.4912697209919, "0:[Red]:", "408::")]
+        [Arguments(408.4912697209919, "0::[>1]:", "408::")]
+        [Arguments(408.4912697209919, "#/#:[Red]:/", "817/2::/")]
+        [Arguments(408.4912697209919, "0[Red]:::", "408:")]
+        public async Task RepeatedColon(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }

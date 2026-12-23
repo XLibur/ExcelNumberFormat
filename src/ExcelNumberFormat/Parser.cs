@@ -108,6 +108,7 @@ namespace ExcelNumberFormat
             Color color = null;
             var lcid = 0;
             string token;
+            string previous = null;
             List<string> tokens = new List<string>();
 
             syntaxError = false;
@@ -118,6 +119,12 @@ namespace ExcelNumberFormat
                     endedWithSeparator = true;
                     break;
                 }
+
+                // A run of colons prints one, but a color or condition in between ends the run
+                var isRepeatedColon = token == ":" && previous == ":";
+                previous = token;
+                if (isRepeatedColon)
+                    continue;
 
                 hasPlaceholders |= Token.IsPlaceholder(token);
 
@@ -359,7 +366,7 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Outside a date, Excel prints everything from a colon on, so quote the tokens that have a meaning before it. A run of colons prints one.
+        /// Outside a date, Excel prints everything from a colon on, so quote the tokens that have a meaning before it.
         /// Only a % still scales the number. Excel rejects a digit, a placeholder or an exponent after a colon.
         /// </summary>
         private static bool TryQuoteAfterColon(List<string> tokens)
@@ -375,7 +382,7 @@ namespace ExcelNumberFormat
             for (var i = colon; i < tokens.Count; i++)
             {
                 var token = tokens[i];
-                if (token == previous && (token == ":" || token == ","))
+                if (token == "," && previous == ",")
                     tokens.RemoveAt(i--);
                 else if (token == ":" || token == "/" || token == "." || token == ",")
                     tokens[i] = "\"" + token + "\"";
