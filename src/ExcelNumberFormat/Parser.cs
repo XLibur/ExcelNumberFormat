@@ -98,7 +98,7 @@ namespace ExcelNumberFormat
         private static Section ParseSection(Tokenizer reader, int index, out bool syntaxError, out bool endedWithSeparator)
         {
             endedWithSeparator = false;
-            var invalidCondition = false;
+            var invalidBrackets = false;
             bool hasDateParts = false;
             bool hasDurationParts = false;
             bool hasGeneralPart = false;
@@ -145,9 +145,13 @@ namespace ExcelNumberFormat
                     if (TryParseCondition(expression, out var parseCondition))
                         condition = parseCondition;
                     else if (IsConditionLike(expression))
-                        invalidCondition = true;
+                        invalidBrackets = true;
                     else if (TryParseColor(expression, out var parseColor))
+                    {
+                        // Excel rejects a second color in a section
+                        invalidBrackets |= color != null;
                         color = parseColor;
+                    }
                     else if (TryParseCurrencySymbol(expression, out var parseCurrencySymbol))
                     {
                         tokens.Add("\"" + parseCurrencySymbol + "\"");
@@ -161,7 +165,7 @@ namespace ExcelNumberFormat
                 }
             }
 
-            if (invalidCondition)
+            if (invalidBrackets)
                 syntaxError = true;
 
             if (syntaxError)
