@@ -844,7 +844,8 @@ namespace ExcelNumberFormat
             if (format.Fraction.DenominatorPrefix != null)
                 FormatThousands("", false, false, format.Fraction.DenominatorPrefix, culture, fraction);
 
-            ConstantDenominatorSuffix constantSuffix = null;
+            var denominatorStart = fraction.Length;
+            DenominatorSuffixWriter suffixWriter;
             if (format.Fraction.DenominatorConstant != 0)
             {
                 // Excel shows one digit of the constant as written for each digit of the denominator it used.
@@ -855,50 +856,64 @@ namespace ExcelNumberFormat
                 if (format.Fraction.IntegerPart?.FindLast(Token.IsPlaceholder) == "?" || format.Fraction.Numerator.Contains("?"))
                 {
                     fraction.Append(' ', constantString.Length - shown);
-                    constantSuffix = new ConstantDenominatorSuffix(denominatorString.Substring(shown), constantString.Length - shown);
+                    suffixWriter = new DenominatorSuffixWriter(denominatorString.Substring(shown), constantString.Length - shown, 0);
                 }
                 else
                 {
                     fraction.Append(denominatorString, shown, denominatorString.Length - shown);
-                    constantSuffix = new ConstantDenominatorSuffix(string.Empty, 0);
+                    suffixWriter = new DenominatorSuffixWriter(string.Empty, 0, 0);
                 }
             }
             else
-                FormatDenominator(denominatorString, format.Fraction.Denominator, fraction);
+            {
+                FormatDenominator(denominatorString, format.Fraction.Denominator, fraction, out var blanks, out var zeros);
+                suffixWriter = new DenominatorSuffixWriter(string.Empty, blanks, zeros);
+            }
 
             var suffixStart = fraction.Length;
-            FormatFractionSuffix(format.Fraction.DenominatorSuffix, constantSuffix, culture, fraction);
+            FormatFractionSuffix(format.Fraction.DenominatorSuffix, suffixWriter, fraction);
+
+            var fractionSuffix = new StringBuilder();
+            FormatFractionSuffix(format.Fraction.FractionSuffix, suffixWriter, fractionSuffix);
 
             if (hideFraction)
-            {
-                // Excel blanks a hidden fraction and the literals before it when a ? ends the integer part, is in the numerator or starts the denominator
-                if (format.Fraction.IntegerPart.FindLast(Token.IsPlaceholder) == "?" || format.Fraction.Numerator.Contains("?") || format.Fraction.Denominator[0] == "?")
-                    result.Append(' ', integerSuffix.Length + fraction.Length);
-                else if (format.Fraction.DenominatorSuffix != null && constantSuffix != null)
-                    result.Append(' ', fraction.Length - suffixStart - ConstantDenominatorSuffix.GetDroppedLength(format.Fraction.DenominatorSuffix));
-                else
-                    result.Append(' ', GetHiddenDenominatorWidth(format.Fraction, culture));
-            }
+                result.Append(' ', GetHiddenWidth(format.Fraction, integerSuffix.Length, fraction.Length, denominatorStart, suffixStart));
             else
-            {
-                result.Append(integerSuffix);
-                result.Append(fraction);
-            }
+                result.Append(integerSuffix).Append(fraction);
 
-            FormatFractionSuffix(format.Fraction.FractionSuffix, constantSuffix, culture, result);
-
-            return StringBuilderCache.GetStringAndRelease(result);
+            return StringBuilderCache.GetStringAndRelease(result.Append(fractionSuffix));
         }
 
-        static void FormatFractionSuffix(List<string> tokens, ConstantDenominatorSuffix constantSuffix, CultureInfo culture, StringBuilder result)
+        /// <summary>
+        /// Returns how many spaces a hidden fraction leaves.
+        /// </summary>
+        /// <param name="fraction">The format</param>
+        /// <param name="literalsLength">The length of the literals before the fraction</param>
+        /// <param name="length">The length of the fraction as it would print, up to the last placeholder of the section</param>
+        /// <param name="denominatorStart">Where the denominator starts in the fraction</param>
+        /// <param name="suffixStart">Where the denominator suffix starts in the fraction</param>
+        static int GetHiddenWidth(FractionSection fraction, int literalsLength, int length, int denominatorStart, int suffixStart)
         {
-            if (tokens == null)
-                return;
+            var firstBlank = fraction.Denominator.IndexOf("?");
 
-            if (constantSuffix != null)
-                constantSuffix.Format(tokens, result);
-            else
-                FormatThousands("", false, false, tokens, culture, result);
+            // Excel blanks a hidden fraction and the literals before it when a ? ends the integer part, is in the numerator or starts the denominator
+            if (fraction.IntegerPart.FindLast(Token.IsPlaceholder) == "?" || fraction.Numerator.Contains("?") || firstBlank == 0)
+                return literalsLength + length;
+
+            // Otherwise it blanks from the first ? on. Before that ?, the denominator 1 printed only a zero for each 0.
+            if (firstBlank > 0)
+                return length - denominatorStart - GetZeroCount(fraction.Denominator.GetRange(0, firstBlank));
+
+            if (fraction.DenominatorSuffix == null)
+                return 0;
+
+            return length - suffixStart - DenominatorSuffixWriter.GetDroppedLength(fraction.DenominatorSuffix);
+        }
+
+        static void FormatFractionSuffix(List<string> tokens, DenominatorSuffixWriter suffixWriter, StringBuilder result)
+        {
+            if (tokens != null)
+                suffixWriter.Format(tokens, result);
         }
 
         /// <summary>
@@ -936,28 +951,6 @@ namespace ExcelNumberFormat
                 units = 1;
 
             return BitConverter.Int64BitsToDouble(bits + units);
-        }
-
-        /// <summary>
-        /// Returns the width Excel blanks when the first ? of a hidden fraction comes after the first digit of the denominator.
-        /// Excel drops what is before that ?, except literals of the denominator suffix directly before it.
-        /// </summary>
-        static int GetHiddenDenominatorWidth(FractionSection fraction, CultureInfo culture)
-        {
-            var tokens = new List<string>(fraction.Denominator);
-            if (fraction.DenominatorSuffix != null)
-                tokens.AddRange(fraction.DenominatorSuffix);
-
-            var start = tokens.IndexOf("?");
-            if (start < 0)
-                return 0;
-
-            while (start > fraction.Denominator.Count && !Token.IsPlaceholder(tokens[start - 1]))
-                start--;
-
-            var blanked = new StringBuilder();
-            FormatThousands("", false, false, tokens.GetRange(start, tokens.Count - start), culture, blanked);
-            return blanked.Length;
         }
 
         // Adapted from ssf.js 'frac()' helper
@@ -1000,74 +993,47 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Prints left-aligned, left-padded fraction integer denominator.
-        /// Assumes tokens contain only placeholders, valueString has fewer or equal number of digits as tokens.
+        /// Prints a denominator, which has at most as many digits as there are placeholders. Each ? takes the next digit,
+        /// and the 0 and # are right-aligned to the digits that are left.
         /// </summary>
-        public static void FormatDenominator(string valueString, List<string> tokens, StringBuilder result)
+        /// <param name="digits">The digits of the denominator</param>
+        /// <param name="placeholders">The placeholders of the denominator</param>
+        /// <param name="result">Receives the text</param>
+        /// <param name="blanks">The number of ? that printed a space</param>
+        /// <param name="zeros">The number of ? that printed a zero. After a 0 or #, Excel does this once for each ? that was blank before.</param>
+        static void FormatDenominator(string digits, List<string> placeholders, StringBuilder result, out int blanks, out int zeros)
         {
-            var formatDigits = GetDigitCount(tokens);
-            valueString = valueString.PadLeft(formatDigits, '0');
-
-            bool significant = false;
-            var valueIndex = 0;
-            for (var tokenIndex = 0; tokenIndex < tokens.Count; ++tokenIndex)
+            var next = 0;
+            var owed = 0;
+            blanks = 0;
+            zeros = 0;
+            for (var i = 0; i < placeholders.Count; i++)
             {
-                var token = tokens[tokenIndex];
-                char c;
-                if (valueIndex < valueString.Length) {
-                    c = GetLeftAlignedValueDigit(token, valueString, valueIndex, significant, out valueIndex);
-
-                    if (c != '0')
-                        significant = true;
-                } else { 
-                    c = '0';
-                    significant = false;
-                }
-
-                FormatPlaceholder(token, c, significant, result);
-            }
-        }
-
-        /// <summary>
-        /// Returns the first digit from valueString. If the token is '?' 
-        /// returns the first significant digit from valueString, or '0' if there are no significant digits.
-        /// The out valueIndex parameter contains the offset to the next digit in valueString.
-        /// </summary>
-        static char GetLeftAlignedValueDigit(string token, string valueString, int startIndex, bool significant, out int valueIndex)
-        {
-            char c;
-            valueIndex = startIndex;
-            if (valueIndex < valueString.Length)
-            {
-                c = valueString[valueIndex];
-                valueIndex++;
-
-                if (c != '0')
-                    significant = true;
-
-                if (token == "?" && !significant)
+                var token = placeholders[i];
+                var left = digits.Length - next;
+                if (left > 0 && (token == "?" || left >= placeholders.Count - i))
                 {
-                    // Eat insignificant zeros to left align denominator
-                    while (valueIndex < valueString.Length)
-                    {
-                        c = valueString[valueIndex];
-                        valueIndex++;
+                    result.Append(digits[next++]);
+                }
+                else if (token != "?")
+                {
+                    if (token == "0")
+                        result.Append('0');
 
-                        if (c != '0')
-                        {
-                            significant = true;
-                            break;
-                        }
-                    }
+                    owed = blanks - zeros;
+                }
+                else if (owed > 0)
+                {
+                    result.Append('0');
+                    owed--;
+                    zeros++;
+                }
+                else
+                {
+                    result.Append(' ');
+                    blanks++;
                 }
             }
-            else
-            {
-                c = '0';
-                significant = false;
-            }
-
-            return c;
         }
 
         static void FormatPlaceholder(string token, char c, bool significant, StringBuilder result)

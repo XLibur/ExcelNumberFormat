@@ -68,6 +68,9 @@ namespace ExcelNumberFormat
                 return false;
             }
 
+            PrintCommasAfterLiterals(numeratorParts, "");
+            PrintCommasAfterLiterals(denominatorParts, "/");
+
             GetNumerator(numeratorParts, out var integerPart, out var integerSuffix, out var numeratorPart);
 
             if (!TryGetDenominator(denominatorParts, out var denominatorPrefix, out var denominatorPart, out var denominatorConstant, out var denominatorValue, out var denominatorSuffix, out var fractionSuffix))
@@ -119,6 +122,21 @@ namespace ExcelNumberFormat
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// A comma after a placeholder, a digit or another comma prints nothing. Excel prints any other comma, so make it a literal.
+        /// </summary>
+        static void PrintCommasAfterLiterals(List<string> tokens, string previous)
+        {
+            for (var i = 0; i < tokens.Count; i++)
+            {
+                var token = tokens[i];
+                if (token == "," && previous != "," && previous != "." && !Token.IsPlaceholderOrDigit(previous))
+                    tokens[i] = "\",\"";
+
+                previous = token;
+            }
         }
 
         static void GetNumerator(List<string> tokens, out List<string> integerPart, out List<string> integerSuffix, out List<string> numeratorPart)
