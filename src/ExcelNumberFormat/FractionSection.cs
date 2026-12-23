@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
@@ -79,7 +78,7 @@ namespace ExcelNumberFormat
                 DenominatorConstant = denominatorConstant,
                 DenominatorSuffix = denominatorSuffix,
                 FractionSuffix = fractionSuffix,
-                PercentMultiplier = Math.Pow(100, tokens.FindAll(token => token == "%").Count)
+                PercentMultiplier = Parser.GetPercentMultiplier(tokens)
             };
 
             return true;
