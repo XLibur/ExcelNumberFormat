@@ -71,7 +71,7 @@ namespace ExcelNumberFormat
             {
                 IntegerPart = integerPart,
                 IntegerSuffix = integerSuffix,
-                ThousandSeparator = integerPart != null && integerPart.IndexOf(",", integerPart.FindIndex(Token.IsPlaceholder)) >= 0,
+                ThousandSeparator = integerPart != null && Parser.HasThousandSeparator(integerPart),
                 Numerator = numeratorPart,
                 DenominatorPrefix = denominatorPrefix,
                 Denominator = denominatorPart,

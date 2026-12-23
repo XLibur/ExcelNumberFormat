@@ -20,8 +20,7 @@ namespace ExcelNumberFormat
         {
             if (Parser.ParseNumberTokens(tokens, 0, out var beforeDecimal, out var decimalSeparator, out var afterDecimal) == tokens.Count)
             {
-                bool thousandSeparator;
-                var divisor = GetTrailingCommasDivisor(tokens, out thousandSeparator);
+                var divisor = GetTrailingCommasDivisor(tokens);
                 var multiplier = GetPercentMultiplier(tokens);
 
                 format = new DecimalSection()
@@ -31,7 +30,7 @@ namespace ExcelNumberFormat
                     AfterDecimal = afterDecimal,
                     PercentMultiplier = multiplier,
                     ThousandDivisor = divisor,
-                    ThousandSeparator = thousandSeparator
+                    ThousandSeparator = beforeDecimal != null && Parser.HasThousandSeparator(beforeDecimal)
                 };
 
                 return true;
@@ -53,49 +52,13 @@ namespace ExcelNumberFormat
             return 1;
         }
 
-        static double GetTrailingCommasDivisor(List<string> tokens, out bool thousandSeparator)
+        static double GetTrailingCommasDivisor(List<string> tokens)
         {
-            // This parses all comma literals in the part list:
-            // Each comma after the last digit placeholder divides the result by 1000.
-            // If there are any other commas, display the result with thousand separators.
-            bool hasLastPlaceholder = false;
+            // Each comma right after the last digit placeholder divides the result by 1000
             var divisor = 1.0;
+            for (var i = tokens.FindLastIndex(Token.IsPlaceholder) + 1; i > 0 && i < tokens.Count && tokens[i] == ","; i++)
+                divisor *= 1000.0;
 
-            for (var j = 0; j < tokens.Count; j++)
-            {
-                var tokenIndex = tokens.Count - 1 - j;
-                var token = tokens[tokenIndex];
-
-                if (!hasLastPlaceholder)
-                {
-                    if (Token.IsPlaceholder(token))
-                    {
-                        // Each trailing comma multiplies the divisor by 1000
-                        for (var k = tokenIndex + 1; k < tokens.Count; k++)
-                        {
-                            token = tokens[k];
-                            if (token == ",")
-                                divisor *= 1000.0;
-                            else
-                                break;
-                        }
-
-                        // Continue scanning backwards from the last digit placeholder, 
-                        // but now look for a thousand separator comma
-                        hasLastPlaceholder = true;
-                    }
-                }
-                else
-                {
-                    if (token == ",")
-                    {
-                        thousandSeparator = true;
-                        return divisor;
-                    }
-                }
-            }
-
-            thousandSeparator = false;
             return divisor;
         }
     }
