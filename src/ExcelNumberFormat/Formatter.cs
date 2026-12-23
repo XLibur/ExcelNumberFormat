@@ -19,6 +19,9 @@ namespace ExcelNumberFormat
         /// </summary>
         static public string Format(FormatValue value, Section node, CultureInfo culture, bool isDate1904)
         {
+            if (node.NumberWithAmPm != null)
+                return FormatNumberWithAmPm(value, node, culture, isDate1904);
+
             switch (node.Type)
             {
                 case SectionType.Number:
@@ -70,8 +73,37 @@ namespace ExcelNumberFormat
             }
         }
 
+        /// <summary>
+        /// Shows the number, and the AM or PM of the same value as a date.
+        /// Excel shows ##### for a value without a date. In the 1900 date system that is any negative number, unless it rounds to a zero without a sign.
+        /// </summary>
+        static string FormatNumberWithAmPm(FormatValue value, Section node, CultureInfo culture, bool isDate1904)
+        {
+            if (value.Kind != FormatValueKind.Number || (value.IsNegative && node.HidesSign && !isDate1904))
+                return null;
+
+            var magnitude = value.IsNegative ? value.Negate() : value;
+            if (!ExcelDateTime.TryConvert(RoundSeconds(magnitude, 0), isDate1904, culture, out var date))
+                return null;
+
+            var tokens = Parser.ReplaceAmPm(node.NumberWithAmPm, token =>
+                FormatDate(date, DateToken.Create(new List<string>() { token }, out _), true, node.Lcid, culture));
+            var section = new Section() { HidesSign = node.HidesSign };
+            Parser.TryParseNumber(tokens, section);
+            var text = Format(value, section, culture, isDate1904);
+            if (!value.IsNegative || isDate1904)
+                return text;
+
+            // A section such as 1/8AM/PM is only text to the library, so it cannot tell if Excel rounds the value to zero
+            var unsigned = Format(magnitude, section, culture, isDate1904);
+            return text == unsigned || section.Type == SectionType.Text ? unsigned : null;
+        }
+
         static string FormatDateOrDuration(FormatValue value, Section node, CultureInfo culture, bool isDate1904)
         {
+            if (node.Type == SectionType.Duration && value.Kind == FormatValueKind.Number && IsElapsedTimeAlone(node.GeneralTextDateDurationParts))
+                return FormatElapsedTime(value.Number, node.GeneralTextDateDurationParts);
+
             var digits = GetFractionDigits(node.GeneralTextDateDurationParts);
             value = RoundSeconds(value, digits);
             if (node.Type == SectionType.Duration)
@@ -90,6 +122,42 @@ namespace ExcelNumberFormat
                 return excelDateTime.ToString(culture.DateTimeFormat.LongTimePattern, culture);
 
             return FormatDate(excelDateTime, node.DateTokens, node.DateContainsAmPm, node.Lcid, culture);
+        }
+
+        static bool IsElapsedTimeAlone(List<string> tokens)
+        {
+            return tokens.FindAll(token => Token.IsDatePart(token) || Token.IsSubSecond(token)).Count == 1;
+        }
+
+        /// <summary>
+        /// Formats a day count with one elapsed time such as [h] and literals. Excel has no upper limit here, unlike for a date or a clock time.
+        /// It rounds to whole seconds, cuts to whole units, and then shows 15 significant digits as for any number.
+        /// </summary>
+        static string FormatElapsedTime(double days, List<string> tokens)
+        {
+            var seconds = Math.Round(days * 86400, MidpointRounding.AwayFromZero);
+            if (!double.IsFinite(seconds))
+                throw new FormatException("Not a duration");
+
+            var result = StringBuilderCache.Acquire();
+            foreach (var token in tokens)
+            {
+                if (!Token.IsDurationPart(token))
+                {
+                    FormatLiteral(token, result);
+                    continue;
+                }
+
+                var unit = char.ToLowerInvariant(token[1]);
+                var secondsPerUnit = unit == 'h' ? 3600 : unit == 'm' ? 60 : 1;
+                result.Append(RoundToFixed(Math.Floor(seconds / secondsPerUnit), 0, 0).PadLeft(token.Length - 2, '0'));
+            }
+
+            var text = StringBuilderCache.GetStringAndRelease(result);
+            if (text.Length > MaxTextLength)
+                throw new FormatException("Too long for a cell");
+
+            return text;
         }
 
         /// <summary>

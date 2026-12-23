@@ -343,5 +343,29 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected, isDate1904: true);
         }
+
+        // Recorded with Excel 16. An elapsed time alone has no upper limit, and shows 15 significant digits.
+        [Test]
+        [Arguments(12345678.0, "[h]\\%", "296296272%")]
+        [Arguments(12345678.0, "[h]", "296296272")]
+        [Arguments(12345678.0, "[m]", "17777776320")]
+        [Arguments(12345678.0, "[ss]", "1066666579200")]
+        [Arguments(-12345678.0, "[h]", "-296296272")]
+        [Arguments(12345678.0, "[hhhhhhhhhhhhhhhhhhhhh]", "000000000000296296272")]
+        [Arguments(12345678.999999998, "[h]", "296296296")]
+        [Arguments(12345678.0000057, "[s]", "1066666579200")]
+        [Arguments(12345678.0000058, "[s]", "1066666579201")]
+        [Arguments(9007199254740.99, "[h]", "216172782113783")]
+        [Arguments(98765432109876.5, "[h]", "2370370370637040")]
+        [Arguments(1234567890123456.0, "[m]", "1777777761777780000")]
+        [Arguments(1.23456789012345E+22, "[s]", "1066666657066660000000000000")]
+        [Arguments(1E+300, "[h]", "1E+300")]
+        [Arguments(double.NaN, "[h]", "NaN")]
+        [Arguments(double.NegativeInfinity, "[h]", "-Infinity")]
+        [Arguments(12345678.0, "[h]:mm", "12345678")]
+        public async Task ElapsedTimeWithoutLimit(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }

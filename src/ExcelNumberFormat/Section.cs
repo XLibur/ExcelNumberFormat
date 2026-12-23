@@ -24,6 +24,11 @@ namespace ExcelNumberFormat
         public DecimalSection Number { get; set; }
 
         /// <summary>
+        /// The tokens of a number with an AM/PM after it, as in "0 AM/PM", or null. The other properties hold the same number with a literal for the AM/PM.
+        /// </summary>
+        public List<string> NumberWithAmPm { get; set; }
+
+        /// <summary>
         /// Locale id from a [$-XXX] token, or 0 if none. 0xF800 and 0xF400 select the system long date and long time.
         /// </summary>
         public int Lcid { get; set; }
