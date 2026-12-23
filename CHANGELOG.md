@@ -14,6 +14,7 @@
 
 ### 🐛 Bug Fixes
 
+- **Characters outside ASCII are literals without quotes.** The library rejected them, so 20 with `0°C` was `20`. Now it is `20°C`, and `yyyy年m月d日` and `0 😀` work too. Excel takes some characters for a code, such as `é` and `ñ` for E and N. A format with one of these is still invalid unless it is quoted or escaped (([XLibur/ExcelNumberFormat#97](https://github.com/XLibur/ExcelNumberFormat/issues/97)).
 - **`[Color1]` to `[Color56]` count as colors.** The library ignored them, so it accepted `[Color5][Color6]0`, which has two colors, and `[Color57]0`, which has no such color. Both are now invalid, as in Excel (([XLibur/ExcelNumberFormat#97](https://github.com/XLibur/ExcelNumberFormat/issues/97)).
 - **An escape at the end of a format is invalid, as in Excel.** `*`, `_` and `\` act on the next character. With none after it, the library printed the escape itself, so 408.49 with `#/#*` was `817/2*`. The format is now invalid (([XLibur/ExcelNumberFormat#97](https://github.com/XLibur/ExcelNumberFormat/issues/97)).
 - **A section with two colors is invalid, as in Excel.** The library used the last color of `[Red][Blue]0` ([XLibur/ExcelNumberFormat#83](https://github.com/XLibur/ExcelNumberFormat/issues/83)).

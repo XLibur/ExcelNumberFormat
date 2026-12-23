@@ -70,8 +70,16 @@ namespace ExcelNumberFormat
                 case ' ':
                     return true;
                 default:
-                    return IsBareLiteral(token);
+                    return IsBareLiteral(token) || IsNonAsciiLiteral(token[0]);
             }
+        }
+
+        /// <summary>
+        /// Excel prints most characters outside ASCII without quotes, such as ° and 中.
+        /// </summary>
+        public static bool IsNonAsciiLiteral(char c)
+        {
+            return c >= 128 && !NonAsciiCodes.Contains(c);
         }
 
         public static bool IsBareLiteral(string token)

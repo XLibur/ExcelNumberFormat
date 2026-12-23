@@ -519,7 +519,8 @@ namespace ExcelNumberFormat
                 reader.ReadOneOrMore('g') ||
                 reader.ReadOneOrMore('G') ||
                 reader.ReadOneOrMore('e') ||
-                (!IsWeekday(reader) && reader.ReadOneOf(Token.BareLiterals)))
+                (!IsWeekday(reader) && reader.ReadOneOf(Token.BareLiterals)) ||
+                ReadNonAsciiLiteral(reader))
             {
                 syntaxError = false;
                 var length = reader.Position - offset;
@@ -537,6 +538,16 @@ namespace ExcelNumberFormat
         {
             var c = reader.Peek();
             return (c == 'a' || c == 'A') && reader.Peek(1) == c && reader.Peek(2) == c;
+        }
+
+        private static bool ReadNonAsciiLiteral(Tokenizer reader)
+        {
+            var c = reader.Peek();
+            if (c < 0 || !Token.IsNonAsciiLiteral((char)c))
+                return false;
+
+            reader.Advance();
+            return true;
         }
 
         private static bool ReadLiteral(Tokenizer reader)
