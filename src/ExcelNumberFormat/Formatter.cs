@@ -1311,7 +1311,7 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// The text a literal token prints: commas are skipped, quotes and escapes are removed.
+        /// The text a literal token prints: commas are skipped, fill characters too, and quotes and escapes are removed.
         /// </summary>
         internal static string GetLiteral(string token)
         {
@@ -1320,9 +1320,14 @@ namespace ExcelNumberFormat
                 return string.Empty; // skip commas
             }
 
-            if (token.Length == 2 && (token[0] == '*' || token[0] == '\\'))
+            // A * repeats the next character to fill the width of a cell. Text has no width, and Excel's TEXT function leaves the character out.
+            if (token.Length == 2 && token[0] == '*')
             {
-                // TODO: * = repeat to fill cell
+                return string.Empty;
+            }
+
+            if (token.Length == 2 && token[0] == '\\')
+            {
                 return token[1].ToString();
             }
 
