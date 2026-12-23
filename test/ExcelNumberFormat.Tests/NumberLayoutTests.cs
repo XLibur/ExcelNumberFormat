@@ -247,5 +247,39 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // A color or a condition also ends a run of commas. Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(408, "0:,[Red],", "408:,,")]
+        [Arguments(408, "0:,,[Red],,", "408:,,")]
+        [Arguments(408, "0:,[Red],[DBNum1],", "408:,,,")]
+        [Arguments(408, "0:,[>1],", "408:,,")]
+        [Arguments(408, "0x,[Red],", "408x,,")]
+        [Arguments(408, "x,[Red],0", "x,,408")]
+        [Arguments(408, ",[Red],0", ",,408")]
+        [Arguments(408, "General,[Red],", "408,,")]
+        [Arguments(408, "0%,[Red],", "40800%,,")]
+        [Arguments(408, "0E+0x,[Red],", "4E+2x,,")]
+        [Arguments(408, "#/#x,[Red],", "408/1x,,")]
+        [Arguments(408, "0:.,[Red],", "408:.,,")]
+        [Arguments(408, "yyyy,[Red],", "1901,,")]
+        [Arguments(408, "[h],[Red],", "9792,,")]
+        [Arguments(408, "0AM/PM,[Red],", "408AM,,")]
+        [Arguments(408, "0,[Red],", "0")]
+        [Arguments(408, "0:[Red],,", "408:,")]
+        [Arguments(408, "s.0,[Red],", "0.0,,")]
+        [Arguments(1234567.891, "# #x,[Red],#/#", "123456 7x,,8/9")]
+        public async Task RepeatedComma(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments("abc", "@,[Red],", "abc,,")]
+        public async Task RepeatedCommaAfterText(string value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
