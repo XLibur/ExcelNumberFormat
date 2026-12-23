@@ -1036,5 +1036,69 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // A thousands separator in the integer part also separates the digits and zeros after the denominator. Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(0.5, "#,##0 ?/? 0", "0 1/2 0,")]
+        [Arguments(0.5, "#,##0 ?/8 00", "0 1/8 0,0")]
+        [Arguments(0.5, "#,##0 ?/8 0000", "0 1/8 0,000,")]
+        [Arguments(0.5, "#,##0 ?/? 0000000", "0 1/2 0,000,000,")]
+        [Arguments(0.5, "#,##0 ?/?\"c\"0?", "0 1/2c0,0")]
+        [Arguments(0.5, "#,##0 ?/?\"c\"??", "0 1/2c  ")]
+        [Arguments(0.5, "#,##0 ?/?\"c\"0?0", "0 1/2c0,00,0")]
+        [Arguments(0.5, "#,##0 ?/?\"c\"0?000", "0 1/2c0,00,000,")]
+        [Arguments(0.5, "#,##0 ?/?\"c\"0\"a\"?0", "0 1/2c0,a00,0")]
+        [Arguments(0.375, "#,##0\" and \"?/\"p\"0#\"tu\"0\"z\"", "0 and 3/p08tu0,z")]
+        [Arguments(-0.5, "#,# ?/? 00", "- 1/2 0,0")]
+        [Arguments(0.5, "0,000 ?/? 00", "0,000 1/2 0,0")]
+        [Arguments(0.5, "#,##0 ?/? 0,000", "0 1/2 0,000,")]
+        [Arguments(3.14159265358979, "#,##0 ?/8 0", "3 244252/8 725,0330,")]
+        [Arguments(1234567.3333, "#,##0 ?/16 0", "1,234,567 2943044/16 30,0150,")]
+        [Arguments(1234567.3333, "#,##0 ?/8 ??0", "1,234,567 2943044/8 830,0150,00")]
+        [Arguments(1234567.3333, "#,##0 ?/8 ????0", "1,234,567 2943044/8 8300150,000,0")]
+        [Arguments(1234567.3333, "#,##0 ?/8 ??????0", "1,234,567 2943044/8 8300150,000,000,")]
+        [Arguments(1234567.3333, "#,##0 ?/8 ?\"a\"0", "1,234,567 2943044/8 8a30,0150,0")]
+        [Arguments(1234567.3333, "#,##0 ?/8 0?0", "1,234,567 2943044/8 830,0150,00,0")]
+        [Arguments(1234567.3333, "#,##0 ?/8 ?.0", "1,234,567 2943044/8 830,015.0")]
+        [Arguments(1234567.3333, "#,##0 #/8 0", "1,234,567 2943044/8830015 0,")]
+        [Arguments(0.5, "#,##0 ?/8 0.000 0", "0 1/8 0,.000 0")]
+        [Arguments(0.5, "#,##0 ./? 000", "0 1./2 000")]
+        [Arguments(0.5, "#,##0 ?/?? ?0", "0 1/2  00,")]
+        [Arguments(0.5, "#,##0 ?/?? ?0?0", "0 1/2  00,00,0")]
+        [Arguments(0.5, "#,##0 ?/??0? 000", "0 1/2 00 00,0")]
+        [Arguments(0.5, "#,##0 ?/??0?? 0", "0 1/2 00  0")]
+        [Arguments(0.5, "#,##0 ?/????0??? 0000", "0 1/2   0000 0000,")]
+        [Arguments(3, "#,##0 ?/#?# 0?", "3        ")]
+        [Arguments(3, "#,##0 ?/?\"c\"\"a\"0\"b\"", "3        b")]
+        public async Task ThousandSeparatorAfterDenominator(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // With a thousands separator in the integer part, some layouts after the denominator make the cell show ##### and TEXT give #VALUE!,
+        // and the library shows the plain number. The other values show that the same format works for another value. Recorded with Excel 16
+        [Test]
+        [Arguments(0.5, "#,##0 ?/?\"c\"?0", "0.5")]
+        [Arguments(0.5, "#,##0 ?/?\"c\"#0", "0.5")]
+        [Arguments(0.5, "#,##0 ?/?\"c\"0#", "0.5")]
+        [Arguments(0.5, "#,##0 ?/? 0\"a\"0", "0.5")]
+        [Arguments(0.5, "#,##0 ?/?\"c\"00?0", "0.5")]
+        [Arguments(0.5, "#,##0 ?/?\"c\"0??0", "0.5")]
+        [Arguments(0.5, "#,##0 ?/?? 0", "0.5")]
+        [Arguments(0.0625, "#,##0 ?/?? 0", "0 1/16 0,")]
+        [Arguments(0.5, "#,##0 ?/16 0", "0.5")]
+        [Arguments(0.0625, "#,##0 ?/16 0", "0 1/16 0,")]
+        [Arguments(3, "#,##0 ?/8 ?0", "3")]
+        [Arguments(1234567.3333, "#,##0 ?/8 ?0", "1,234,567 2943044/8 830,0150,0")]
+        [Arguments(1234567.3333, "#,##0 ?/8 0#", "1234567.3333")]
+        [Arguments(1234567.3333, "#,##0 ?/8 ???????0", "1234567.3333")]
+        [Arguments(0.5, "#,##0 ?/??0? ?0", "0.5")]
+        [Arguments(0.0625, "#,##0 ?/??0? ?0", "0 1/160  00,")]
+        [Arguments(0.5, "#,##0 ?/???0?? 000", "0 1/2  000 000,")]
+        [Arguments(0.0625, "#,##0 ?/???0?? 000", "0.0625")]
+        public async Task ThousandSeparatorAfterDenominatorThatExcelCannotShow(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }

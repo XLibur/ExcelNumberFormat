@@ -910,6 +910,7 @@ namespace ExcelNumberFormat
 
             var denominatorStart = fraction.Length;
             DenominatorSuffixWriter suffixWriter;
+            var groupSeparator = format.Fraction.ThousandSeparator ? culture.NumberFormat.NumberGroupSeparator : null;
             var padded = format.Fraction.IntegerPart?.FindLast(Token.IsPlaceholder) == "?" || format.Fraction.HasSpaceInNumerator;
             if (format.Fraction.DenominatorConstant != 0)
             {
@@ -923,12 +924,12 @@ namespace ExcelNumberFormat
 
                 if (padded || format.Fraction.HasDecimalPoint)
                 {
-                    suffixWriter = new DenominatorSuffixWriter(denominatorString.Substring(shown), constantString.Length - shown, 0, format.Fraction.HasDecimalPoint);
+                    suffixWriter = new DenominatorSuffixWriter(denominatorString.Substring(shown), constantString.Length - shown, 0, format.Fraction.HasDecimalPoint, groupSeparator);
                 }
                 else
                 {
                     fraction.Append(denominatorString, shown, denominatorString.Length - shown);
-                    suffixWriter = new DenominatorSuffixWriter(string.Empty, 0, 0, false);
+                    suffixWriter = new DenominatorSuffixWriter(string.Empty, 0, 0, false, groupSeparator);
                 }
             }
             else if (format.Fraction.HasDecimalPoint)
@@ -939,10 +940,15 @@ namespace ExcelNumberFormat
             else
             {
                 FormatDenominator(denominatorString, format.Fraction.Denominator, fraction, out var blanks, out var zeros);
-                suffixWriter = new DenominatorSuffixWriter(string.Empty, blanks, zeros, false);
+                suffixWriter = new DenominatorSuffixWriter(string.Empty, blanks, zeros, false, groupSeparator);
             }
 
             var hiddenEnd = FormatFractionSuffix(format.Fraction.DenominatorSuffix, suffixWriter, fraction);
+            if (suffixWriter.IsUnprintable)
+            {
+                StringBuilderCache.GetStringAndRelease(result);
+                return null;
+            }
 
             // Excel cannot show more than 255 characters, and counts a hidden fraction in full
             var fullLength = result.Length + integerSuffix.Length + fraction.Length;
