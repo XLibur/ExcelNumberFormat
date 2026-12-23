@@ -28,12 +28,11 @@ namespace ExcelNumberFormat
     /// </summary>
     internal readonly struct DateToken
     {
-        public DateToken(DateTokenKind kind, int digits = 0, string text = null, bool isUpper = false)
+        public DateToken(DateTokenKind kind, int digits = 0, string text = null)
         {
             Kind = kind;
             Digits = digits;
             Text = text;
-            IsUpper = isUpper;
         }
 
         public DateTokenKind Kind { get; }
@@ -45,14 +44,9 @@ namespace ExcelNumberFormat
         public int Digits { get; }
 
         /// <summary>
-        /// The text to print for a literal.
+        /// The text to print for a literal, or an "a/p" as it was written.
         /// </summary>
         public string Text { get; }
-
-        /// <summary>
-        /// Whether an "a/p" token was written in upper case.
-        /// </summary>
-        public bool IsUpper { get; }
 
         /// <summary>
         /// Classifies the tokens of a date section. Sets <paramref name="containsAmPm"/> if the section uses a 12 hour clock.
@@ -125,7 +119,7 @@ namespace ExcelNumberFormat
                 }
                 else if (string.Equals(token, "a/p", StringComparison.OrdinalIgnoreCase))
                 {
-                    result[count++] = (new DateToken(DateTokenKind.AmPmShort, isUpper: char.IsUpper(token[0])));
+                    result[count++] = (new DateToken(DateTokenKind.AmPmShort, text: token));
                 }
                 else if (Token.IsSubSecond(token))
                 {

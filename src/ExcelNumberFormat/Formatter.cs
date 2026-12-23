@@ -465,10 +465,8 @@ namespace ExcelNumberFormat
                     case DateTokenKind.AmPmShort:
                         if (lcid != 0)
                             result.Append(GetAmPmDesignator(date.Hour, lcid, culture));
-                        else if (token.IsUpper)
-                            result.Append(date.Hour < 12 ? 'A' : 'P');
                         else
-                            result.Append(date.Hour < 12 ? 'a' : 'p');
+                            result.Append(token.Text[date.Hour < 12 ? 0 : 2]);
 
                         break;
 

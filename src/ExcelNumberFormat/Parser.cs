@@ -154,11 +154,19 @@ namespace ExcelNumberFormat
 
                 // A run of colons prints one, but a color or condition in between ends the run
                 var isRepeatedColon = token == ":" && previous == ":";
+                var isAmPmBefore = previous != null && Token.IsAmPm(previous);
                 previous = token;
                 if (isRepeatedColon)
                     continue;
 
                 token = TrimElapsedTime(token);
+
+                // A run of AM/PM and A/P prints one AM/PM
+                if (Token.IsAmPm(token) && isAmPmBefore)
+                {
+                    tokens[tokens.Count - 1] = "AM/PM";
+                    continue;
+                }
 
                 if (Token.IsDatePart(token))
                 {

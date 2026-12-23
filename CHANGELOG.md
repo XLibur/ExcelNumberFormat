@@ -14,6 +14,7 @@
 
 ### 🐛 Bug Fixes
 
+- **A run of `AM/PM` prints once, and each letter of `A/P` keeps its case.** 0.5 with `AM/PMAM/PM` was `PMPM` and is now `PM`. With `A/p` the library took the case of the first letter for both, so 0.5 was `P` and is now `p` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **An `E+` or `E-` makes a date format invalid, as in Excel.** The library accepted `E+y` and `hE+`. A lowercase `e` is still the year ([XLibur/ExcelNumberFormat#97](https://github.com/XLibur/ExcelNumberFormat/issues/97)).
 - **A number of more than 255 characters is the plain number, because Excel cannot show it.** 1E+255 with `0` was a 1 and 255 zeros, and is now `1E+255`. 1E+254 still shows all its digits ([XLibur/ExcelNumberFormat#97](https://github.com/XLibur/ExcelNumberFormat/issues/97)).
 - **A hidden fraction blanks the denominator digits that print before a later decimal point.** With `# ?/1 12.5` Excel adds the digits of 12.5 for a denominator of 17, and prints its 7 before the point, so 408.49 is `408 8/1 127.5`. For 0 the library showed `127.5` after the blanks. Now it is `0`, eight spaces and `.5` ([XLibur/ExcelNumberFormat#97](https://github.com/XLibur/ExcelNumberFormat/issues/97)).
