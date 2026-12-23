@@ -160,5 +160,34 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Excel used the long date of English (Australia)
+        [Test]
+        [Arguments(0.0, "[$-F800]aaa", "Saturday, 0 January 1900")]
+        [Arguments(1.0, "[$-F800]aaa", "Sunday, 1 January 1900")]
+        [Arguments(59.0, "[$-F800]yyyy", "Tuesday, 28 February 1900")]
+        [Arguments(60.0, "[$-F800]yyyy", "Wednesday, 29 February 1900")]
+        [Arguments(61.0, "[$-F800]yyyy", "Thursday, 1 March 1900")]
+        [Arguments(Morning, "[$-F800]aaa", "Monday, 11 February 1901")]
+        public async Task SystemLongDateInEarly1900(double value, string format, string expected)
+        {
+            var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            culture.DateTimeFormat.LongDatePattern = "dddd, d MMMM yyyy";
+            await Assert.That(Format(value, format, culture)).IsEqualTo(expected);
+        }
+
+        [Test]
+        public async Task SystemLongDateKeepsThePatternOfTheCulture()
+        {
+            var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            culture.DateTimeFormat.LongDatePattern = "ddd'day' dd 'd' \\d d.M.yyyy";
+            await Assert.That(Format(60.0, "[$-F800]yyyy", culture)).IsEqualTo("Wedday 29 d d 29.2.1900");
+        }
+
+        [Test]
+        public async Task SystemLongDateRoundsToTheSecond()
+        {
+            await Test(2958465.999995, "[$-F800]yyyy.0", "2958465.999995");
+        }
     }
 }
