@@ -592,5 +592,23 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Excel adds half a unit and takes the hours, minutes and seconds off one after the other, with the rounding errors of each step. Recorded with Excel 16
+        [Test]
+        [Arguments(740234.1492908391, "s.000", "58.729")]
+        [Arguments(740234.1492908391, "y[s].000", "2662985652.729")]
+        [Arguments(2386371.434042263, "s.000", "1.251")]
+        [Arguments(2908957.097312911, "s.000", "7.835")]
+        [Arguments(45.108172743055555, "s.00", "46.13")]
+        [Arguments(0.7115914351851852, "h:mm:ss", "17:04:41")]
+        [Arguments(0.17174189814814814, "h:mm:ss", "4:07:19")]
+        [Arguments(740234.9308043981, "[h]:mm:ss", "17765638:20:21")]
+        [Arguments(1.3816072337962964, "[m]:ss.00", "1989:30.86")]
+        [Arguments(0.54390625, "[s]", "46994")]
+        [Arguments(0.54390625, "[h]:mm:ss", "13:03:13")]
+        public async Task SecondsRoundLikeExcel(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
