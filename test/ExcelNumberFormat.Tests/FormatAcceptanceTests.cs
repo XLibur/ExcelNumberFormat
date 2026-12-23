@@ -1,0 +1,62 @@
+using System.Threading.Tasks;
+using static ExcelNumberFormat.Tests.FormatHelper;
+
+namespace ExcelNumberFormat.Tests
+{
+    public class FormatAcceptanceTests
+    {
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(408.4912697209919, "0'0?/#", "408'01/2")]
+        [Arguments(0.3, "?/12 a", "4/12 a")]
+        [Arguments(0.3, "?/12=0", "3/12=0")]
+        [Arguments(0.5, "?/12=0", "1/1 =0")]
+        [Arguments(0.5, "?/012 x", "6/01  x")]
+        [Arguments(0.3, "?/12^", "4/12^")]
+        [Arguments(0.3, "?/12'", "4/12'")]
+        [Arguments(0.3, "?/12<", "4/12<")]
+        [Arguments(0.3, "?/12>", "4/12>")]
+        [Arguments(0.3, "?/12~", "4/12~")]
+        [Arguments(0.3, "?/12x", "4/12x")]
+        [Arguments(0.3, "?/12`", "4/12`")]
+        [Arguments(0.3, "?/12|", "4/12|")]
+        [Arguments(0.3, "?/12]", "4/12]")]
+        [Arguments(-1.3, "X?/12", "-X16/12")]
+        [Arguments(-1.3, "# ?/8 tax", "-1 2/8 tax")]
+        [Arguments(408.4912697209919, "# ?=?/8", "40 8=4/8")]
+        [Arguments(408.4912697209919, "#=# #/#", "40=8 1/2")]
+        [Arguments(408.4912697209919, "aa#/8", "aa3268/8")]
+        [Arguments(408.4912697209919, "0 ft", "408 ft")]
+        [Arguments(408.4912697209919, "0.0 kW", "408.5 kW")]
+        [Arguments(408.4912697209919, "0~0", "40~8")]
+        [Arguments(-1.3, "0;x0", "x1")]
+        [Arguments(408.4912697209919, "0aAa", "408aAa")]
+        [Arguments(408.4912697209919, "x0E+0", "x4E+2")]
+        [Arguments(408.4912697209919, "General x", "408.4912697 x")]
+        [Arguments(-1.3, "~x", "-~x")]
+        [Arguments(408.4912697209919, "h=mm", "11=47")]
+        [Arguments(408.4912697209919, "yyyy|mm", "1901|02")]
+        [Arguments(408.4912697209919, "h af", "11 af")]
+        [Arguments(408.4912697209919, "ha/p", "11a")]
+        [Arguments(408.4912697209919, "[h] c", "9803 c")]
+        public async Task BareLiterals(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // The letters B, E and N mean something else to Excel, and so do three or more A in one case (the weekday)
+        [Test]
+        [Arguments("0 b")]
+        [Arguments("0 B")]
+        [Arguments("0 E")]
+        [Arguments("0 n")]
+        [Arguments("0 N")]
+        [Arguments("0 aaa")]
+        [Arguments("0 AAAA")]
+        [Arguments("0[")]
+        public async Task CharactersThatAreNotLiterals(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+    }
+}
