@@ -83,6 +83,10 @@ namespace ExcelNumberFormat
                         result[count++] = (new DateToken(isMinute[i] ? DateTokenKind.Minute : DateTokenKind.Month, token.Length));
                         continue;
 
+                    case 'd' when token.Length > 2:
+                        result[count++] = (new DateToken(DateTokenKind.Weekday, token.Length));
+                        continue;
+
                     case 'd':
                         result[count++] = (new DateToken(DateTokenKind.Day, token.Length));
                         continue;

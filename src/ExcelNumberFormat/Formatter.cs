@@ -404,21 +404,7 @@ namespace ExcelNumberFormat
                         break;
 
                     case DateTokenKind.Day:
-                        if (token.Digits == 3)
-                        {
-                            // Sun-Sat
-                            result.Append(culture.DateTimeFormat.AbbreviatedDayNames[(int)date.DayOfWeek]);
-                        }
-                        else if (token.Digits == 4)
-                        {
-                            // Sunday-Saturday
-                            result.Append(culture.DateTimeFormat.DayNames[(int)date.DayOfWeek]);
-                        }
-                        else
-                        {
-                            AppendPadded(result, date.Day, token.Digits);
-                        }
-
+                        AppendPadded(result, date.Day, token.Digits);
                         break;
 
                     case DateTokenKind.Weekday:
@@ -495,7 +481,7 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Appends the weekday of "aaa" or "aaaa". Unlike the names of ddd and dddd here, it follows the locale in a [$-XXX] code, as in Japanese dates.
+        /// Appends the weekday of "ddd", "dddd", "aaa" or "aaaa" in the language of a [$-XXX] code, or of the culture if the format has none.
         /// </summary>
         private static void AppendWeekday(StringBuilder result, DayOfWeek dayOfWeek, int digits, int lcid, CultureInfo culture)
         {
