@@ -1,4 +1,5 @@
-﻿using System.Threading.Tasks;
+﻿using System.Globalization;
+using System.Threading.Tasks;
 using static ExcelNumberFormat.Tests.FormatHelper;
 
 namespace ExcelNumberFormat.Tests
@@ -206,6 +207,31 @@ namespace ExcelNumberFormat.Tests
         public async Task TextAfterColon(double value, string format, string expected)
         {
             await Test(value, format, expected);
+        }
+
+        // Excel cannot show more than 255 characters, and the library shows the plain number then. The limits were recorded with Excel 16
+        [Test]
+        [Arguments(1E+254, "0", 255)]
+        [Arguments(-1E+253, "0", 255)]
+        [Arguments(1E+249, "0.0000", 255)]
+        [Arguments(1E+251, "0%", 255)]
+        [Arguments(1E+257, "0,", 255)]
+        [Arguments(1E+191, "#,##0", 255)]
+        [Arguments(1E+253, "0_x", 255)]
+        [Arguments(1E+255, "0", 6)]
+        [Arguments(-1E+254, "0", 7)]
+        [Arguments(1E+249, "0.00000", 6)]
+        [Arguments(1E+252, "0%", 6)]
+        [Arguments(1E+258, "0,", 6)]
+        [Arguments(1E+192, "#,##0", 6)]
+        [Arguments(1E+254, "0_x", 6)]
+        [Arguments(1E+300, "0;0;0", 6)]
+        public async Task NumberOver255Characters(double value, string format, int length)
+        {
+            var text = Format(value, format, CultureInfo.InvariantCulture);
+            await Assert.That(text.Length).IsEqualTo(length);
+            if (length < 255)
+                await Assert.That(text).IsEqualTo(value.ToString("R", CultureInfo.InvariantCulture));
         }
     }
 }
