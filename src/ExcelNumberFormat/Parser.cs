@@ -11,12 +11,9 @@ namespace ExcelNumberFormat
         {
             var tokenizer = new Tokenizer(formatString);
             var sections = new List<Section>();
-            var sectionCount = 0;
             syntaxError = false;
             while (true)
             {
-                // A last section of only brackets, as in "@;[Red]", counts but is not added
-                sectionCount = sections.Count + (tokenizer.HasMore ? 1 : 0);
                 var section = ParseSection(tokenizer, sections.Count, out var sectionSyntaxError, out var endedWithSeparator);
 
                 if (sectionSyntaxError)
@@ -31,12 +28,11 @@ namespace ExcelNumberFormat
                 if (endedWithSeparator && !tokenizer.HasMore)
                 {
                     sections.Add(CreateEmptySection(sections.Count));
-                    sectionCount = sections.Count;
                     break;
                 }
             }
 
-            if (!AreSectionsValid(sections, sectionCount))
+            if (!AreSectionsValid(sections))
                 syntaxError = true;
 
             // Excel shows a number that misses the condition of a lone section as General, as if "[<0]0.00" were "[<0]0.00;General".
@@ -54,14 +50,14 @@ namespace ExcelNumberFormat
         /// Excel's rules, found by testing Excel 16: a format has up to four sections, and one with @ is the last. The fourth is for text and has no part of a number or date.
         /// A section with @ has no condition.
         /// </summary>
-        private static bool AreSectionsValid(List<Section> sections, int count)
+        private static bool AreSectionsValid(List<Section> sections)
         {
-            if (count > 4 || (sections.Count == 4 && !IsForText(sections[3])))
+            if (sections.Count > 4 || (sections.Count == 4 && !IsForText(sections[3])))
                 return false;
 
             for (var i = 0; i < sections.Count; i++)
             {
-                if (Evaluator.IsTextPlaceholderSection(sections[i]) && (i < count - 1 || sections[i].Condition != null))
+                if (Evaluator.IsTextPlaceholderSection(sections[i]) && (i < sections.Count - 1 || sections[i].Condition != null))
                     return false;
             }
 
@@ -230,7 +226,15 @@ namespace ExcelNumberFormat
             if (tokens.Count == 0)
             {
                 // Empty section between separators ("0;;0"), as opposed to the end of the format
-                return endedWithSeparator ? CreateEmptySection(index) : null;
+                if (bracketKinds == BracketKinds.None)
+                    return endedWithSeparator ? CreateEmptySection(index) : null;
+
+                // A lone numeral shape such as [DBNum1] leaves the number as it is, because Excel then shows up to 15 digits and no exponent
+                if (index == 0 && !endedWithSeparator && (bracketKinds & BracketKinds.NumeralShape) != 0)
+                    return null;
+
+                // A section of only a color, condition or the like, as in "[Red];0", shows the value as General
+                tokens.Add("General");
             }
 
             if (
