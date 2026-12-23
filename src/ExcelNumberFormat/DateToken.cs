@@ -152,6 +152,14 @@ namespace ExcelNumberFormat
             return result;
         }
 
+        /// <summary>
+        /// Whether the library shows a negative number in the 1900 date system with these codes. Excel shows ##### for all of them.
+        /// </summary>
+        public static bool ShowsNegative(DateToken[] tokens)
+        {
+            return Array.Exists(tokens, token => token.Kind < DateTokenKind.SubSecond);
+        }
+
         private static bool LookAheadDatePart(List<string> tokens, int fromIndex, string startsWith)
         {
             for (var i = fromIndex; i < tokens.Count; i++)

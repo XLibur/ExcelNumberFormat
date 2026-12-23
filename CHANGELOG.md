@@ -14,6 +14,7 @@
 
 ### 🐛 Bug Fixes
 
+- **The fraction of a second can follow a colon without any date code, and a letter can follow it.** The library rejected `:.0` and `mm:ss.0 x`. Now 408.4912697 shows `:.7` and `47:25.7 x` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **`AM/PM` can stand next to `@`.** The library rejected `@AM/PM`. Now `abc` with it is `abcAM`, and 0.5 is `0.5`, because a lone text section leaves numbers alone ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A run of `AM/PM` prints once, and each letter of `A/P` keeps its case.** 0.5 with `AM/PMAM/PM` was `PMPM` and is now `PM`. With `A/p` the library took the case of the first letter for both, so 0.5 was `P` and is now `p` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **An `E+` or `E-` makes a date format invalid, as in Excel.** The library accepted `E+y` and `hE+`. A lowercase `e` is still the year ([XLibur/ExcelNumberFormat#97](https://github.com/XLibur/ExcelNumberFormat/issues/97)).

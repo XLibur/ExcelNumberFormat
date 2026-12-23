@@ -241,6 +241,8 @@ namespace ExcelNumberFormat
                 return endedWithSeparator ? CreateEmptySection(index) : null;
             }
 
+            hasDateParts |= HasSubSecondAfterColon(tokens);
+
             // Next to @, Excel prints the text of a midnight for AM/PM, and allows no other date part
             var hasAmPmWithText = hasDateParts && hasTextPart && !tokens.Exists(token => Token.IsDatePart(token) && !Token.IsAmPm(token));
             if (hasAmPmWithText)
@@ -261,7 +263,7 @@ namespace ExcelNumberFormat
             if (hasAmPmAfterNumber)
                 hasDateParts = false;
 
-            if (tokens.Exists(Token.IsBareLiteral) && !AllowsBareLiterals(tokens, hasDateParts))
+            if (!hasDateParts && tokens.Exists(Token.IsBareLiteral) && !AllowsBareLiterals(tokens))
             {
                 syntaxError = true;
                 return null;
@@ -374,6 +376,21 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
+        /// Whether the section shows the fraction of a second after a colon, as in ":.0". Excel takes that as a date without any date code.
+        /// </summary>
+        private static bool HasSubSecondAfterColon(List<string> tokens)
+        {
+            var colon = tokens.IndexOf(":");
+            for (var i = colon + 2; colon >= 0 && i < tokens.Count; i++)
+            {
+                if (tokens[i] == "0" && tokens[i - 1] == ".")
+                    return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// Whether the only date parts are AM/PM and a number comes before them, as in "0 AM/PM". After a colon, as in ":.0AM/PM", the digits are those of a second.
         /// </summary>
         private static bool IsNumberWithAmPm(List<string> tokens)
@@ -392,13 +409,10 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Letters often contain a code by accident. Excel rejects "0 pcs", because the s is a date code next to a number, and "0E+x", because one exponent with a digit on both sides is allowed.
+        /// Letters often contain a code by accident. Excel rejects "0E+x", because it allows only one exponent, with a digit on both sides.
         /// </summary>
-        private static bool AllowsBareLiterals(List<string> tokens, bool hasDateParts)
+        private static bool AllowsBareLiterals(List<string> tokens)
         {
-            if (hasDateParts)
-                return !tokens.Exists(Token.IsPlaceholderOrDigit);
-
             var exponent = tokens.FindIndex(Token.IsExponent);
             if (exponent < 0)
                 return true;

@@ -37,6 +37,9 @@ namespace ExcelNumberFormat
                         return node.HidesSign ? magnitude : "-" + magnitude;
                     }
 
+                    if (value.IsNegative && !DateToken.ShowsNegative(node.DateTokens))
+                        return null;
+
                     return FormatDateOrDuration(value, node, culture, isDate1904);
 
                 case SectionType.General:
