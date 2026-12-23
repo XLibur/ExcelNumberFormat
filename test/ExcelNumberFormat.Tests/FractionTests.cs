@@ -738,5 +738,56 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Recorded with Excel 16. After a denominator, a 0 or # prints a zero, and so does each ? after it.
+        [Test]
+        [Arguments(100.5, "# #/#?\"c\"#", "100 1/2c0")]
+        [Arguments(0.5, "# #/#\"c\"#\"d\"?", "1/2c0d0")]
+        [Arguments(100.5, "# #/16 ?", "100 1/1  ")]
+        [Arguments(-0.001, "0 ##/8 000", "-0 1/8000 000")]
+        [Arguments(0.3, "? ?/?00#\"ab\"00", "  3/1000ab00")]
+        [Arguments(3.14159265358979, "? ?/?00#\"ab\"00", "3 16/1013ab00")]
+        [Arguments(0.5, "0 #/0# #0\"c\"0? #0?", "0 1/02 00c00 0000")]
+        [Arguments(3, "0 #/0# #0\"c\"0? #0?", "3      ")]
+        [Arguments(0.5, "0/?\"c\"0#?\"ab\"0", "1/2c000ab00")]
+        [Arguments(0.5, "?/??0?\"ab\"0\"c\"#", "1/2 00ab0c0")]
+        [Arguments(0.0123, "?/??0?\"ab\"0\"c\"#", "10/8103ab0c0")]
+        [Arguments(0.5, "#/??\"ab\"# ? 000\"z\"", "1/2 ab 0 0000z")]
+        [Arguments(0.3, "#/??\"ab\"# ? 000\"z\"", "3/10ab0 0 0000z")]
+        [Arguments(0, "0 #/00? 000\"ab\"#0?", "0          ")]
+        [Arguments(0, "0 ?/#\"c\"?#\"z\"", "0       z")]
+        [Arguments(0, "0 #/0???\"c\"?#0", "0      ")]
+        [Arguments(0.5, "?/??0?0\"c\"?#0", "1/2 000c 0")]
+        [Arguments(0.5, "#/??0?0?\"c\"?#0", "1/2 000 c00")]
+        [Arguments(0.5, "#/??0?0?0", "1/2 000 0")]
+        [Arguments(0.5, "?/???0#?", "1/2  00")]
+        [Arguments(0.5, "?/??\"a\"0.0#?", "1/2 a0.00")]
+        [Arguments(0.5, "?/??0?\"a\"?.??", "1/2 00a .0 ")]
+        public async Task FractionTextAfterDenominator(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel prints a comma that does not follow a placeholder, and only the first of several. Recorded with Excel 16.
+        [Test]
+        [Arguments(0.3, "?/\"x\",?", "2/x,7")]
+        [Arguments(0.3, "?/,12", "4/,12")]
+        [Arguments(0.3, "?/,?", "2/,7")]
+        [Arguments(0.3, "?/?%,", "30/1%,")]
+        [Arguments(0.3, "?/?\"x\",0", "2/7x,0")]
+        [Arguments(0.3, "?/?\"x\",,0", "2/7x,0")]
+        [Arguments(0.3, "?/8\" \",", "2/8 ,")]
+        [Arguments(3.14159265358979, "# ,?/?", "3 ,1/7")]
+        [Arguments(0.3, "# ,?/?", "  2/7")]
+        [Arguments(3.14159265358979, "#\" a\",#\" \"?/?", " a,3 1/7")]
+        [Arguments(-0.3, "(,?/?)", "-(,2/7)")]
+        [Arguments(0.3, "?\" \",/?", "2 ,/7")]
+        [Arguments(0.3, "0\"a\",?/8", "0a,2/8")]
+        [Arguments(0.3, "?,/?", "2/7")]
+        [Arguments(3.14159265358979, "#,\"a\"?/?", "3a1/7")]
+        public async Task FractionCommaAfterLiteral(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
