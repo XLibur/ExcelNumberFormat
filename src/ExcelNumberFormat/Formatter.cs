@@ -10,6 +10,11 @@ namespace ExcelNumberFormat
         private const int JapaneseLcid = 0x411;
 
         /// <summary>
+        /// The most characters Excel shows for a number. A longer text is ##### in the cell.
+        /// </summary>
+        private const int MaxTextLength = 255;
+
+        /// <summary>
         /// Formats a value with a section, or returns null if Excel has no text for it, in which case the caller shows the plain value.
         /// </summary>
         static public string Format(FormatValue value, Section node, CultureInfo culture, bool isDate1904)
@@ -85,6 +90,9 @@ namespace ExcelNumberFormat
 
         static string FormatDateOrDuration(FormatValue value, Section node, CultureInfo culture, bool isDate1904)
         {
+            if (node.Type == SectionType.Duration && value.Kind == FormatValueKind.Number && IsElapsedTimeAlone(node.GeneralTextDateDurationParts))
+                return FormatElapsedTime(value.Number, node.GeneralTextDateDurationParts);
+
             var digits = GetFractionDigits(node.GeneralTextDateDurationParts);
             value = RoundSeconds(value, digits);
             if (node.Type == SectionType.Duration)
@@ -103,6 +111,39 @@ namespace ExcelNumberFormat
                 return excelDateTime.ToString(culture.DateTimeFormat.LongTimePattern, culture);
 
             return FormatDate(excelDateTime, node.DateTokens, node.DateContainsAmPm, node.Lcid, culture);
+        }
+
+        static bool IsElapsedTimeAlone(List<string> tokens)
+        {
+            return tokens.FindAll(token => Token.IsDatePart(token) || Token.IsSubSecond(token)).Count == 1;
+        }
+
+        /// <summary>
+        /// Formats a day count with one elapsed time such as [h] and literals. Excel has no upper limit here, unlike for a date or a clock time.
+        /// It rounds to whole seconds, cuts to whole units, and then shows 15 significant digits as for any number.
+        /// </summary>
+        static string FormatElapsedTime(double days, List<string> tokens)
+        {
+            var seconds = Math.Round(days * 86400, MidpointRounding.AwayFromZero);
+            var result = StringBuilderCache.Acquire();
+            foreach (var token in tokens)
+            {
+                if (!Token.IsDurationPart(token))
+                {
+                    FormatLiteral(token, result);
+                    continue;
+                }
+
+                var unit = char.ToLowerInvariant(token[1]);
+                var secondsPerUnit = unit == 'h' ? 3600 : unit == 'm' ? 60 : 1;
+                result.Append(RoundToFixed(Math.Floor(seconds / secondsPerUnit), 0, 0).PadLeft(token.Length - 2, '0'));
+            }
+
+            var text = StringBuilderCache.GetStringAndRelease(result);
+            if (text.Length > MaxTextLength)
+                throw new FormatException("Too long for a cell");
+
+            return text;
         }
 
         /// <summary>
@@ -940,7 +981,7 @@ namespace ExcelNumberFormat
             fullLength += result.Length - fractionSuffixStart;
 
             var text = StringBuilderCache.GetStringAndRelease(result);
-            return fullLength > 255 ? null : text;
+            return fullLength > MaxTextLength ? null : text;
         }
 
         /// <summary>
