@@ -66,9 +66,8 @@ namespace ExcelNumberFormat
 
         private static bool IsForText(Section section)
         {
-            // Excel takes AM/PM as text here
             return section.GeneralTextDateDurationParts != null
-                && !section.GeneralTextDateDurationParts.Exists(token => token == "%" || Token.IsDigit19(token) || Token.IsSubSecond(token) || (Token.IsDatePart(token) && !Token.IsAmPm(token)));
+                && !section.GeneralTextDateDurationParts.Exists(token => token == "%" || Token.IsDigit19(token) || Token.IsSubSecond(token) || Token.IsDatePart(token));
         }
 
         /// <summary>
@@ -237,6 +236,11 @@ namespace ExcelNumberFormat
                 tokens.Add("General");
             }
 
+            // The section for text has no time to show, so an AM/PM there is only text
+            var hasAmPmText = index == 3 && hasDateParts && !tokens.Exists(IsDatePartOtherThanAmPm);
+            if (hasAmPmText)
+                hasDateParts = false;
+
             if (
                 (hasDateParts && (hasGeneralPart || hasTextPart)) ||
                 (hasGeneralPart && (hasDateParts || hasTextPart)) ||
@@ -263,6 +267,9 @@ namespace ExcelNumberFormat
                 syntaxError = true;
                 return null;
             }
+
+            if (hasAmPmText)
+                tokens = ReplaceAmPmText(tokens);
 
             var hasNumberPart = tokens.Exists(Token.IsNumberPart);
             var hasPercent = tokens.Contains("%");
@@ -366,9 +373,34 @@ namespace ExcelNumberFormat
         /// </summary>
         private static bool IsNumberWithAmPm(List<string> tokens)
         {
-            return !tokens.Exists(token => Token.IsDatePart(token) && !Token.IsAmPm(token))
+            return !tokens.Exists(IsDatePartOtherThanAmPm)
                 && tokens.FindIndex(Token.IsNumberPart) is var number and >= 0
                 && number < tokens.FindIndex(token => token == ":" || Token.IsAmPm(token));
+        }
+
+        private static bool IsDatePartOtherThanAmPm(string token)
+        {
+            return Token.IsDatePart(token) && !Token.IsAmPm(token);
+        }
+
+        /// <summary>
+        /// Excel shows AM, or the first letter of A/P, for any text and in any locale. It shows AM for two or more in a row.
+        /// </summary>
+        private static List<string> ReplaceAmPmText(List<string> tokens)
+        {
+            var result = new List<string>(tokens.Count);
+            for (var i = 0; i < tokens.Count; i++)
+            {
+                var isAmPm = Token.IsAmPm(tokens[i]);
+                if (isAmPm && i > 0 && Token.IsAmPm(tokens[i - 1]))
+                    result[result.Count - 1] = "\"AM\"";
+                else if (isAmPm)
+                    result.Add(tokens[i].Length == 3 ? "\"" + tokens[i][0] + "\"" : "\"AM\"");
+                else
+                    result.Add(tokens[i]);
+            }
+
+            return result;
         }
 
         /// <summary>
