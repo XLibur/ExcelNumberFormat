@@ -99,6 +99,7 @@ namespace ExcelNumberFormat
         {
             endedWithSeparator = false;
             var invalidBrackets = false;
+            var bracketKinds = BracketKinds.None;
             bool hasDateParts = false;
             bool hasDurationParts = false;
             bool hasGeneralPart = false;
@@ -120,6 +121,7 @@ namespace ExcelNumberFormat
                 }
 
                 hasPlaceholders |= Token.IsPlaceholder(token);
+                token = TrimElapsedTime(token);
 
                 if (Token.IsDatePart(token))
                 {
@@ -142,22 +144,32 @@ namespace ExcelNumberFormat
                     // Does not add to tokens. Absolute/elapsed time tokens
                     // also start with '[', but handled as date part above
                     var expression = token.Substring(1, token.Length - 2);
+                    var kind = BracketKinds.None;
                     if (TryParseCondition(expression, out var parseCondition))
+                    {
+                        kind = BracketKinds.Condition;
                         condition = parseCondition;
-                    else if (IsConditionLike(expression))
-                        invalidBrackets = true;
+                    }
                     else if (TryParseColor(expression, out var parseColor))
                     {
-                        // Excel rejects a second color in a section
-                        invalidBrackets |= color != null;
+                        kind = BracketKinds.Color;
                         color = parseColor;
                     }
                     else if (TryParseCurrencySymbol(expression, out var parseCurrencySymbol))
                     {
+                        kind = BracketKinds.Locale;
                         tokens.Add("\"" + parseCurrencySymbol + "\"");
                         if (TryParseLcid(expression, out var parseLcid))
                             lcid = parseLcid;
                     }
+                    else if (IsNumeralShape(expression))
+                        kind = BracketKinds.NumeralShape;
+                    else if (IsLanguage(expression))
+                        kind = BracketKinds.Language;
+
+                    // Excel rejects other text in brackets, and a second pair of brackets of the same kind in a section
+                    invalidBrackets |= kind == BracketKinds.None || (bracketKinds & kind) != 0;
+                    bracketKinds |= kind;
                 }
                 else
                 {
@@ -586,9 +598,47 @@ namespace ExcelNumberFormat
             return false;
         }
 
-        private static bool IsConditionLike(string token)
+        /// <summary>
+        /// What the brackets of a section can hold, other than an elapsed time such as [h].
+        /// </summary>
+        [Flags]
+        private enum BracketKinds
         {
-            return token.Length > 0 && (token[0] == '<' || token[0] == '>' || token[0] == '=');
+            None = 0,
+            Condition = 1,
+            Color = 2,
+            Locale = 4,
+            NumeralShape = 8,
+            Language = 16,
+        }
+
+        /// <summary>
+        /// Removes the spaces that Excel allows in an elapsed time, as in [ h ].
+        /// </summary>
+        private static string TrimElapsedTime(string token)
+        {
+            if (token[0] != '[')
+                return token;
+
+            var trimmed = "[" + token.Substring(1, token.Length - 2).Trim(' ') + "]";
+            return Token.IsDurationPart(trimmed) ? trimmed : token;
+        }
+
+        /// <summary>
+        /// [DBNum1] to [DBNum4]. Excel ignores what follows the digit.
+        /// </summary>
+        private static bool IsNumeralShape(string token)
+        {
+            var tokenizer = new Tokenizer(token);
+            return tokenizer.ReadString("dbnum", true) && tokenizer.ReadOneOf("1234");
+        }
+
+        /// <summary>
+        /// A language such as [ENG] or [TWN], which files from other locales have. An English (Australia) Excel 16 rejects them, but the library keeps showing these formats.
+        /// </summary>
+        private static bool IsLanguage(string token)
+        {
+            return token.Length == 3 && char.IsAsciiLetterUpper(token[0]) && char.IsAsciiLetterUpper(token[1]) && char.IsAsciiLetterUpper(token[2]);
         }
 
         private static bool ReadConditionValue(Tokenizer tokenizer)
@@ -625,7 +675,6 @@ namespace ExcelNumberFormat
 
         private static bool TryParseColor(string token, out Color color)
         {
-            // TODO: Color1..59
             var tokenizer = new Tokenizer(token);
             if (
                 tokenizer.ReadString("black", true) ||
@@ -635,7 +684,8 @@ namespace ExcelNumberFormat
                 tokenizer.ReadString("magenta", true) ||
                 tokenizer.ReadString("red", true) ||
                 tokenizer.ReadString("white", true) ||
-                tokenizer.ReadString("yellow", true))
+                tokenizer.ReadString("yellow", true) ||
+                ReadColorNumber(tokenizer))
             {
                 color = new Color()
                 {
@@ -646,6 +696,27 @@ namespace ExcelNumberFormat
 
             color = null;
             return false;
+        }
+
+        /// <summary>
+        /// Color1 to Color56. This is the spelling in the file format. An English (Australia) Excel 16 takes only "Colour".
+        /// </summary>
+        private static bool ReadColorNumber(Tokenizer tokenizer)
+        {
+            if (!tokenizer.ReadString("color", true) && !tokenizer.ReadString("colour", true))
+                return false;
+
+            while (tokenizer.ReadString(" "))
+            {
+            }
+
+            var start = tokenizer.Position;
+            while (tokenizer.ReadOneOf(Digits))
+            {
+            }
+
+            return int.TryParse(tokenizer.Substring(start, tokenizer.Position - start), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+                && number >= 1 && number <= 56;
         }
 
         private static bool TryParseLcid(string token, out int lcid)
