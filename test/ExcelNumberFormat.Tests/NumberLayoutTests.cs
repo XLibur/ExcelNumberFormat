@@ -173,5 +173,39 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(408.4912697209919, "0:/", "408:/")]
+        [Arguments(-1.3, "0:/", "-1:/")]
+        [Arguments(408.4912697209919, "0:", "408:")]
+        [Arguments(408.4912697209919, "0::/", "408:/")]
+        [Arguments(408.4912697209919, "0::x::", "408:x:")]
+        [Arguments(408.4912697209919, "0:/:", "408:/:")]
+        [Arguments(408.4912697209919, "0:x/x", "408:x/x")]
+        [Arguments(408.4912697209919, "0:%/", "40849:%/")]
+        [Arguments(1234.5678, "0,:/", "1:/")]
+        [Arguments(408.4912697209919, "0:./", "408:./")]
+        [Arguments(408.4912697209919, "0:..", "408:..")]
+        [Arguments(408.4912697209919, "0:,,/", "408:,/")]
+        [Arguments(408.4912697209919, "0:,.,", "408:,.,")]
+        [Arguments(408.4912697209919, "0:.,", "408:.,")]
+        [Arguments(1234.5678, "0.0:/", "1234.6:/")]
+        [Arguments(1234.5678, ".0:/", "1234.6:/")]
+        [Arguments(1234.5678, "#,##0.00 :/", "1,234.57 :/")]
+        [Arguments(408.4912697209919, "0:\"0\"/", "408:0/")]
+        [Arguments(408.4912697209919, "0:[Red]/", "408:/")]
+        [Arguments(408.4912697209919, "0E+0:/", "4E+2:/")]
+        [Arguments(-1.3, "0:/;0:-/", "1:-/")]
+        [Arguments(408.4912697209919, "#/#::", "817/2:")]
+        [Arguments(408.4912697209919, "#/#:.,/", "817/2:.,/")]
+        [Arguments(0.3, "?/8:%/", "240/8:%/")]
+        [Arguments(408.4912697209919, "General::", "408.4912697:")]
+        [Arguments(408.4912697209919, ":::/", ":/")]
+        [Arguments(408.4912697209919, "x::", "x:")]
+        public async Task TextAfterColon(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }

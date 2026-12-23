@@ -306,5 +306,22 @@ namespace ExcelNumberFormat.Tests
         {
             await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
         }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments(":0", false)]
+        [Arguments(":0/", false)]
+        [Arguments(":/:0", false)]
+        [Arguments("0:E+/", false)]
+        [Arguments("0/:", false)]
+        [Arguments("0:/@", false)]
+        [Arguments("0:/h", false)]
+        [Arguments("0:General", false)]
+        [Arguments("0:/", true)]
+        [Arguments("0:/;@", true)]
+        public async Task NumberAfterColon(string format, bool isValid)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
     }
 }
