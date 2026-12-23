@@ -610,5 +610,18 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Excel shows Sept, am and pm for nine English locales, and Sep, AM and PM for the others. It knows no language for 5009. Recorded with Excel 16
+        [Test]
+        [Arguments(44082.75, "[$-1409]mmm h AM/PM", "Sept 6 pm")]
+        [Arguments(44082.75, "[$-4809]mmm h AM/PM", "Sept 6 pm")]
+        [Arguments(44082.75, "[$-809]mmm h AM/PM", "Sep 6 PM")]
+        [Arguments(44082.75, "[$-1009]mmm h AM/PM", "Sep 6 PM")]
+        [Arguments(44082.75, "[$-4009]mmm h AM/PM", "Sep 6 PM")]
+        [Arguments(44082.75, "[$-5009]h A/P", "6 P")]
+        public async Task EnglishLocaleCodes(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }

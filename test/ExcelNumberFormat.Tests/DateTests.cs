@@ -224,6 +224,7 @@ namespace ExcelNumberFormat.Tests
             await Test(new TimeSpan(0, 0, 2, 5, 760), "[mm]:ss.00", "02:05.76");
             await Test(new TimeSpan(0, 0, 2, 5, 760), "[mm]:ss.0", "02:05.8");
             await Test(new TimeSpan(0, 0, 0, 59, 960), "[mm]:ss.0", "01:00.0");
+            await Test(TimeSpan.FromSeconds(5.5), "[s]", "6");
         }
 
         [Test]
