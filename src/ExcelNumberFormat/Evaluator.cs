@@ -72,7 +72,7 @@ namespace ExcelNumberFormat
             // First section applies if 
             // - Has a condition:
             // - There is 1 section, or
-            // - There are 2 sections, and the value is 0 or positive, or
+            // - There are 2 sections, the second has no condition, and the value is 0 or positive, or
             // - There are >2 sections, and the value is positive
             var count = NumberSectionCount(sections);
             if (count < 1)
@@ -89,7 +89,7 @@ namespace ExcelNumberFormat
                     return section0;
                 }
             }
-            else if (count == 1 || (count == 2 && value >= 0) || (count >= 2 && value > 0))
+            else if (count == 1 || (count == 2 && value >= 0 && sections[1].Condition == null) || (count >= 2 && value > 0))
             {
                 return section0;
             }
@@ -109,7 +109,8 @@ namespace ExcelNumberFormat
             {
                 if (section1.Condition.Evaluate(value))
                 {
-                    return section1;
+                    // Excel cannot show the value then if the first section is empty, as in ";[<0]0", and gives #####
+                    return section0.IsEmpty ? null : section1;
                 }
             }
             else if (value < 0 || (count == 2 && section0.Condition != null))

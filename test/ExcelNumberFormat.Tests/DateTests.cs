@@ -206,10 +206,10 @@ namespace ExcelNumberFormat.Tests
         [Test]
         public async Task TestNegativeDateIn1900DateSystem()
         {
-            // Excel shows ##### in the cell and TEXT gives #VALUE!. The library keeps what 1.2.3 shows.
-            await Test(-1, "yyyy-mm-dd", "1899-12-31");
-            await Test(-1, "0;yyyy-mm-dd", "1899-12-31");
-            await Test(-0.25, "yyyy-mm-dd hh:mm", "1900-01-00 06:00");
+            // Excel shows ##### in the cell and TEXT gives #VALUE!. The library shows the plain number.
+            await Test(-1, "yyyy-mm-dd", "-1");
+            await Test(-1, "0;yyyy-mm-dd", "-1");
+            await Test(-0.25, "yyyy-mm-dd hh:mm", "-0.25");
 
             // A number section still applies, as in Excel
             await Test(-1, "yyyy-mm-dd;0", "1");
@@ -224,6 +224,7 @@ namespace ExcelNumberFormat.Tests
             await Test(new TimeSpan(0, 0, 2, 5, 760), "[mm]:ss.00", "02:05.76");
             await Test(new TimeSpan(0, 0, 2, 5, 760), "[mm]:ss.0", "02:05.8");
             await Test(new TimeSpan(0, 0, 0, 59, 960), "[mm]:ss.0", "01:00.0");
+            await Test(TimeSpan.FromSeconds(5.5), "[s]", "6");
         }
 
         [Test]

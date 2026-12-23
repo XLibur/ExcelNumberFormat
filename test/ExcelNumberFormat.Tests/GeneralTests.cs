@@ -97,5 +97,34 @@ namespace ExcelNumberFormat.Tests
             await Assert.That(Format(-3.14159265358979, "General", culture)).IsEqualTo("-3,141592654");
             await Assert.That(Format(-2.89351851851852E-05, "General", culture)).IsEqualTo("-2,89352E-05");
         }
+
+        // With a numeral shape such as [DBNum1], General shows 15 digits and no exponent, unless the number needs more than 255 characters. Recorded with Excel 16
+        [Test]
+        [Arguments(123456789012.345, "[DBNum1]General", "123456789012.345")]
+        [Arguments(-123456789012.345, "[DBNum1]General", "-123456789012.345")]
+        [Arguments(408.4912697209919, "[DBNum1]General", "408.491269720992")]
+        [Arguments(1.5e+20, "[DBNum1]General", "150000000000000000000")]
+        [Arguments(1234567890123456.0, "[DBNum1]General", "1234567890123460")]
+        [Arguments(1.23456789e-10, "[DBNum1]General", "0.000000000123456789")]
+        [Arguments(0.0, "[DBNum1]General", "0")]
+        [Arguments(545262077059301.5, "[DBNum1]General", "545262077059302")]
+        [Arguments(1e+255, "[DBNum1]General", "1E+255")]
+        [Arguments(1.23456789012345e-240, "[DBNum1]General", "1.23456789012345E-240")]
+        [Arguments(-1e+254, "[DBNum1]General", "-1E+254")]
+        [Arguments(1e+16, "[DBNum1]", "10000000000000000")]
+        [Arguments(1e-10, "[DBNum1]", "0.0000000001")]
+        [Arguments(1e+16, "[DBNum2]", "10000000000000000")]
+        [Arguments(123456789012.345, "[DBNum1];0", "123456789012.345")]
+        [Arguments(-123456789012.345, "0;[DBNum1]", "123456789012.345")]
+        [Arguments(123456789012.345, "[DBNum3]\"a\"General%", "a123456789012.345%")]
+        [Arguments(123456789012.345, "General[DBNum1]", "123456789012.345")]
+        [Arguments(0.5, "[DBNum1]hGeneral", "120.499999999995282")]
+        [Arguments(1000.5, "[DBNum1][h]General", "240121000.5")]
+        [Arguments(123456789012.345, "[DBNum1]General;General", "123456789012.345")]
+        [Arguments(123456789012.345, "0;[DBNum1]General", "123456789012")]
+        public async Task NumeralShapeShowsFifteenDigits(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }

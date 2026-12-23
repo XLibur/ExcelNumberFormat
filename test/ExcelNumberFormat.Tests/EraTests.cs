@@ -98,5 +98,22 @@ namespace ExcelNumberFormat.Tests
             await Test(12345.678, "0.00E+00", "1.23E+04");
             await Test(0.000123, "0.00E-00", "1.23E-04");
         }
+
+        // Only the Japanese locale has eras. Recorded with Excel 16
+        [Test]
+        [Arguments(408.49, "g", "")]
+        [Arguments(408.49, "gg", "")]
+        [Arguments(408.49, "ggg", "")]
+        [Arguments(408.49, "gggg", "")]
+        [Arguments(408.49, "g yyyy", " 1901")]
+        [Arguments(408.49, "gd", "11")]
+        [Arguments(408.49, "ge", "1901")]
+        [Arguments(408.49, "[$-409]ggg", "")]
+        [Arguments(408.49, "[$-404]ggg", "")]
+        [Arguments(408.49, "[$-411]g", "M")]
+        public async Task EraIsEmptyOutsideJapan(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }

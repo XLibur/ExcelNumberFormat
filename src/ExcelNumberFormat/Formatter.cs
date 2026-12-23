@@ -17,7 +17,7 @@ namespace ExcelNumberFormat
         /// <summary>
         /// The most characters Excel can show for a number. It shows ##### for a longer text.
         /// </summary>
-        private const int MaxTextLength = 255;
+        public const int MaxTextLength = 255;
 
         private const double SecondsPerDay = 86400;
 
@@ -36,12 +36,12 @@ namespace ExcelNumberFormat
 
                 case SectionType.Date:
                 case SectionType.Duration:
-                    // A negative date or time shows its magnitude, and a minus sign where a number would show one.
-                    // The 1900 date system has no negative dates (Excel shows #####), so there a date gets the serial as it is.
-                    if (value.IsNegative && !isDate1904 && !DateToken.ShowsNegative(node.DateTokens))
+                    // The 1900 date system has no negative dates (Excel shows #####)
+                    if (value.IsNegative && value.Kind == FormatValueKind.Number && !isDate1904 && Array.Exists(node.DateTokens, DateToken.NeedsDate))
                         return null;
 
-                    if (value.IsNegative && (isDate1904 || node.Type == SectionType.Duration))
+                    // Elsewhere a negative date or time shows its magnitude, and a minus sign where a number would show one
+                    if (value.IsNegative)
                     {
                         var magnitude = FormatDateOrDuration(value.Negate(), node, culture, isDate1904);
                         return node.HidesSign ? magnitude : "-" + magnitude;
@@ -62,15 +62,12 @@ namespace ExcelNumberFormat
                         return value.IsNegative && !node.HidesSign ? "-" + literal : literal;
                     }
 
-                    if (!value.IsNegative)
-                        return FormatGeneralText(value.ToString(culture), node.GeneralTextDateDurationParts);
-
                     // The minus sign goes before the whole section, its literals included: -5 with "a"General is -a5
-                    var general = FormatGeneralText(value.Negate().ToString(culture), node.GeneralTextDateDurationParts);
-                    if (node.HidesSign)
-                        return general;
-                    var sign = value.Kind == FormatValueKind.TimeSpan ? "-" : NumberFormatInfo.GetInstance(culture).NegativeSign;
-                    return sign + general;
+                    var general = FormatGeneralText(GetGeneralText(value.IsNegative ? value.Negate() : value, node, culture), node.GeneralTextDateDurationParts);
+                    if (value.IsNegative && !node.HidesSign)
+                        general = (value.Kind == FormatValueKind.TimeSpan ? "-" : NumberFormatInfo.GetInstance(culture).NegativeSign) + general;
+
+                    return value.Kind == FormatValueKind.Number && general.Length > MaxTextLength ? null : general;
 
                 case SectionType.Exponential:
                     return FormatExponential(ToDoubleHidingSign(value, node, culture), node, culture);
@@ -111,11 +108,16 @@ namespace ExcelNumberFormat
 
         static string FormatDateOrDuration(FormatValue value, Section node, CultureInfo culture, bool isDate1904)
         {
-            var isSystemFormat = node.Type == SectionType.Date && (node.Lcid == 0xF800 || node.Lcid == 0xF400);
-            var digits = isSystemFormat ? 0 : GetFractionDigits(node.GeneralTextDateDurationParts);
+            var digits = GetFractionDigits(node.GeneralTextDateDurationParts);
             var rounded = RoundSeconds(value, digits);
             if (node.Type == SectionType.Duration)
             {
+                // Excel rounds an elapsed time to the whole second in another way if there is no other date code.
+                // At an exact half second it follows no rule found: of 392 recorded ties AppendElapsedTime matches 375, and RoundDays 355.
+                var needsDate = Array.Exists(node.DateTokens, DateToken.NeedsDate);
+                if (value.Kind == FormatValueKind.Number && !needsDate && digits == 0)
+                    rounded = value;
+
                 value = ToDays(value);
                 rounded = ToDays(rounded);
                 if (!double.IsFinite(value.Number * SecondsPerDay))
@@ -123,7 +125,7 @@ namespace ExcelNumberFormat
 
                 // An elapsed time without any other date code has no upper limit
                 ExcelDateTime date = null;
-                if (Array.Exists(node.DateTokens, DateToken.NeedsDate) && !ExcelDateTime.TryConvert(rounded, isDate1904, culture, out date))
+                if (needsDate && !ExcelDateTime.TryConvert(rounded, isDate1904, culture, out date))
                     throw new FormatException("Unexpected date value");
 
                 var text = FormatDate(date, node, culture, value.Number, rounded.Number, digits);
@@ -136,14 +138,18 @@ namespace ExcelNumberFormat
             if (!ExcelDateTime.TryConvert(rounded, isDate1904, culture, out var excelDateTime))
                 throw new FormatException("Unexpected date value");
 
-            // System long date/time: the rest of the format is ignored
-            if (node.Lcid == 0xF800)
-                return excelDateTime.ToLongDateString(culture);
-            if (node.Lcid == 0xF400)
-                return excelDateTime.ToString(culture.DateTimeFormat.LongTimePattern, culture);
-
             var days = value.Kind == FormatValueKind.DateTime ? value.DateTime.TimeOfDay.TotalDays : value.Number;
             return FormatDate(excelDateTime, node, culture, days, days, digits);
+        }
+
+        static string GetGeneralText(FormatValue value, Section node, CultureInfo culture)
+        {
+            return value.Kind == FormatValueKind.Number ? FormatGeneralNumber(value.Number, node, culture) : value.ToString(culture);
+        }
+
+        static string FormatGeneralNumber(double value, Section node, CultureInfo culture)
+        {
+            return node.HasNumeralShape ? GeneralNumber.FormatLong(value, culture) : GeneralNumber.Format(value, culture);
         }
 
         static FormatValue ToDays(FormatValue value)
@@ -156,7 +162,7 @@ namespace ExcelNumberFormat
         /// </summary>
         static void AppendElapsedTime(StringBuilder result, double days, DateToken token, int digits)
         {
-            var units = Math.Round((digits == 0 ? days : RoundSubSeconds(days, digits)) * SecondsPerDay * PowersOfTen[digits], MidpointRounding.AwayFromZero);
+            var units = Math.Round((digits == 0 ? days : RoundDays(days, digits)) * SecondsPerDay * PowersOfTen[digits], MidpointRounding.AwayFromZero);
             result.Append(RoundToFixed(Math.Floor(units / (PowersOfTen[digits] * token.SecondsPerUnit)), 0, 0).PadLeft(token.Digits, '0'));
         }
 
@@ -199,7 +205,7 @@ namespace ExcelNumberFormat
             switch (value.Kind)
             {
                 case FormatValueKind.Number:
-                    return FormatValue.FromDouble(digits == 0 ? RoundToSecond(value.Number) : RoundSubSeconds(value.Number, digits));
+                    return FormatValue.FromDouble(RoundDays(value.Number, digits));
                 case FormatValueKind.DateTime:
                     var dt = value.DateTime;
                     var unit = TicksPerFractionDigit(digits);
@@ -227,55 +233,33 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Rounds a numeric day count to whole seconds, half away from zero.
-        /// At an exact half second Excel follows no rule found: of 223 recorded ties this matches 186 for [s] and 141 for
-        /// the time of day, more in all than rounding the exact value of the double or its 15 significant digits.
+        /// Rounds a numeric day count to whole seconds, or to a whole number of 10^-digits seconds.
+        /// Excel adds half a unit and then takes the hours, minutes and seconds off one after the other. It reads the decimals of the second from 15 significant digits.
+        /// The steps here are the same, as its text also has their rounding errors.
         /// </summary>
-        static double RoundToSecond(double days)
+        static double RoundDays(double value, int digits)
         {
-            return Math.Round(days * 86400, MidpointRounding.AwayFromZero) / 86400;
-        }
+            // The units of a larger value do not fit in a double
+            if (!(Math.Abs(value) <= 1e7))
+                return digits == 0 ? Math.Round(value * SecondsPerDay, MidpointRounding.AwayFromZero) / SecondsPerDay : value;
 
-        /// <summary>
-        /// Rounds a numeric day count to a whole number of 10^-digits seconds, half away from zero on the exact value of the double.
-        /// Excel does the same: 3661.25 seconds is stored just below .25 and shows as .2, while 12.35 is stored just above and shows as .4.
-        /// </summary>
-        static double RoundSubSeconds(double value, int digits)
-        {
-            if (double.IsNaN(value) || double.IsInfinity(value) || Math.Abs(value) > 1e7)
-                return value;
-
-            // |value| = mantissa * 2^exponent
-            var bits = BitConverter.DoubleToInt64Bits(Math.Abs(value));
-            var exponent = (int)((bits >> 52) & 0x7FF);
-            var mantissa = bits & 0xFFFFFFFFFFFFFL;
-            if (exponent == 0)
-                exponent++;
-            else
-                mantissa |= 1L << 52;
-            exponent -= 1075;
-
-            // Units per day: 86400 seconds, each split in 10^digits parts. The mantissa has 53 bits and the
-            // units per day fit in 27, so the product fits in a UInt128 and nothing is allocated.
-            var unitsPerDay = 86400UL * (digits == 1 ? 10UL : digits == 2 ? 100UL : 1000UL);
-            var numerator = (UInt128)(ulong)mantissa * unitsPerDay;
-
-            // The guard above keeps the value under 1e7 days, so the exponent is always negative here
-            var shift = -exponent;
-            ulong units;
-            if (shift > 120)
+            var unitsPerDay = SecondsPerDay * PowersOfTen[digits];
+            var rest = Math.Abs(value) + 0.5 / unitsPerDay;
+            var units = Math.Floor(rest);
+            foreach (var count in stackalloc double[] { 24, 60, 60 })
             {
-                // The value is far below one unit
-                units = 0;
-            }
-            else
-            {
-                var denominator = UInt128.One << shift;
-                units = (ulong)((numerator * 2 + denominator) / (denominator * 2));
+                rest = (rest - Math.Floor(rest)) * count;
+                units = units * count + Math.Floor(rest);
             }
 
-            var rounded = (double)units / (double)unitsPerDay;
-            return value < 0 ? -rounded : rounded;
+            if (digits > 0)
+            {
+                rest = (rest - Math.Floor(rest)) * PowersOfTen[digits];
+                var places = rest < 1 ? 15 : rest < 10 ? 14 : rest < 100 ? 13 : 12;
+                units = units * PowersOfTen[digits] + Math.Floor(Math.Round(rest, places));
+            }
+
+            return Math.CopySign(units / unitsPerDay, value);
         }
 
         /// <summary>
@@ -342,15 +326,15 @@ namespace ExcelNumberFormat
                     case DateTokenKind.Month:
                         if (token.Digits == 3)
                         {
-                            result.Append(culture.DateTimeFormat.AbbreviatedMonthNames[date.Month - 1]);
+                            result.Append(GetDateTimeFormat(lcid, culture).AbbreviatedMonthNames[date.Month - 1]);
                         }
                         else if (token.Digits == 4)
                         {
-                            result.Append(culture.DateTimeFormat.MonthNames[date.Month - 1]);
+                            result.Append(GetDateTimeFormat(lcid, culture).MonthNames[date.Month - 1]);
                         }
                         else if (token.Digits == 5)
                         {
-                            result.Append(culture.DateTimeFormat.MonthNames[date.Month - 1][0]);
+                            result.Append(GetDateTimeFormat(lcid, culture).MonthNames[date.Month - 1][0]);
                         }
                         else
                         {
@@ -376,21 +360,9 @@ namespace ExcelNumberFormat
                         break;
 
                     case DateTokenKind.Era:
+                        // Excel shows nothing in other locales
                         if (lcid == JapaneseLcid && JapaneseEra.TryGet(date.AdjustedDateTime, out var japaneseEra))
-                        {
                             result.Append(token.Digits == 1 ? japaneseEra.Initial : token.Digits == 2 ? japaneseEra.ShortName : japaneseEra.Name);
-                            break;
-                        }
-
-                        var era = culture.DateTimeFormat.Calendar.GetEra(date.AdjustedDateTime);
-                        if (token.Digits < 3)
-                        {
-                            result.Append(culture.DateTimeFormat.GetAbbreviatedEraName(era));
-                        }
-                        else
-                        {
-                            result.Append(culture.DateTimeFormat.GetEraName(era));
-                        }
 
                         break;
 
@@ -408,7 +380,7 @@ namespace ExcelNumberFormat
                         break;
 
                     case DateTokenKind.AmPmShort:
-                        if (lcid != 0)
+                        if (LocaleCode.GetDateTimeFormat(lcid) != null)
                             result.Append(GetAmPmDesignator(date.Hour, lcid, culture));
                         else
                             result.Append(token.Text[date.Hour < 12 ? 0 : 2]);
@@ -419,12 +391,20 @@ namespace ExcelNumberFormat
                         AppendSubSeconds(result, date.Millisecond, token.Digits);
                         break;
 
+                    case DateTokenKind.SystemDate:
+                        result.Append(date.ToLongDateString(culture));
+                        break;
+
+                    case DateTokenKind.SystemTime:
+                        result.Append(date.ToString(culture.DateTimeFormat.LongTimePattern, culture));
+                        break;
+
                     case DateTokenKind.Elapsed:
                         AppendElapsedTime(result, hasReadDate ? GetRestOfDate(days, fractionDigits) : roundedDays, token, fractionDigits);
                         break;
 
                     case DateTokenKind.General:
-                        result.Append(GeneralNumber.Format(date != null ? GetRestOfDate(days, fractionDigits) : days, culture));
+                        result.Append(FormatGeneralNumber(date != null ? GetRestOfDate(days, fractionDigits) : days, node, culture));
                         break;
 
                     case DateTokenKind.DateSeparator:
@@ -445,39 +425,30 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Appends the weekday of "ddd", "dddd", "aaa" or "aaaa" in the language of a [$-XXX] code, or of the culture if the format has none.
+        /// The date texts of the locale in a [$-XXX] code, or of the culture if the format has none.
+        /// </summary>
+        private static DateTimeFormatInfo GetDateTimeFormat(int lcid, CultureInfo culture)
+        {
+            return LocaleCode.GetDateTimeFormat(lcid) ?? culture.DateTimeFormat;
+        }
+
+        /// <summary>
+        /// Appends the weekday of "ddd", "dddd", "aaa" or "aaaa".
         /// </summary>
         private static void AppendWeekday(StringBuilder result, DayOfWeek dayOfWeek, int digits, int lcid, CultureInfo culture)
         {
-            var names = ((lcid != 0 ? GetLcidCulture(lcid) : null) ?? culture).DateTimeFormat;
+            var names = GetDateTimeFormat(lcid, culture);
             result.Append(digits == 3 ? names.GetAbbreviatedDayName(dayOfWeek) : names.GetDayName(dayOfWeek));
         }
 
         /// <summary>
-        /// The AM or PM designator of the locale in a [$-XXX] code, or of the culture if the format has none.
+        /// The AM or PM designator, which is AM or PM if the locale has none.
         /// </summary>
         private static string GetAmPmDesignator(int hour, int lcid, CultureInfo culture)
         {
-            var format = (lcid != 0 ? GetLcidCulture(lcid) : null) ?? culture;
-            var designator = hour < 12 ? format.DateTimeFormat.AMDesignator : format.DateTimeFormat.PMDesignator;
+            var format = GetDateTimeFormat(lcid, culture);
+            var designator = hour < 12 ? format.AMDesignator : format.PMDesignator;
             return string.IsNullOrEmpty(designator) ? (hour < 12 ? "AM" : "PM") : designator;
-        }
-
-        private static CultureInfo GetLcidCulture(int lcid)
-        {
-            // The language is in the low 16 bits, the rest selects calendar and numeral systems
-            var language = lcid & 0xFFFF;
-            if (language == 0)
-                return null;
-
-            try
-            {
-                return CultureInfo.GetCultureInfo(language);
-            }
-            catch (CultureNotFoundException)
-            {
-                return null;
-            }
         }
 
         private static readonly long[] PowersOfTen = { 1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000 };
@@ -502,7 +473,7 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// Appends the fractional seconds with exactly as many digits as the format asks for.
-        /// The value is expected to be rounded already by RoundSubSeconds.
+        /// The value is expected to be rounded already by RoundDays.
         /// </summary>
         static void AppendSubSeconds(StringBuilder result, int milliseconds, int digits)
         {

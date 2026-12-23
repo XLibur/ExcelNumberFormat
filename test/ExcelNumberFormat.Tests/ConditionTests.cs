@@ -164,5 +164,93 @@ namespace ExcelNumberFormat.Tests
         {
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
         }
+
+        // With a condition in the second section and none in the first, the first section takes only numbers above 0. Excel shows ##### for a zero that misses the condition, the library the plain number. Recorded with Excel 16
+        [Test]
+        [Arguments(0.0, "0.00;[<0]0", "0")]
+        [Arguments(0.0, "\"a\";[<0]0", "0")]
+        [Arguments(0.0, "\"a\";[<=0]", "0")]
+        [Arguments(0.0, "\"a\";[<=0]0.0", "0.0")]
+        [Arguments(0.0, "\"a\";[>-5]\"b\"", "b")]
+        [Arguments(0.0, "\"a\";[=0]\"b\";\"c\"", "b")]
+        [Arguments(0.0, "\"a\";[<0]\"b\";\"c\"", "c")]
+        [Arguments(0.0, "\"a\";[<0]\"b\";@", "0")]
+        [Arguments(0.0, "\"a\";[>=0]\"b\";@", "b")]
+        [Arguments(1.0, "\"a\";[<0]0", "a")]
+        [Arguments(-0.5, "\"a\";[>0]0", "-0.5")]
+        [Arguments(0.0, "\"a\";[Red]", "a")]
+        [Arguments(0.0, "\"a\";\"b\"", "a")]
+        public async Task ZeroGoesToTheConditionOfTheSecondSection(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // After an empty first section Excel shows ##### for a number that meets the condition of the second section, and the library the plain number. Recorded with Excel 16
+        [Test]
+        [Arguments(0.0, ";[<0]", "0")]
+        [Arguments(-0.5, ";[<0]", "-0.5")]
+        [Arguments(408.49, ";[<0]", "")]
+        [Arguments(-0.5, ";[<0]\"x\"", "-0.5")]
+        [Arguments(-0.5, ";[<0]\"x\";0", "-0.5")]
+        [Arguments(0.0, ";[<=0]\"x\"", "0")]
+        [Arguments(0.0, ";[<0]\"x\";\"z\"", "z")]
+        [Arguments(-0.5, ";[>0]\"x\";\"z\"", "-z")]
+        [Arguments(-0.5, "[$-409];[<0]\"x\"", "x")]
+        [Arguments(-0.5, ";[Red]", "0.5")]
+        [Arguments(-0.5, ";\"x\"", "x")]
+        public async Task EmptyFirstSectionBlocksTheConditionOfTheSecond(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel drops the digits of an operand after the 15th, and takes one below the smallest normal double for 0. Recorded with Excel 16
+        [Test]
+        [Arguments(1.2345678901234568e+17, "[<=123456789012345678]\"y\";\"n\"", "n")]
+        [Arguments(1.23456789012345e+17, "[=123456789012345678]\"y\";\"n\"", "y")]
+        [Arguments(1.23456789012345e+17, "[<123456789012345678]\"y\";\"n\"", "n")]
+        [Arguments(9.99999999999999e+17, "[=999999999999999999]\"y\";\"n\"", "y")]
+        [Arguments(0.123456789012345, "[=0.1234567890123456789]\"y\";\"n\"", "y")]
+        [Arguments(0.12345678901234568, "[=0.1234567890123456789]\"y\";\"n\"", "n")]
+        [Arguments(-1.23456789012345e+17, "[=-123456789012345678]\"y\";\"n\"", "y")]
+        [Arguments(0.3, "[=0.30000000000000004]\"y\";\"n\"", "y")]
+        [Arguments(0.123456789012345, "[=12345678901234567890e-20]\"y\";\"n\"", "y")]
+        [Arguments(0.0, "[=2.2e-308]\"y\";\"n\"", "y")]
+        [Arguments(0.0, "[=2.3e-308]\"y\";\"n\"", "n")]
+        [Arguments(0.0, "[=1e-309]\"y\";\"n\"", "y")]
+        public async Task OperandHasFifteenDigits(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Written as 0.1 to 1 times a power of ten, an operand must have a power from -308 to 308, also when it is 0. Recorded with Excel 16
+        [Test]
+        [Arguments("[<1e307]0", true)]
+        [Arguments("[<1e308]0", false)]
+        [Arguments("[<-1e308]0", false)]
+        [Arguments("[<9.99e307]0", true)]
+        [Arguments("[<10e307]0", false)]
+        [Arguments("[<0.1e308]0", true)]
+        [Arguments("[<0.1e309]0", false)]
+        [Arguments("[<100e305]0", true)]
+        [Arguments("[<100e306]0", false)]
+        [Arguments("[<1e-309]0", true)]
+        [Arguments("[<1e-310]0", false)]
+        [Arguments("[<0.1e-308]0", true)]
+        [Arguments("[<0.1e-309]0", false)]
+        [Arguments("[<10000e-313]0", true)]
+        [Arguments("[<10000e-314]0", false)]
+        [Arguments("[<0e308]0", true)]
+        [Arguments("[<0e309]0", false)]
+        [Arguments("[<0.0e309]0", true)]
+        [Arguments("[<0.0e310]0", false)]
+        [Arguments("[<0e-308]0", true)]
+        [Arguments("[<0e-309]0", false)]
+        [Arguments("[<0.0e-308]0", false)]
+        [Arguments("[<1e99999999999999999999]0", false)]
+        [Arguments("[<1e00000000000000000000001]0", true)]
+        public async Task ExponentOfOperandHasLimits(string format, bool isValid)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
     }
 }

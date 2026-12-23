@@ -450,5 +450,178 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(new System.DateTime(2024, 7, 25, 13, 45, 30), "h:mm General", "13:45 30.5");
         }
+
+        // The 1900 date system has no negative dates. Excel shows ##### and the library the plain number. Only an elapsed time without another code shows one. Recorded with Excel 16
+        [Test]
+        [Arguments(-1.0, "yyyy-mm-dd", "-1")]
+        [Arguments(-0.25, "yyyy-mm-dd hh:mm", "-0.25")]
+        [Arguments(-0.5, "h:mm", "-0.5")]
+        [Arguments(-1e-06, "h", "-1E-06")]
+        [Arguments(-0.5, "[h]:mm", "-0.5")]
+        [Arguments(-0.5, "[m]:ss.0", "-0.5")]
+        [Arguments(-0.5, "0;AM/PM", "-0.5")]
+        [Arguments(-1.0, "0;yyyy", "-1")]
+        [Arguments(-0.5, "h:mm;@", "-0.5")]
+        [Arguments(-0.5, "[h]", "-12")]
+        [Arguments(-0.5, "[s]", "-43200")]
+        [Arguments(-0.5, "[h];[h]", "12")]
+        [Arguments(-0.5, "[h]General", "-120.5")]
+        [Arguments(-0.5, "0 AM/PM", "-0.5")]
+        [Arguments(-0.5, "h;-0", "-1")]
+        [Arguments(-0.5, "h;;", "")]
+        public async Task NegativeNumberHasNoDateIn1900(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // A longer run than a code has forms prints its longest form. Recorded with Excel 16
+        [Test]
+        [Arguments(0.0, "hhh", "00")]
+        [Arguments(408.4912697209919, "hhh", "11")]
+        [Arguments(0.0001, "ssss", "09")]
+        [Arguments(408.4912697209919, "hhhh:mm:sss", "11:47:26")]
+        [Arguments(408.4912697209919, "ssss.0", "25.7")]
+        [Arguments(1.0423, "hhh AM/PM", "01 AM")]
+        [Arguments(408.4912697209919, "yyyyy", "1901")]
+        [Arguments(408.4912697209919, "yyyyyyyyyy", "1901")]
+        [Arguments(408.4912697209919, "mmmmmm", "February")]
+        [Arguments(408.4912697209919, "mmmmm", "F")]
+        [Arguments(408.4912697209919, "h:mmmmmmmmm", "11:February")]
+        [Arguments(0.0, "[h]hhh", "000")]
+        [Arguments(0.0, "[hh]hhh", "0000")]
+        [Arguments(0.0, "[hhh]", "000")]
+        [Arguments(0.0, "[h]:mm:sss", "0:00:00")]
+        [Arguments(0.0001, "[s]sss", "909")]
+        public async Task LongRunOfOneCode(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // [$-F800] and [$-x-sysdate] show the long date and [$-F400] and [$-x-systime] the long time for any format without @, but only in the first section. Recorded with Excel 16
+        [Test]
+        [Arguments(408.4912697209919, "[$-F800]0", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-F800]General", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-F800]", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-F800]\"x\"", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-F800][h]", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-F800]# ?/?", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-F800]0E+0", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-F800]0 AM/PM", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "0[$-F800]", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-80F800]d", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-x-sysdate]dddd", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-X-SysDate]0", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-F400]0", "11:47:26 AM")]
+        [Arguments(0.0, "[$-F400]aaa", "12:00:00 AM")]
+        [Arguments(408.4912697209919, "[$-F400][m]:ss.0", "11:47:26 AM")]
+        [Arguments(408.4912697209919, "[$-x-systime]h", "11:47:26 AM")]
+        [Arguments(408.4912697209919, "[$-F800]@", "408.4912697")]
+        [Arguments(408.4912697209919, "[$-x-sysdat]0", "408")]
+        [Arguments(-1.5, "[$-F800]0", "-1.5")]
+        [Arguments(2958466.0, "[$-F800]0", "2958466")]
+        [Arguments(-1.5, "[$-F800]0;0", "2")]
+        [Arguments(-1.5, "0;[$-F800]0", "2")]
+        [Arguments(3.25, "[>5]0;[$-F800]d", "3")]
+        [Arguments(0.0, "0;0;[$-F800]yyyy", "1900")]
+        public async Task SystemFormatReplacesTheFirstSection(double value, string format, string expected)
+        {
+            var culture = new CultureInfo("");
+            culture.DateTimeFormat.LongDatePattern = "dddd, d MMMM yyyy";
+            culture.DateTimeFormat.LongTimePattern = "h:mm:ss tt";
+            await Assert.That(Format(value, format, culture)).IsEqualTo(expected);
+        }
+
+        // The locale code selects the names of the months too. Recorded with Excel 16
+        [Test]
+        [Arguments(408.6, "[$-407]mmmm", "Februar")]
+        [Arguments(408.6, "d. [$-407]mmmm", "11. Februar")]
+        [Arguments(408.6, "[$-7]mmmm", "Februar")]
+        [Arguments(408.6, "[$-407]mmm", "Feb")]
+        [Arguments(408.6, "[$-40C]mmmm", "février")]
+        [Arguments(408.6, "[$-40C]mmmmm", "f")]
+        [Arguments(408.6, "[$-41E]mmmm", "กุมภาพันธ์")]
+        [Arguments(408.6, "[$-401]mmmm", "فبراير")]
+        [Arguments(408.6, "[$-429]dddd", "دوشنبه")]
+        [Arguments(44082.0, "[$-809]mmm", "Sep")]
+        [Arguments(44082.0, "[$-C09]mmm", "Sep")]
+        [Arguments(408.6, "[$-466]mmmm", "February")]
+        [Arguments(408.6, "[$-466]dddd", "Monday")]
+        public async Task LocaleCodeSelectsMonthNames(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // [$-1], [$-2] and, past the first section, [$-F800] and [$-F400] select no language: Excel shows the same text as without a code
+        [Test]
+        [Arguments(408.6, "[$-1]dddd", "Monday", "Montag")]
+        [Arguments(408.6, "[$-1]mmmm", "February", "Februar")]
+        [Arguments(408.6, "[$-2]dddd", "Monday", "Montag")]
+        [Arguments(408.6, "[$-10001]dddd", "Monday", "Montag")]
+        [Arguments(408.6, "[$-1]h A/P", "2 P", "2 P")]
+        [Arguments(408.6, "[$-1]h AM/PM", "2 PM", "2 PM")]
+        [Arguments(0.6, "[>5]0;[$-F800]h A/P", "2 P", "2 P")]
+        public async Task LocaleCodeWithoutALanguage(double value, string format, string expected, string german)
+        {
+            await Test(value, format, expected);
+            await Assert.That(Format(value, format, new CultureInfo("de-DE"))).IsEqualTo(german);
+        }
+
+        // Once the first section shows the system date or time, a later section with either code shows the same. Recorded with Excel 16
+        [Test]
+        [Arguments(3.25, "[>5][$-F800]0;[$-F800]0", "Tuesday, 3 January 1900")]
+        [Arguments(3.25, "[>5][$-F800]0;[$-F400]h", "Tuesday, 3 January 1900")]
+        [Arguments(3.25, "[>5][$-F400]0;[$-F800]0", "6:00:00 AM")]
+        [Arguments(3.25, "[>5][$-F800]0;[<2]0;[$-F800]?/2", "Tuesday, 3 January 1900")]
+        [Arguments(0.0, "[$-F800]d;d;[$-F800]d", "Saturday, 0 January 1900")]
+        [Arguments(3.25, "[>5][$-F800]0;0", "3")]
+        [Arguments(3.25, "[>5][$-F800]0;[$-F800]@", "3.25")]
+        public async Task SystemFormatInLaterSections(double value, string format, string expected)
+        {
+            var culture = new CultureInfo("");
+            culture.DateTimeFormat.LongDatePattern = "dddd, d MMMM yyyy";
+            culture.DateTimeFormat.LongTimePattern = "h:mm:ss tt";
+            await Assert.That(Format(value, format, culture)).IsEqualTo(expected);
+        }
+
+        // Excel ignores a locale code with a space after it, but not with one before it
+        [Test]
+        [Arguments(408.6, "[$-F800 ]0", "409")]
+        [Arguments(408.6, "[$-407 ]dddd", "Monday")]
+        [Arguments(408.6, "[$- 407]dddd", "Montag")]
+        public async Task LocaleCodeWithATrailingSpaceIsIgnored(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel adds half a unit and takes the hours, minutes and seconds off one after the other, with the rounding errors of each step. Recorded with Excel 16
+        [Test]
+        [Arguments(740234.1492908391, "s.000", "58.729")]
+        [Arguments(740234.1492908391, "y[s].000", "2662985652.729")]
+        [Arguments(2386371.434042263, "s.000", "1.251")]
+        [Arguments(2908957.097312911, "s.000", "7.835")]
+        [Arguments(45.108172743055555, "s.00", "46.13")]
+        [Arguments(0.7115914351851852, "h:mm:ss", "17:04:41")]
+        [Arguments(0.17174189814814814, "h:mm:ss", "4:07:19")]
+        [Arguments(740234.9308043981, "[h]:mm:ss", "17765638:20:21")]
+        [Arguments(1.3816072337962964, "[m]:ss.00", "1989:30.86")]
+        [Arguments(0.54390625, "[s]", "46994")]
+        [Arguments(0.54390625, "[h]:mm:ss", "13:03:13")]
+        public async Task SecondsRoundLikeExcel(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel shows Sept, am and pm for nine English locales, and Sep, AM and PM for the others. It knows no language for 5009. Recorded with Excel 16
+        [Test]
+        [Arguments(44082.75, "[$-1409]mmm h AM/PM", "Sept 6 pm")]
+        [Arguments(44082.75, "[$-4809]mmm h AM/PM", "Sept 6 pm")]
+        [Arguments(44082.75, "[$-809]mmm h AM/PM", "Sep 6 PM")]
+        [Arguments(44082.75, "[$-1009]mmm h AM/PM", "Sep 6 PM")]
+        [Arguments(44082.75, "[$-4009]mmm h AM/PM", "Sep 6 PM")]
+        [Arguments(44082.75, "[$-5009]h A/P", "6 P")]
+        public async Task EnglishLocaleCodes(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }

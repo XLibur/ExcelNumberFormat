@@ -9,7 +9,7 @@ namespace ExcelNumberFormat
     /// </summary>
     internal readonly struct SignificantDigits
     {
-        private const int Count = 15;
+        public const int Count = 15;
 
         private const int MinTieExponent = 5;
 
@@ -74,6 +74,14 @@ namespace ExcelNumberFormat
 
             kept = kept.PadLeft(decimals + 1, '0');
             return decimals == 0 ? kept : kept.Insert(kept.Length - decimals, ".");
+        }
+
+        /// <summary>
+        /// Prints all digits up to the last one that is not 0, without an exponent.
+        /// </summary>
+        public string ToShortest()
+        {
+            return ToFixed(Math.Max(0, digits.AsSpan().TrimEnd('0').Length - 1 - Exponent));
         }
 
         /// <summary>

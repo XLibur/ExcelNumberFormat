@@ -29,11 +29,21 @@ namespace ExcelNumberFormat
         public List<string> NumberWithAmPm { get; set; }
 
         /// <summary>
-        /// Locale id from a [$-XXX] token, or 0 if none. 0xF800 and 0xF400 select the system long date and long time.
+        /// Locale id from a [$-XXX] token, or 0 if none.
         /// </summary>
         public int Lcid { get; set; }
 
+        /// <summary>
+        /// Whether the section has a numeral shape such as [DBNum1]. General then shows up to 15 digits and no exponent. The digits themselves stay 0 to 9.
+        /// </summary>
+        public bool HasNumeralShape { get; set; }
+
         public List<string> GeneralTextDateDurationParts { get; set; }
+
+        /// <summary>
+        /// Whether nothing is between the separators, as in the middle of "0;;0". A section of only brackets is not empty.
+        /// </summary>
+        public bool IsEmpty => Type == SectionType.Text && GeneralTextDateDurationParts.Count == 0;
 
         /// <summary>
         /// The classified tokens of a date or duration section.

@@ -2,11 +2,16 @@
 using System.Buffers;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace ExcelNumberFormat
 {
     internal static class Parser
     {
+        public const int SystemDateLcid = 0xF800;
+
+        public const int SystemTimeLcid = 0xF400;
+
         public static List<Section> ParseSections(string formatString, out bool syntaxError)
         {
             var tokenizer = new Tokenizer(formatString);
@@ -40,10 +45,48 @@ namespace ExcelNumberFormat
             if (sections.Count == 1 && sections[0].Condition != null && !IsBareGeneral(sections[0]) && !Evaluator.IsTextPlaceholderSection(sections[0]))
                 sections.Add(CreateGeneralSection(1));
 
+            ReplaceSystemFormats(sections);
+
             for (var i = 0; i < sections.Count; i++)
                 sections[i].HidesSign = HidesSign(sections, i);
 
             return sections;
+        }
+
+        /// <summary>
+        /// In the first section, [$-F800] shows the long date of the system and [$-F400] its long time, whatever else the section has.
+        /// A later section with either code then shows the same as the first. Only a section for text stays as it is.
+        /// </summary>
+        private static void ReplaceSystemFormats(List<Section> sections)
+        {
+            if (sections.Count == 0 || !HasSystemFormat(sections[0]))
+                return;
+
+            var kind = (sections[0].Lcid & 0xFFFF) == SystemDateLcid ? DateTokenKind.SystemDate : DateTokenKind.SystemTime;
+            for (var i = 0; i < sections.Count; i++)
+            {
+                if (HasSystemFormat(sections[i]))
+                    sections[i] = CreateSystemSection(sections[i], kind);
+            }
+        }
+
+        private static bool HasSystemFormat(Section section)
+        {
+            return (section.Lcid & 0xFFFF) is SystemDateLcid or SystemTimeLcid && !Evaluator.IsTextPlaceholderSection(section);
+        }
+
+        private static Section CreateSystemSection(Section section, DateTokenKind kind)
+        {
+            return new Section()
+            {
+                Type = SectionType.Date,
+                SectionIndex = section.SectionIndex,
+                Color = section.Color,
+                Condition = section.Condition,
+                Lcid = section.Lcid,
+                GeneralTextDateDurationParts = new List<string>(),
+                DateTokens = new[] { new DateToken(kind) }
+            };
         }
 
         /// <summary>
@@ -66,16 +109,49 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// A run of commas prints one, and a color or condition ends the run too, so "x,[Red]," prints two.
-        /// Commas right after a digit of a number do not print.
+        /// Commas right after a digit of a number do not print, but their positions are added to <paramref name="endedCommas"/>.
         /// </summary>
-        private static void EndCommaRun(List<string> tokens, bool hasDateParts)
+        private static void EndCommaRun(List<string> tokens, bool hasDateParts, SortedSet<int> endedCommas)
         {
             var start = tokens.FindLastIndex(token => token != ",") + 1;
             if (start > 0 && Token.IsNumberPart(tokens[start - 1]) && !hasDateParts && !tokens.Contains(":"))
+            {
+                for (var i = start; i < tokens.Count; i++)
+                    endedCommas.Add(i);
+
                 return;
+            }
 
             tokens.RemoveRange(start, tokens.Count - start);
             tokens.Add("\",\"");
+        }
+
+        /// <summary>
+        /// Excel divides by 1000 for each comma that a color or condition ended, if only commas and digits follow it up to the last digit.
+        /// This is what a comma after the last digit does, so "0,[Red],#" becomes "0,#,".
+        /// </summary>
+        private static void MoveEndedCommas(List<string> tokens, SortedSet<int> endedCommas)
+        {
+            var end = FindEndOfNumber(tokens);
+            var last = tokens.FindLastIndex(end - 1, Token.IsNumberPart);
+            var literal = tokens.FindLastIndex(last, token => token != "," && !Token.IsNumberPart(token));
+            foreach (var position in endedCommas.Reverse())
+            {
+                if (position < last && position > literal)
+                {
+                    tokens.Insert(last + 1, ",");
+                    tokens.RemoveAt(position);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The position of the colon or AM/PM that ends a number, or the number of tokens if there is none.
+        /// </summary>
+        private static int FindEndOfNumber(List<string> tokens)
+        {
+            var end = tokens.FindIndex(token => token == ":" || Token.IsAmPm(token));
+            return end < 0 ? tokens.Count : end;
         }
 
         private static bool IsForText(Section section)
@@ -152,6 +228,7 @@ namespace ExcelNumberFormat
             string token;
             string previous = null;
             List<string> tokens = new List<string>();
+            var endedCommas = new SortedSet<int>();
 
             syntaxError = false;
             while ((token = ReadToken(reader, out syntaxError)) != null)
@@ -171,7 +248,7 @@ namespace ExcelNumberFormat
                     continue;
 
                 if (token == "," && isAfterBracket && tokens.Count > 0 && tokens[tokens.Count - 1] == ",")
-                    EndCommaRun(tokens, hasDateParts);
+                    EndCommaRun(tokens, hasDateParts, endedCommas);
 
                 token = TrimElapsedTime(token);
 
@@ -257,13 +334,12 @@ namespace ExcelNumberFormat
                 if (bracketKinds == BracketKinds.None)
                     return endedWithSeparator ? CreateEmptySection(index) : null;
 
-                // A lone numeral shape such as [DBNum1] leaves the number as it is, because Excel then shows up to 15 digits and no exponent
-                if (index == 0 && !endedWithSeparator && (bracketKinds & BracketKinds.NumeralShape) != 0)
-                    return null;
-
                 // A section of only a color, condition or the like, as in "[Red];0", shows the value as General
                 tokens.Add("General");
             }
+
+            if (endedCommas.Count > 0)
+                MoveEndedCommas(tokens, endedCommas);
 
             hasDateParts |= HasSubSecondAfterColon(tokens);
 
@@ -316,7 +392,8 @@ namespace ExcelNumberFormat
                 SectionIndex = index,
                 Color = color,
                 Condition = condition,
-                Lcid = lcid
+                Lcid = lcid,
+                HasNumeralShape = (bracketKinds & BracketKinds.NumeralShape) != 0
             };
 
             if (hasDateParts)
@@ -547,8 +624,8 @@ namespace ExcelNumberFormat
         private static bool TryQuoteAfterNumber(List<string> tokens, out List<string> result)
         {
             result = tokens;
-            var end = tokens.FindIndex(token => token == ":" || Token.IsAmPm(token));
-            if (end < 0)
+            var end = FindEndOfNumber(tokens);
+            if (end == tokens.Count)
                 return true;
 
             result = tokens.GetRange(0, end);
@@ -821,47 +898,68 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// Reads the number a condition compares with. Excel's rule, found by testing Excel 16: it skips spaces, reads one number and ignores what follows.
-        /// Without a number there, as in [=x], it compares with 0. An exponent without digits, as in [=1e], or a number that is too large is invalid.
+        /// Without a number there, as in [=x], it compares with 0. An exponent without digits, as in [=1e], is invalid.
+        /// It keeps 15 digits and drops the rest. Written as 0.1 to 1 times a power of ten, the number must have a power from -308 to 308, also when it is 0.
         /// </summary>
         private static bool TryReadConditionValue(Tokenizer tokenizer, out double value)
         {
             value = 0;
             tokenizer.ReadOneOrMore(' ');
-            var start = tokenizer.Position;
 
-            ReadSign(tokenizer);
-            var hasDigits = ReadDigits(tokenizer);
-            if (tokenizer.ReadString("."))
-                hasDigits |= ReadDigits(tokenizer);
+            var isNegative = ReadSign(tokenizer);
+            var whole = ReadDigits(tokenizer);
+            var decimals = tokenizer.ReadString(".") ? ReadDigits(tokenizer) : string.Empty;
 
+            var exponent = 0;
             if (tokenizer.ReadString("e", true))
             {
-                ReadSign(tokenizer);
-                if (!ReadDigits(tokenizer))
+                var isNegativeExponent = ReadSign(tokenizer);
+                if (!int.TryParse(ReadDigits(tokenizer), NumberStyles.None, CultureInfo.InvariantCulture, out exponent))
                     return false;
+
+                if (isNegativeExponent)
+                    exponent = -exponent;
             }
 
-            if (!hasDigits)
+            if (whole.Length + decimals.Length == 0)
                 return true;
 
-            var number = tokenizer.Substring(start, tokenizer.Position - start);
-            return double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && double.IsFinite(value);
+            whole = whole.TrimStart('0');
+            var significant = decimals.TrimStart('0');
+            long power = (long)exponent + (whole.Length > 0 ? whole.Length : significant.Length - decimals.Length);
+            if (power < -308 || power > 308)
+                return false;
+
+            var digits = whole.Length > 0 ? whole + decimals : significant;
+            if (digits.Length > SignificantDigits.Count)
+                digits = digits.Substring(0, SignificantDigits.Count);
+
+            value = double.Parse("0." + digits + "0E" + power.ToString(CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
+            if (!double.IsNormal(value))
+                value = 0;
+            else if (isNegative)
+                value = -value;
+
+            return true;
         }
 
-        private static void ReadSign(Tokenizer tokenizer)
+        private static bool ReadSign(Tokenizer tokenizer)
         {
-            if (!tokenizer.ReadString("-"))
+            var isNegative = tokenizer.ReadString("-");
+            if (!isNegative)
                 tokenizer.ReadString("+");
+
+            return isNegative;
         }
 
-        private static bool ReadDigits(Tokenizer tokenizer)
+        private static string ReadDigits(Tokenizer tokenizer)
         {
             var start = tokenizer.Position;
             while (tokenizer.ReadOneOf(Digits))
             {
             }
 
-            return tokenizer.Position > start;
+            return tokenizer.Substring(start, tokenizer.Position - start);
         }
 
         private static bool TryParseColor(string token, out Color color)
@@ -899,21 +997,27 @@ namespace ExcelNumberFormat
                 return false;
 
             tokenizer.ReadOneOrMore(' ');
-            var start = tokenizer.Position;
-            ReadDigits(tokenizer);
-            return int.TryParse(tokenizer.Substring(start, tokenizer.Position - start), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+            return int.TryParse(ReadDigits(tokenizer), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
                 && number >= 1 && number <= 56;
         }
 
         private static bool TryParseLcid(string token, out int lcid)
         {
             // [$symbol-HEX]: hexadecimal locale id after the first dash
-            var dash = token.IndexOf('-');
-            if (dash >= 0 && int.TryParse(token.Substring(dash + 1), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out lcid))
-                return true;
-
             lcid = 0;
-            return false;
+            var dash = token.IndexOf('-');
+            if (dash < 0)
+                return false;
+
+            var locale = token.Substring(dash + 1);
+            if (locale.Equals("x-sysdate", StringComparison.OrdinalIgnoreCase))
+                lcid = SystemDateLcid;
+            else if (locale.Equals("x-systime", StringComparison.OrdinalIgnoreCase))
+                lcid = SystemTimeLcid;
+            else
+                return int.TryParse(locale, NumberStyles.AllowLeadingWhite | NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out lcid);
+
+            return true;
         }
 
         private static bool TryParseCurrencySymbol(string token, out string currencySymbol)
