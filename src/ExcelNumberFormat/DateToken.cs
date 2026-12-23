@@ -21,6 +21,7 @@ namespace ExcelNumberFormat
 
         /// <summary>The kinds from here on do not need the date or time of the value.</summary>
         Elapsed,
+        General,
         DateSeparator,
         Comma,
         Literal,
@@ -114,7 +115,7 @@ namespace ExcelNumberFormat
                         result[count++] = (new DateToken(DateTokenKind.Second, token.Length));
                         continue;
 
-                    case 'g':
+                    case 'g' when !Token.IsGeneral(token):
                         result[count++] = (new DateToken(DateTokenKind.Era, token.Length));
                         continue;
 
@@ -132,7 +133,11 @@ namespace ExcelNumberFormat
                         continue;
                 }
 
-                if (Token.IsWeekday(token))
+                if (Token.IsGeneral(token))
+                {
+                    result[count++] = (new DateToken(DateTokenKind.General));
+                }
+                else if (Token.IsWeekday(token))
                 {
                     result[count++] = (new DateToken(DateTokenKind.Weekday, token.Length));
                 }
@@ -220,10 +225,13 @@ namespace ExcelNumberFormat
         /// </summary>
         public static bool ShowsNegative(DateToken[] tokens)
         {
+            if (Array.Exists(tokens, NeedsDate) && Array.Exists(tokens, token => token.Kind == DateTokenKind.ThaiYear || token.Kind == DateTokenKind.General))
+                return false;
+
             if (Array.Exists(tokens, token => token.Kind == DateTokenKind.Elapsed))
                 return !Array.Exists(tokens, token => NeedsDate(token) && token.Kind != DateTokenKind.Minute && token.Kind != DateTokenKind.Second && token.Kind != DateTokenKind.SubSecond);
 
-            return Array.Exists(tokens, token => token.Kind < DateTokenKind.SubSecond) && !Array.Exists(tokens, token => token.Kind == DateTokenKind.ThaiYear);
+            return Array.Exists(tokens, token => token.Kind < DateTokenKind.SubSecond);
         }
 
         /// <summary>

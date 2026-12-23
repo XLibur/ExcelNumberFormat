@@ -142,7 +142,8 @@ namespace ExcelNumberFormat
             if (node.Lcid == 0xF400)
                 return excelDateTime.ToString(culture.DateTimeFormat.LongTimePattern, culture);
 
-            return FormatDate(excelDateTime, node, culture, 0, digits);
+            var days = value.Kind == FormatValueKind.DateTime ? value.DateTime.TimeOfDay.TotalDays : value.Number;
+            return FormatDate(excelDateTime, node, culture, days, digits);
         }
 
         static FormatValue ToDays(FormatValue value)
@@ -160,8 +161,8 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// What Excel keeps of a number of days once it has taken the date and time from it, for an elapsed time that follows.
-        /// It is the seconds of the minute, or the last displayed digit's units of the second, with the half that was added to round them. Excel then takes it for a number of days.
+        /// What Excel keeps of a number of days once it has taken the date and time from it, for an elapsed time that follows and for General.
+        /// It is the seconds of the minute, or the last displayed digit's units of the second, with the half that was added to round them. An elapsed time takes it for a number of days.
         /// The steps are those of Excel, as its text also has their rounding errors.
         /// </summary>
         static double GetRestOfDate(double days, int digits)
@@ -305,7 +306,7 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Formats a date section, or a duration, for which <paramref name="days"/> is the value and <paramref name="date"/> is null if no code needs it.
+        /// Formats a date section or a duration. The value is <paramref name="days"/>, and <paramref name="date"/> is null if no code needs it.
         /// </summary>
         private static string FormatDate(ExcelDateTime date, Section node, CultureInfo culture, double days, int fractionDigits)
         {
@@ -314,11 +315,7 @@ namespace ExcelNumberFormat
             var result = StringBuilderCache.Acquire();
             foreach (var token in node.DateTokens)
             {
-                if (!hasReadDate && node.Type == SectionType.Duration && DateToken.NeedsDate(token))
-                {
-                    hasReadDate = true;
-                    days = GetRestOfDate(days, fractionDigits);
-                }
+                hasReadDate |= DateToken.NeedsDate(token);
 
                 switch (token.Kind)
                 {
@@ -423,7 +420,11 @@ namespace ExcelNumberFormat
                         break;
 
                     case DateTokenKind.Elapsed:
-                        AppendElapsedTime(result, days, token, fractionDigits);
+                        AppendElapsedTime(result, hasReadDate ? GetRestOfDate(days, fractionDigits) : days, token, fractionDigits);
+                        break;
+
+                    case DateTokenKind.General:
+                        result.Append(GeneralNumber.Format(date != null ? GetRestOfDate(days, fractionDigits) : days, culture));
                         break;
 
                     case DateTokenKind.DateSeparator:

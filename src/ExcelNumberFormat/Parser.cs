@@ -135,6 +135,7 @@ namespace ExcelNumberFormat
             bool hasDateParts = false;
             bool hasDurationParts = false;
             bool hasGeneralPart = false;
+            bool hasRepeatedGeneral = false;
             bool hasTextPart = false;
             Condition condition = null;
             Color color = null;
@@ -176,6 +177,8 @@ namespace ExcelNumberFormat
                 }
                 else if (Token.IsGeneral(token))
                 {
+                    // Excel accepts one General in a section
+                    hasRepeatedGeneral |= hasGeneralPart;
                     hasGeneralPart |= true;
                     tokens.Add(token);
                 }
@@ -248,12 +251,9 @@ namespace ExcelNumberFormat
             if (hasAmPmWithText)
                 hasDateParts = false;
 
-            if (
-                (hasDateParts && (hasGeneralPart || hasTextPart)) ||
-                (hasGeneralPart && (hasDateParts || hasTextPart)) ||
-                (hasTextPart && (hasGeneralPart || hasDateParts)))
+            if (hasRepeatedGeneral || (hasTextPart && (hasGeneralPart || hasDateParts)))
             {
-                // Cannot mix date, general and/or text parts
+                // Cannot mix text with date or general parts
                 syntaxError = true;
                 return null;
             }
@@ -279,7 +279,7 @@ namespace ExcelNumberFormat
             var hasPercent = tokens.Contains("%");
             if (
                 (hasTextPart && (hasNumberPart || hasPercent)) ||
-                (hasGeneralPart && hasNumberPart) ||
+                (hasGeneralPart && !hasDateParts && hasNumberPart) ||
                 (hasDateParts && !DateSection.IsValid(tokens)))
             {
                 // Excel accepts General% and AM/PM%, but no other % or digit next to these parts
