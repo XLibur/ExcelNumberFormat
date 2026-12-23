@@ -14,6 +14,7 @@
 
 ### 🐛 Bug Fixes
 
+- **A number of more than 255 characters is the plain number, because Excel cannot show it.** 1E+255 with `0` was a 1 and 255 zeros, and is now `1E+255`. 1E+254 still shows all its digits ([XLibur/ExcelNumberFormat#97](https://github.com/XLibur/ExcelNumberFormat/issues/97)).
 - **A hidden fraction blanks the denominator digits that print before a later decimal point.** With `# ?/1 12.5` Excel adds the digits of 12.5 for a denominator of 17, and prints its 7 before the point, so 408.49 is `408 8/1 127.5`. For 0 the library showed `127.5` after the blanks. Now it is `0`, eight spaces and `.5` ([XLibur/ExcelNumberFormat#97](https://github.com/XLibur/ExcelNumberFormat/issues/97)).
 - **A fraction whose numerator has no placeholder shows what Excel shows.** Digits print instead of the numerator, so 408.49 with `1/#` was `1817/2` and is now `1/2`, and with `# 1/#` it is `408 1/2`. If the numerator has a decimal point, Excel puts its digits before the first one, so 408.49 with `./8` was `./8` and is now `3268./8`, and with `. 0/#` it is `817. 0/2` ([XLibur/ExcelNumberFormat#97](https://github.com/XLibur/ExcelNumberFormat/issues/97)).
 - **A number can have a colon after it.** The library rejected `0:/`, so 408.49 with it was `408.49`. Now it is `408:/`, as in Excel, which prints everything after the colon and rejects a digit there. Two colons in a row print one, so 408.49 with `#/#::` is `817/2:` ([XLibur/ExcelNumberFormat#97](https://github.com/XLibur/ExcelNumberFormat/issues/97)).

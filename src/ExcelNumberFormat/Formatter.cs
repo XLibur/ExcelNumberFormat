@@ -10,6 +10,11 @@ namespace ExcelNumberFormat
         private const int JapaneseLcid = 0x411;
 
         /// <summary>
+        /// The most characters Excel can show for a number. It shows ##### for a longer text.
+        /// </summary>
+        private const int MaxTextLength = 255;
+
+        /// <summary>
         /// Formats a value with a section, or returns null if Excel has no text for it, in which case the caller shows the plain value.
         /// </summary>
         static public string Format(FormatValue value, Section node, CultureInfo culture, bool isDate1904)
@@ -495,7 +500,8 @@ namespace ExcelNumberFormat
 
             var result = StringBuilderCache.Acquire();
             FormatNumber(valueString, sign, format.BeforeDecimal, format.DecimalSeparator, format.AfterDecimal, format.ThousandSeparator, culture, result);
-            return StringBuilderCache.GetStringAndRelease(result);
+            var text = StringBuilderCache.GetStringAndRelease(result);
+            return text.Length > MaxTextLength ? null : text;
         }
 
         /// <summary>
@@ -951,7 +957,7 @@ namespace ExcelNumberFormat
             }
 
             var text = StringBuilderCache.GetStringAndRelease(result);
-            return fullLength > 255 ? null : text;
+            return fullLength > MaxTextLength ? null : text;
         }
 
         /// <summary>

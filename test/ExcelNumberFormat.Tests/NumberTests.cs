@@ -320,7 +320,7 @@ namespace ExcelNumberFormat.Tests
             await Test(double.PositiveInfinity, "#,##0.00", "Infinity");
             await Test(double.NegativeInfinity, "0.0", "-Infinity");
             // Scaling moves the decimal point, so a finite number does not overflow
-            await Test(-double.MaxValue, "0%", "-179769313486232" + new string('0', 296) + "%");
+            await Test(-double.MaxValue, "0%", "-1.79769313486232E+308");
             await Test(double.NaN, "0%", "NaN");
             await Test(double.NaN, "# ?/?", "NaN");
             await Test(double.PositiveInfinity, "# ?/?", "Infinity");
