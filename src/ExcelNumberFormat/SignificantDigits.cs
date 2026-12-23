@@ -123,7 +123,9 @@ namespace ExcelNumberFormat
         private string Take(int count, out bool roundUp)
         {
             roundUp = count >= 0 && count < digits.Length && digits[count] >= '5';
-            if (count <= 0)
+
+            // Zero has no digits before the decimal point, however far it is scaled
+            if (count <= 0 || digits[0] == '0')
                 return string.Empty;
 
             return count < digits.Length ? digits.Substring(0, count) : digits.PadRight(count, '0');

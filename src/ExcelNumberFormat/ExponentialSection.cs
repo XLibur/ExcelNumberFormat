@@ -56,6 +56,11 @@ namespace ExcelNumberFormat
             }
 
             var power = tokens.GetRange(position, tokens.Count - position);
+
+            // Excel rejects a second E
+            if (power.Exists(Token.IsExponent))
+                return false;
+
             List<string> powerAfterDecimal = null;
             var decimalPoint = power.IndexOf(".");
             if (decimalPoint >= 0)
@@ -64,10 +69,10 @@ namespace ExcelNumberFormat
                 power = Parser.AddImpliedPlaceholder(power.GetRange(0, decimalPoint));
             }
 
-            // Excel rejects an exponent without digits or with a second E. It also rejects one with a thousands separator,
+            // Excel rejects an exponent without digits. It also rejects one with a thousands separator,
             // but after a decimal point in the mantissa a comma does not separate thousands: 0E+0,0 is invalid, 0.0E+0,0 is not.
             var firstDigit = power.FindIndex(Token.IsPlaceholderOrDigit);
-            if (firstDigit < 0 || power.Exists(Token.IsExponent) || (!decimalSeparator && Parser.HasThousandSeparator(power)))
+            if (firstDigit < 0 || (!decimalSeparator && Parser.HasThousandSeparator(power)))
                 return false;
 
             format = new ExponentialSection()
