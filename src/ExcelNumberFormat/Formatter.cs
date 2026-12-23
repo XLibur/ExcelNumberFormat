@@ -731,24 +731,38 @@ namespace ExcelNumberFormat
 
         static string FormatFraction(double value, Section format, CultureInfo culture)
         {
-            value *= format.Fraction.PercentMultiplier;
-
             // NaN and infinity have no digits to lay out
             if (double.IsNaN(value) || double.IsInfinity(value))
                 return value.ToString(culture);
 
             // Kept as double, a whole part can be larger than an int
             double integral = 0;
+            double whole = 0;
             double numerator;
             int denominator;
 
             bool sign = value < 0;
-            value = Math.Abs(value);
+
+            // Excel keeps a constant denominator in 16 bits, so 70000 is 4464. A result of 0, or one from 32769 up,
+            // makes Excel approximate as for ? digits: 65535 as for "?/?", 65534 as for "?/??", the rest as for 7 digits.
+            var constant = (int)(format.Fraction.DenominatorValue % 65536);
+            var dividesByConstant = constant >= 1 && constant <= 32768;
+
+            // Excel shows 0 for a value that overflows a double when it is scaled, or that reaches 2^1023 when it is multiplied by the denominator
+            value = Math.Abs(value) * format.Fraction.Scale;
+            if (double.IsInfinity(value) || (format.Fraction.IntegerPart == null && dividesByConstant && value * constant >= 8.98846567431158E+307))
+                value = 0;
 
             if (format.Fraction.IntegerPart != null)
             {
-                integral = Math.Truncate(value);
-                value -= integral;
+                // Too long for the 255 characters that Excel can show
+                if (value >= 1E+255)
+                    return null;
+
+                // The fraction comes from the value as it is, but the integer part from the value rounded to 15 digits
+                whole = Math.Truncate(value);
+                integral = Math.Truncate(RoundTo15Digits(value));
+                value -= whole;
             }
             else if (value >= int.MaxValue)
             {
@@ -756,10 +770,7 @@ namespace ExcelNumberFormat
                 return null;
             }
 
-            // Excel keeps a constant denominator in 16 bits, so 70000 is 4464. A result of 0, or one from 32769 up,
-            // makes Excel approximate as for ? digits: 65535 as for "?/?", 65534 as for "?/??", the rest as for 7 digits.
-            var constant = (int)(format.Fraction.DenominatorValue % 65536);
-            if (constant >= 1 && constant <= 32768)
+            if (dividesByConstant)
             {
                 denominator = constant;
                 var rr = Math.Round(ScaleUpByEpsilon(value) * denominator, MidpointRounding.AwayFromZero);
@@ -775,13 +786,14 @@ namespace ExcelNumberFormat
                     if (denominator == 1)
                     {
                         // A denominator of 1 leaves no fraction, and Excel rounds the whole value as the format "0" does
-                        integral = double.Parse(RoundToFixed(integral + value, 0), CultureInfo.InvariantCulture);
+                        integral = RoundTo15Digits(double.Parse(RoundToFixed(RoundTo15Digits(whole + value), 0), CultureInfo.InvariantCulture));
                         rr = 0;
                     }
-
-                    var carry = Math.Floor(rr / denominator);
-                    integral += carry;
-                    rr -= carry * denominator;
+                    else if (rr >= denominator)
+                    {
+                        integral = RoundTo15Digits(whole + 1);
+                        rr -= denominator;
+                    }
                 }
 
                 numerator = rr;
@@ -796,7 +808,7 @@ namespace ExcelNumberFormat
 
                 if (format.Fraction.IntegerPart != null && numerator >= denominator)
                 {
-                    integral += Math.Floor(numerator / denominator);
+                    integral = RoundTo15Digits(whole + 1);
                     numerator = 0;
                     denominator = 1;
                 }
@@ -821,7 +833,7 @@ namespace ExcelNumberFormat
 
                 // Excel shows the 0 of "0 0/8" too, but not for a last # directly before a numerator that starts with 0, as in "# 0/8"
                 var significantZero = numerator == 0 && !(lastPlaceholder == "#" && firstNumeratorPlaceholder == "0");
-                FormatThousands(integral.ToString("F0", CultureInfo.InvariantCulture), format.Fraction.ThousandSeparator, significantZero, format.Fraction.IntegerPart, culture, result);
+                FormatThousands(ToWholeNumberString(integral), format.Fraction.ThousandSeparator, significantZero, format.Fraction.IntegerPart, culture, result);
 
                 // After an integer part that shows no 0, Excel keeps the literals if the last integer placeholder is 0. It blanks them if that is ? or the numerator starts with ?, and drops them otherwise.
                 integerSuffix = GetLiterals(format.Fraction.IntegerSuffix);
@@ -876,6 +888,10 @@ namespace ExcelNumberFormat
             var fractionSuffix = new StringBuilder();
             FormatFractionSuffix(format.Fraction.FractionSuffix, suffixWriter, fractionSuffix);
 
+            // Excel cannot show more than 255 characters, and counts a hidden fraction in full
+            if (result.Length + integerSuffix.Length + fraction.Length + fractionSuffix.Length > 255)
+                return null;
+
             if (hideFraction)
                 result.Append(' ', GetHiddenWidth(format.Fraction, integerSuffix.Length, fraction.Length, denominatorStart, suffixStart));
             else
@@ -914,6 +930,32 @@ namespace ExcelNumberFormat
         {
             if (tokens != null)
                 suffixWriter.Format(tokens, result);
+        }
+
+        /// <summary>
+        /// Rounds a non-negative value to the 15 significant digits Excel keeps. Excel rounds a tie down, so 123456789012345.5 is 123456789012345.
+        /// </summary>
+        static double RoundTo15Digits(double value)
+        {
+            var rounded = double.Parse(value.ToString("E14", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+
+            // Only values from 10^14 up to 10^17 can be exactly between two 15-digit numbers that differ before the decimal point
+            var unit = value < 1E+15 ? 1 : value < 1E+16 ? 10 : 100;
+            return value >= 1E+14 && value < 1E+17 && rounded - value == unit / 2.0 ? rounded - unit : rounded;
+        }
+
+        /// <summary>
+        /// Returns the digits of a whole number that has at most 15 significant digits, with zeros after them.
+        /// "F0" would print the exact value of the double, such as 100000000000000007629769841091887003294964970946560 for 1E+50.
+        /// </summary>
+        static string ToWholeNumberString(double value)
+        {
+            if (value < 1E+15)
+                return value.ToString("F0", CultureInfo.InvariantCulture);
+
+            var text = value.ToString("E14", CultureInfo.InvariantCulture);
+            var exponent = int.Parse(text.Substring(17), CultureInfo.InvariantCulture);
+            return (text.Substring(0, 1) + text.Substring(2, 14)).PadRight(exponent + 1, '0');
         }
 
         /// <summary>

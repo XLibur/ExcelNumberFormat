@@ -41,9 +41,9 @@ namespace ExcelNumberFormat
         public List<string> FractionSuffix { get; set; }
 
         /// <summary>
-        /// Each % anywhere in the section multiplies the value by 100.
+        /// The value is multiplied by this before it is split into a fraction.
         /// </summary>
-        public double PercentMultiplier { get; set; }
+        public double Scale { get; set; }
 
         static public bool TryParse(List<string> tokens, out FractionSection format)
         {
@@ -91,7 +91,7 @@ namespace ExcelNumberFormat
                 DenominatorValue = denominatorValue,
                 DenominatorSuffix = denominatorSuffix,
                 FractionSuffix = fractionSuffix,
-                PercentMultiplier = Parser.GetPercentMultiplier(tokens)
+                Scale = GetScale(tokens)
             };
 
             return true;
@@ -122,6 +122,32 @@ namespace ExcelNumberFormat
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Each % multiplies the value by 100, and each comma between a placeholder and the decimal point, or after the last placeholder, divides it by 1000.
+        /// Excel, found by testing Excel 16, keeps the power of ten in 8 unsigned bits here, so a lone comma multiplies by 10^253. "?/?,%%" is 10^1.
+        /// </summary>
+        static double GetScale(List<string> tokens)
+        {
+            var decimalPoint = tokens.IndexOf(".", tokens.IndexOf("/"));
+            var last = tokens.FindLastIndex(Token.IsPlaceholderOrDigit);
+            var commas = 0;
+            if (last > decimalPoint)
+            {
+                for (var i = last + 1; i < tokens.Count && tokens[i] == ","; i++)
+                    commas++;
+            }
+
+            if (decimalPoint >= 0)
+            {
+                var beforePoint = tokens.FindLastIndex(decimalPoint - 1, token => token != ",");
+                if (Token.IsPlaceholderOrDigit(tokens[beforePoint]))
+                    commas += decimalPoint - 1 - beforePoint;
+            }
+
+            var power = 2 * tokens.FindAll(token => token == "%").Count - 3 * commas;
+            return Math.Pow(10, power & 0xFF);
         }
 
         /// <summary>
