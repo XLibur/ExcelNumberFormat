@@ -318,5 +318,18 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(408.4912697209919, "[h]:mm aaa", "9803:47 Mon")]
+        [Arguments(0, "[h] aaaa", "0 Saturday")]
+        [Arguments(60, "[h] aaaa", "1440 Wednesday")]
+        [Arguments(45001.7, "[mm] aaa", "64802448 Thu")]
+        [Arguments(7, "[s] aaa", "604800 Sat")]
+        [Arguments(408.4912697209919, "[$-411][h] aaaa", "9803 月曜日")]
+        public async Task WeekdayOfAInDuration(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }

@@ -77,7 +77,7 @@ namespace ExcelNumberFormat
             if (node.Type == SectionType.Duration)
             {
                 var timeSpan = value.Kind == FormatValueKind.TimeSpan ? value.TimeSpan : DaysToTimeSpan(value.Number, digits);
-                return FormatTimeSpan(timeSpan, node.GeneralTextDateDurationParts, culture);
+                return FormatTimeSpan(timeSpan, node, culture, isDate1904);
             }
 
             if (!ExcelDateTime.TryConvert(value, isDate1904, culture, out var excelDateTime))
@@ -233,8 +233,13 @@ namespace ExcelNumberFormat
             return StringBuilderCache.GetStringAndRelease(result);
         }
 
-        private static string FormatTimeSpan(TimeSpan timeSpan, List<string> tokens, CultureInfo culture)
+        private static string FormatTimeSpan(TimeSpan timeSpan, Section node, CultureInfo culture, bool isDate1904)
         {
+            var tokens = node.GeneralTextDateDurationParts;
+
+            // Day 0 is a Saturday, or a Friday in the 1904 date system
+            var dayOfWeek = (DayOfWeek)((timeSpan.Days + (isDate1904 ? 5 : 6)) % 7);
+
             // NOTE/TODO: assumes there is exactly one [hh], [mm] or [ss] using the integer part of TimeSpan.TotalXXX when formatting.
             // The timeSpan input is then truncated to the remainder fraction, which is used to format mm and/or ss.
             var result = StringBuilderCache.Acquire();
@@ -276,6 +281,10 @@ namespace ExcelNumberFormat
                 }
                 else if (Token.IsSubSecond(token)) {
                     AppendSubSeconds(result, timeSpan.Milliseconds, token.Length - 1);
+                }
+                else if (Token.IsWeekday(token))
+                {
+                    AppendWeekday(result, dayOfWeek, token.Length, node.Lcid, culture);
                 }
                 else
                 {
@@ -342,9 +351,7 @@ namespace ExcelNumberFormat
                         break;
 
                     case DateTokenKind.Weekday:
-                        // Unlike the names of ddd and dddd here, these follow the locale in a [$-XXX] code, as in Japanese dates
-                        var names = ((lcid != 0 ? GetLcidCulture(lcid) : null) ?? culture).DateTimeFormat;
-                        result.Append(token.Digits == 3 ? names.GetAbbreviatedDayName(date.DayOfWeek) : names.GetDayName(date.DayOfWeek));
+                        AppendWeekday(result, date.DayOfWeek, token.Digits, lcid, culture);
                         break;
 
                     case DateTokenKind.Hour:
@@ -416,6 +423,15 @@ namespace ExcelNumberFormat
             }
 
             return StringBuilderCache.GetStringAndRelease(result);
+        }
+
+        /// <summary>
+        /// Appends the weekday of "aaa" or "aaaa". Unlike the names of ddd and dddd here, it follows the locale in a [$-XXX] code, as in Japanese dates.
+        /// </summary>
+        private static void AppendWeekday(StringBuilder result, DayOfWeek dayOfWeek, int digits, int lcid, CultureInfo culture)
+        {
+            var names = ((lcid != 0 ? GetLcidCulture(lcid) : null) ?? culture).DateTimeFormat;
+            result.Append(digits == 3 ? names.GetAbbreviatedDayName(dayOfWeek) : names.GetDayName(dayOfWeek));
         }
 
         /// <summary>
