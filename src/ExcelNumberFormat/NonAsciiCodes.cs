@@ -6,7 +6,7 @@ namespace ExcelNumberFormat
     /// The characters outside ASCII that Excel does not print as they are when they are not quoted or escaped.
     /// Excel compares each character with its codes by the sort order of Windows, so é is the code letter E, and ٠ is the placeholder 0.
     /// .NET cannot repeat that comparison on every platform, so this is the whole list, found by setting the format 0 with each
-    /// character from U+0080 to U+FFFF after it in Excel 16. The library rejects them all, though Excel accepts a few, such as ý for a year.
+    /// character from U+0080 to U+FFFF after it in Excel 16. The library rejects those that are not in <see cref="DateCodes"/>, though Excel accepts the digits and a few more.
     /// </summary>
     internal static class NonAsciiCodes
     {
@@ -33,6 +33,49 @@ namespace ExcelNumberFormat
             "\u2C7E\u2CF9\u2CFA\u2CFB\u2E18\u2E20\u2E2E\u3007\u3358\uA60F\uA620\uA673\uA6EF\uA773\uA779\uA77A\uA77E\uA77F\uA7A0\uA7A1" +
             "\uA7A4\uA7A5\uA7FD\uA8D0\uA900\uA9D0\uAA50\uABF0");
 
+        /// <summary>
+        /// The characters that Excel 16 takes for a date code, such as ý for a year and ḿ for a month. A run of them, also mixed with the code letter, is one code.
+        /// </summary>
+        private static readonly (char Code, SearchValues<char> Letters)[] DateCodes =
+        {
+            ('y', SearchValues.Create(
+                "\u00DD\u00FD\u00FF\u0176\u0177\u0178\u01B3\u01B4\u0232\u0233\u024E\u024F\u028E\u02B8\u1E8E\u1E8F\u1E99\u1EF2\u1EF3\u1EF4" +
+                "\u1EF5\u1EF6\u1EF7\u1EF8\u1EF9\u1EFE\u1EFF\u2144\u24B4\u24CE\u24E8")),
+            ('m', SearchValues.Create(
+                "\u019C\u026F\u0270\u0271\u036B\u1D1F\u1D39\u1D50\u1D5A\u1D6F\u1D86\u1DAC\u1DAD\u1E3E\u1E3F\u1E40\u1E41\u1E42\u1E43\u2133" +
+                "\u24A8\u24C2\u24DC\u2C6E\uA773\uA7FD")),
+            ('d', SearchValues.Create(
+                "\u00D0\u00F0\u010E\u010F\u0110\u0111\u018A\u018B\u018C\u018D\u0257\u02A4\u0369\u1D30\u1D48\u1D6D\u1D81\u1D91\u1D9E\u1DD8" +
+                "\u1DD9\u1E0A\u1E0B\u1E0C\u1E0D\u1E0E\u1E0F\u1E10\u1E11\u1E12\u1E13\u2145\u2146\u249F\u24B9\u24D3\uA779\uA77A")),
+            ('h', SearchValues.Create(
+                "\u0124\u0125\u0126\u0127\u021E\u021F\u0265\u0266\u02B0\u02B1\u036A\u1D34\u1DA3\u1E22\u1E23\u1E24\u1E25\u1E26\u1E27\u1E28" +
+                "\u1E29\u1E2A\u1E2B\u1E96\u210B\u210C\u210D\u210E\u210F\u24A3\u24BD\u24D7\u2C67\u2C68")),
+            ('s', SearchValues.Create(
+                "\u015A\u015B\u015C\u015D\u015E\u015F\u0160\u0161\u01A7\u01A8\u01A9\u01AA\u0218\u0219\u023F\u0282\u0283\u0285\u0286\u02E2" +
+                "\u1D74\u1D8A\u1D8B\u1D98\u1DB3\u1DB4\u1DE4\u1E60\u1E61\u1E62\u1E63\u1E64\u1E65\u1E66\u1E67\u1E68\u1E69\u24AE\u24C8\u24E2" +
+                "\u2C7E")),
+            ('g', SearchValues.Create(
+                "\u011C\u011D\u011E\u011F\u0120\u0121\u0122\u0123\u0193\u0194\u01E4\u01E5\u01E6\u01E7\u01F4\u01F5\u0260\u0261\u0263\u0264" +
+                "\u02E0\u1D33\u1D4D\u1D77\u1D83\u1DA2\u1DDA\u1E20\u1E21\u210A\u2141\u24A2\u24BC\u24D6\uA77E\uA77F\uA7A0\uA7A1")),
+        };
+
         public static bool Contains(char c) => Characters.Contains(c);
+
+        /// <summary>
+        /// The code letter that Excel reads a character as, in lower case, or '\0' if it is not a date code.
+        /// </summary>
+        public static char GetDateCode(char c)
+        {
+            if (Characters.Contains(c))
+            {
+                foreach (var (code, letters) in DateCodes)
+                {
+                    if (letters.Contains(c))
+                        return code;
+                }
+            }
+
+            return '\0';
+        }
     }
 }

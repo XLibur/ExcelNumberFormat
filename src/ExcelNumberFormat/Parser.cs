@@ -606,6 +606,13 @@ namespace ExcelNumberFormat
 
         private static string ReadToken(Tokenizer reader, out bool syntaxError)
         {
+            var dateCode = ReadDateCode(reader);
+            if (dateCode != null)
+            {
+                syntaxError = false;
+                return dateCode;
+            }
+
             var offset = reader.Position;
             if (
                 ReadLiteral(reader) ||
@@ -620,18 +627,6 @@ namespace ExcelNumberFormat
                 // Date
                 reader.ReadString("am/pm", true) ||
                 reader.ReadString("a/p", true) ||
-                reader.ReadOneOrMore('y') ||
-                reader.ReadOneOrMore('Y') ||
-                reader.ReadOneOrMore('m') ||
-                reader.ReadOneOrMore('M') ||
-                reader.ReadOneOrMore('d') ||
-                reader.ReadOneOrMore('D') ||
-                reader.ReadOneOrMore('h') ||
-                reader.ReadOneOrMore('H') ||
-                reader.ReadOneOrMore('s') ||
-                reader.ReadOneOrMore('S') ||
-                reader.ReadOneOrMore('g') ||
-                reader.ReadOneOrMore('G') ||
                 reader.ReadOneOrMore('e') ||
                 ReadWeekday(reader) ||
                 reader.ReadOneOf(Token.BareLiterals) ||
@@ -644,6 +639,31 @@ namespace ExcelNumberFormat
 
             syntaxError = reader.Position < reader.Length;
             return null;
+        }
+
+        /// <summary>
+        /// Reads a run of one date code letter in any case, as in "Yyyy", and returns null if there is none.
+        /// </summary>
+        private static string ReadDateCode(Tokenizer reader)
+        {
+            var code = Token.GetDateCode(reader.Peek());
+            if (code == '\0')
+                return null;
+
+            var isAscii = true;
+            var length = 0;
+            while (Token.GetDateCode(reader.Peek(length)) == code && (code != 'g' || !reader.PeekString("general", length)))
+            {
+                isAscii &= reader.Peek(length) < 128;
+                length++;
+            }
+
+            if (length == 0)
+                return null;
+
+            var start = reader.Position;
+            reader.Advance(length);
+            return isAscii ? reader.Token(start, length) : new string(code, length);
         }
 
         /// <summary>
@@ -751,14 +771,15 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Removes the spaces that Excel allows in an elapsed time, as in [ h ].
+        /// Removes the spaces that Excel allows in an elapsed time, as in [ h ], and replaces letters that Excel takes for a code, as in [ĥ].
         /// </summary>
         private static string TrimElapsedTime(string token)
         {
             if (token[0] != '[')
                 return token;
 
-            var trimmed = "[" + token.Substring(1, token.Length - 2).Trim(' ') + "]";
+            var letters = Array.ConvertAll(token.Substring(1, token.Length - 2).Trim(' ').ToCharArray(), c => c >= 128 && Token.GetDateCode(c) is var code and not '\0' ? code : c);
+            var trimmed = "[" + new string(letters) + "]";
             return Token.IsDurationPart(trimmed) ? trimmed : token;
         }
 
