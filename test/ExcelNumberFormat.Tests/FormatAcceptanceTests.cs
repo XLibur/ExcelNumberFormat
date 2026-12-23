@@ -237,5 +237,61 @@ namespace ExcelNumberFormat.Tests
         {
             await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
         }
+
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(408.4912697209919, "0°", "408°")]
+        [Arguments(-1.3, "0.0°C", "-1.3°C")]
+        [Arguments(408.4912697209919, "#/#中", "817/2中")]
+        [Arguments(408.4912697209919, "0E+0°", "4E+2°")]
+        [Arguments(408.4912697209919, "0E+°0", "4E°+2")]
+        [Arguments(408.4912697209919, "0.0°0", "408.4°9")]
+        [Arguments(408.4912697209919, "#,##0°,", "408°,")]
+        [Arguments(-1.3, "°", "-°")]
+        [Arguments(-1.3, "General°", "-1.3°")]
+        [Arguments(408.4912697209919, "h°mm", "11°47")]
+        [Arguments(408.4912697209919, "mm:ss.0秒", "47:25.7秒")]
+        [Arguments(408.4912697209919, "[h]時mm分", "9803時47分")]
+        [Arguments(408.4912697209919, "yyyy年m月d日", "1901年2月11日")]
+        [Arguments(408.4912697209919, "AM/PM°", "AM°")]
+        [Arguments(408.4912697209919, "0ß", "408ß")]
+        [Arguments(408.4912697209919, "0å", "408å")]
+        [Arguments(408.4912697209919, "0😀", "408😀")]
+        [Arguments(408.4912697209919, "0１", "408１")]
+        [Arguments(408.4912697209919, "0Ｄ", "408Ｄ")]
+        [Arguments(408.4912697209919, "0．0", "40．8")]
+        [Arguments(408.4912697209919, "0％", "408％")]
+        [Arguments(408.4912697209919, "￥0", "￥408")]
+        [Arguments(408.4912697209919, "0ſ", "408ſ")]
+        [Arguments(408.4912697209919, "hſ", "11ſ")]
+        [Arguments(408.4912697209919, "0ﬁ", "408ﬁ")]
+        [Arguments(408.4912697209919, "#°#/8", "408°4/8")]
+        [Arguments(408.4912697209919, "#/8°0", "2150944277/8265582°0")]
+        [Arguments(408.4912697209919, "# ?/12°5", "408 2/1 °5")]
+        [Arguments(-1.3, "中;文", "文")]
+        public async Task NonAsciiLiterals(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel takes these for a code letter, a digit or a separator. Recorded with Excel 16
+        [Test]
+        [Arguments("0é", false)]
+        [Arguments("é", false)]
+        [Arguments("È", false)]
+        [Arguments("ñ", false)]
+        [Arguments("Ñ", false)]
+        [Arguments("ℕ", false)]
+        [Arguments("ⓔ", false)]
+        [Arguments("ḇ", false)]
+        [Arguments("ɘ", false)]
+        [Arguments("yyyy年0", false)]
+        [Arguments("0\\é", true)]
+        [Arguments("0\"é\"", true)]
+        [Arguments("\"é\"0", true)]
+        public async Task NonAsciiCodes(string format, bool isValid)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
     }
 }
