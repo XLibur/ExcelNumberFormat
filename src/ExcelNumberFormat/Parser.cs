@@ -2,6 +2,7 @@
 using System.Buffers;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace ExcelNumberFormat
 {
@@ -66,16 +67,49 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// A run of commas prints one, and a color or condition ends the run too, so "x,[Red]," prints two.
-        /// Commas right after a digit of a number do not print.
+        /// Commas right after a digit of a number do not print, but their positions are added to <paramref name="endedCommas"/>.
         /// </summary>
-        private static void EndCommaRun(List<string> tokens, bool hasDateParts)
+        private static void EndCommaRun(List<string> tokens, bool hasDateParts, SortedSet<int> endedCommas)
         {
             var start = tokens.FindLastIndex(token => token != ",") + 1;
             if (start > 0 && Token.IsNumberPart(tokens[start - 1]) && !hasDateParts && !tokens.Contains(":"))
+            {
+                for (var i = start; i < tokens.Count; i++)
+                    endedCommas.Add(i);
+
                 return;
+            }
 
             tokens.RemoveRange(start, tokens.Count - start);
             tokens.Add("\",\"");
+        }
+
+        /// <summary>
+        /// Excel divides by 1000 for each comma that a color or condition ended, if only commas and digits follow it up to the last digit.
+        /// This is what a comma after the last digit does, so "0,[Red],#" becomes "0,#,".
+        /// </summary>
+        private static void MoveEndedCommas(List<string> tokens, SortedSet<int> endedCommas)
+        {
+            var end = FindEndOfNumber(tokens);
+            var last = tokens.FindLastIndex(end - 1, Token.IsNumberPart);
+            var literal = tokens.FindLastIndex(last, token => token != "," && !Token.IsNumberPart(token));
+            foreach (var position in endedCommas.Reverse())
+            {
+                if (position < last && position > literal)
+                {
+                    tokens.Insert(last + 1, ",");
+                    tokens.RemoveAt(position);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The position of the colon or AM/PM that ends a number, or the number of tokens if there is none.
+        /// </summary>
+        private static int FindEndOfNumber(List<string> tokens)
+        {
+            var end = tokens.FindIndex(token => token == ":" || Token.IsAmPm(token));
+            return end < 0 ? tokens.Count : end;
         }
 
         private static bool IsForText(Section section)
@@ -152,6 +186,7 @@ namespace ExcelNumberFormat
             string token;
             string previous = null;
             List<string> tokens = new List<string>();
+            var endedCommas = new SortedSet<int>();
 
             syntaxError = false;
             while ((token = ReadToken(reader, out syntaxError)) != null)
@@ -171,7 +206,7 @@ namespace ExcelNumberFormat
                     continue;
 
                 if (token == "," && isAfterBracket && tokens.Count > 0 && tokens[tokens.Count - 1] == ",")
-                    EndCommaRun(tokens, hasDateParts);
+                    EndCommaRun(tokens, hasDateParts, endedCommas);
 
                 token = TrimElapsedTime(token);
 
@@ -264,6 +299,9 @@ namespace ExcelNumberFormat
                 // A section of only a color, condition or the like, as in "[Red];0", shows the value as General
                 tokens.Add("General");
             }
+
+            if (endedCommas.Count > 0)
+                MoveEndedCommas(tokens, endedCommas);
 
             hasDateParts |= HasSubSecondAfterColon(tokens);
 
@@ -547,8 +585,8 @@ namespace ExcelNumberFormat
         private static bool TryQuoteAfterNumber(List<string> tokens, out List<string> result)
         {
             result = tokens;
-            var end = tokens.FindIndex(token => token == ":" || Token.IsAmPm(token));
-            if (end < 0)
+            var end = FindEndOfNumber(tokens);
+            if (end == tokens.Count)
                 return true;
 
             result = tokens.GetRange(0, end);
