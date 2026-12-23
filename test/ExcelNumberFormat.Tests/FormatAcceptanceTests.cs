@@ -186,5 +186,59 @@ namespace ExcelNumberFormat.Tests
         {
             await Assert.That(new NumberFormat(format).IsValid).IsTrue();
         }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments("[$-409][$-409]0")]
+        [Arguments("[$-409]0[$-809]")]
+        [Arguments("[$a]0[$b]")]
+        [Arguments("[$a]@[$b]")]
+        [Arguments("[$-409]yyyy[$-411]")]
+        [Arguments("0;[$a][$b]0")]
+        [Arguments("[=1][=2]0")]
+        [Arguments("[=1]0[=2]")]
+        [Arguments("[DBNum1][DBNum2]0")]
+        [Arguments("[DBNum5]0")]
+        [Arguments("[DBNum]0")]
+        [Arguments("[]0")]
+        [Arguments("[]")]
+        [Arguments("yyyy[]")]
+        [Arguments("[ ]0")]
+        [Arguments("[1]0")]
+        [Arguments("[x]0")]
+        [Arguments("[ Red]0")]
+        [Arguments("[ >1]0")]
+        [Arguments("[hm]")]
+        [Arguments("[hhm]")]
+        [Arguments("[h h]")]
+        [Arguments("[y]")]
+        [Arguments("[ss.0]")]
+        [Arguments("[Colour0]0")]
+        [Arguments("[Colour57]0")]
+        [Arguments("[Colour]0")]
+        [Arguments("[Colour5][Red]0")]
+        public async Task BracketsThatExcelRejects(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        // Recorded with Excel 16, except for [Color5] and the languages, which it accepts only in some locales
+        [Test]
+        [Arguments(0.5, "[$-409]0;[$-409]-0", "1")]
+        [Arguments(0.5, "[$-409][Red][>0]0", "1")]
+        [Arguments(0.5, "[$]0", "1")]
+        [Arguments(0.5, "[DBNum10]0", "1")]
+        [Arguments(0.5, "[Redish]0", "1")]
+        [Arguments(0.5, "[Colour5]0", "1")]
+        [Arguments(0.5, "[Colour 56]0", "1")]
+        [Arguments(0.5, "[Color5]0", "1")]
+        [Arguments(0.5, "[ENG][$-409]0", "1")]
+        [Arguments(0.5, "[ h ]", "12")]
+        [Arguments(0.5, "[hh ]", "12")]
+        [Arguments(0.5, "[m ]", "720")]
+        public async Task BracketsThatExcelAccepts(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
