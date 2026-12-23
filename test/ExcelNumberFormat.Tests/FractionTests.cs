@@ -205,6 +205,71 @@ namespace ExcelNumberFormat.Tests
         }
 
         [Test]
+        [Arguments("?/12?")]
+        [Arguments("?/5#")]
+        [Arguments("?/32768?")]
+        [Arguments("?/50000?")]
+        [Arguments("# ?/12?")]
+        [Arguments("0 0/5#")]
+        [Arguments("?/12?0")]
+        [Arguments("?/ 12?")]
+        [Arguments("?/12?;0")]
+        public async Task TestFractionConstantDenominatorBeforePlaceholderIsInvalid(string format)
+        {
+            // Excel 16 rejects these
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        [Test]
+        [Arguments(0.3, "?/1 0", "3/1 00")]
+        [Arguments(0.3, "?/50000 ?", "3/50    0")]
+        [Arguments(0.3, "?/12 3", "1/1  3")]
+        [Arguments(1234.5678, "?/12 0", "6172839/12 000")]
+        [Arguments(0.5, "?/12 ?", "1/1  0")]
+        [Arguments(0.3, "?/12 ?", "3/12  ")]
+        [Arguments(0.104, "?/12 ?", "13/12 5")]
+        [Arguments(3.14159265358979, "?/12 ?", "5419351/12 2")]
+        [Arguments(3.14159265358979, "?/12 0", "5419351/12 250330")]
+        [Arguments(3.14159265358979, "?/12 ? 0", "5419351/12 2 503300")]
+        [Arguments(3.14159265358979, "#/12 0", "5419351/1225033 0")]
+        [Arguments(3.14159265358979, "#/12 ?", "5419351/1225033  ")]
+        [Arguments(0.5, "?/123 # ?", "1/1    0")]
+        [Arguments(0.104, "?/123 ? ? 0", "13/123   0 00")]
+        [Arguments(0.104, "?/123-?-?-?-?", "13/123- -0- -0")]
+        [Arguments(0.104, "?/123-??-??", "13/123-  -00")]
+        [Arguments(0.0000809913339272698, "?/123-0-?-?-0", "1/123-470-0- -00")]
+        [Arguments(0.3, "?/12%0", "30/1 %0")]
+        [Arguments(0.104, "?/123 ?.?", "13/123  .0")]
+        [Arguments(3.14159265358979, "?/123 0.0", "5419351/123 50330.0")]
+        [Arguments(0.0000809913339272698, "?/123 .##", "1/123 47.")]
+        [Arguments(0.104, "?/123 .#?#", "13/123 .0")]
+        [Arguments(3.14159265358979, "?/123 ,0", "5419351/123 ,50330")]
+        [Arguments(0.3, "?/12 34", "10/12 34")]
+        [Arguments(0.3, "?/12 03", "1/1  03")]
+        [Arguments(0.3, "?/12 3 0", "3/12 3 0")]
+        [Arguments(0.5, "?/12 3.4", "4/1  3.4")]
+        [Arguments(0.5, "?/1 12.5", "9/1 127.5")]
+        [Arguments(0.5, "?/1 1.04", "1/1 1.04")]
+        [Arguments(3.14159265358979, "?/12 40000", "5419351/12 4250330000")]
+        [Arguments(0.3, "?/12 65536", "3/12 65536")]
+        [Arguments(0.5, "?/12 65535", "1/1  65535")]
+        [Arguments(0.5, "?/123 12345678901", "1/1   12345678901")]
+        [Arguments(0.3, "?/12\"3\"", "4/123")]
+        [Arguments(0.0, "# ?/12 0", "0       ")]
+        [Arguments(0.5, "# ?/12 0", " 1/1  0")]
+        [Arguments(0.0, "# ?/12 3", "0      3")]
+        [Arguments(0.0, "# #/12 0 0", "0")]
+        [Arguments(0.0, "# #/12 ?", "0  ")]
+        [Arguments(0.0, "# #/12 \"ab\"?-3", "0    -3")]
+        [Arguments(0.0, "# #/12 3 0 ? 4", "0   4")]
+        [Arguments(3.14159265358979, "?# #/99999", " 3 244252/9999933")]
+        public async Task TestFractionConstantDenominatorSuffix(double value, string format, string expected)
+        {
+            // Expected values were recorded with Excel 16
+            await Test(value, format, expected);
+        }
+
+        [Test]
         public async Task TestFractionRoundingCarry()
         {
             await Test(2.99, "# ?/4", "3    ");
