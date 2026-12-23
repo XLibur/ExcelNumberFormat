@@ -232,6 +232,13 @@ namespace ExcelNumberFormat
             var constant = new StringBuilder();
             denominatorValue = 0;
 
+            // A comma between two digits, as in "#./#,#", is not part of the denominator
+            for (var i = tokens.Count - 2; i > 0; i--)
+            {
+                if (tokens[i] == "," && Token.IsPlaceholderOrDigit(tokens[i + 1]) && (tokens[i - 1] == "," || Token.IsPlaceholderOrDigit(tokens[i - 1])))
+                    tokens.RemoveAt(i);
+            }
+
             // Read literals until the first number placeholder or digit
             while (index < tokens.Count)
             {
