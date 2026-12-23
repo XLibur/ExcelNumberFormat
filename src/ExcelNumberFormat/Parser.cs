@@ -138,6 +138,7 @@ namespace ExcelNumberFormat
             Color color = null;
             var lcid = 0;
             string token;
+            string previous = null;
             List<string> tokens = new List<string>();
 
             syntaxError = false;
@@ -148,6 +149,12 @@ namespace ExcelNumberFormat
                     endedWithSeparator = true;
                     break;
                 }
+
+                // Excel prints a run of colons as one
+                var isRepeatedColon = token == ":" && previous == ":";
+                previous = token;
+                if (isRepeatedColon)
+                    continue;
 
                 hasPlaceholders |= Token.IsPlaceholder(token);
                 token = TrimElapsedTime(token);
@@ -234,7 +241,7 @@ namespace ExcelNumberFormat
                 return null;
             }
 
-            if (!hasDateParts && tokens.Contains("/") && !FractionSection.IsValid(tokens))
+            if (!hasDateParts && (!TryQuoteAfterColon(tokens, out tokens) || (tokens.Contains("/") && !FractionSection.IsValid(tokens))))
             {
                 syntaxError = true;
                 return null;
@@ -474,6 +481,30 @@ namespace ExcelNumberFormat
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// After a colon, Excel takes a . or / as text, and rejects a digit or an exponent.
+        /// A % still scales the number.
+        /// </summary>
+        private static bool TryQuoteAfterColon(List<string> tokens, out List<string> result)
+        {
+            result = tokens;
+            var colon = tokens.IndexOf(":");
+            if (colon < 0)
+                return true;
+
+            result = tokens.GetRange(0, colon);
+            for (var i = colon; i < tokens.Count; i++)
+            {
+                var token = tokens[i];
+                if (Token.IsPlaceholderOrDigit(token) || Token.IsExponent(token))
+                    return false;
+
+                result.Add(token == ":" || token == "." || token == "/" ? "\"" + token + "\"" : token);
+            }
+
+            return true;
         }
 
         /// <summary>

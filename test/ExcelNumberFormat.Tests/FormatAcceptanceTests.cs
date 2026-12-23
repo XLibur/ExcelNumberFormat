@@ -318,6 +318,8 @@ namespace ExcelNumberFormat.Tests
         [Arguments(0.5, "# ?/?:/", " 1/2:/")]
         [Arguments(0.5, "0::", "1:")]
         [Arguments(0.5, "::", ":")]
+        [Arguments(0.5, "x:[Red]:", "x::")]
+        [Arguments(0.5, "h::", "12:")]
         [Arguments(0.5, ":.,", ":.,")]
         [Arguments(0.5, "\"a\":/", "a:/")]
         [Arguments(0.5, "General:.", "0.5:.")]
