@@ -496,5 +496,39 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // [$-F800] and [$-x-sysdate] show the long date and [$-F400] and [$-x-systime] the long time for any format without @, but only in the first section. Recorded with Excel 16
+        [Test]
+        [Arguments(408.4912697209919, "[$-F800]0", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-F800]General", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-F800]", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-F800]\"x\"", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-F800][h]", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-F800]# ?/?", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-F800]0E+0", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-F800]0 AM/PM", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "0[$-F800]", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-80F800]d", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-x-sysdate]dddd", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-X-SysDate]0", "Monday, 11 February 1901")]
+        [Arguments(408.4912697209919, "[$-F400]0", "11:47:26 AM")]
+        [Arguments(0.0, "[$-F400]aaa", "12:00:00 AM")]
+        [Arguments(408.4912697209919, "[$-F400][m]:ss.0", "11:47:26 AM")]
+        [Arguments(408.4912697209919, "[$-x-systime]h", "11:47:26 AM")]
+        [Arguments(408.4912697209919, "[$-F800]@", "408.4912697")]
+        [Arguments(408.4912697209919, "[$-x-sysdat]0", "408")]
+        [Arguments(-1.5, "[$-F800]0", "-1.5")]
+        [Arguments(2958466.0, "[$-F800]0", "2958466")]
+        [Arguments(-1.5, "[$-F800]0;0", "2")]
+        [Arguments(-1.5, "0;[$-F800]0", "2")]
+        [Arguments(3.25, "[>5]0;[$-F800]d", "3")]
+        [Arguments(0.0, "0;0;[$-F800]yyyy", "1900")]
+        public async Task SystemFormatReplacesTheFirstSection(double value, string format, string expected)
+        {
+            var culture = new CultureInfo("");
+            culture.DateTimeFormat.LongDatePattern = "dddd, d MMMM yyyy";
+            culture.DateTimeFormat.LongTimePattern = "h:mm:ss tt";
+            await Assert.That(Format(value, format, culture)).IsEqualTo(expected);
+        }
     }
 }
