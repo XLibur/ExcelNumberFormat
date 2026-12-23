@@ -789,5 +789,89 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Excel scales by 10^-3 for each comma after the last placeholder, but keeps the exponent in 8 bits: one comma is 10^253.
+        // When the result does not fit, the cell shows ##### and TEXT gives #VALUE!, and the library shows the plain number. The other values were recorded with Excel 16.
+        [Test]
+        [Arguments(0.3, "?/?,", "0.3")]
+        [Arguments(0, "?/?,", "0/1")]
+        [Arguments(5, "# ?/?,", "5")]
+        [Arguments(1E-250, "# ?/?,", "1000    ")]
+        [Arguments(2.5E-252, "# ?/?,", "25    ")]
+        [Arguments(-1.5E-250, "# ?/?,,", "-1 1/2")]
+        [Arguments(0.3, "# ?/?,%%", "3    %%")]
+        [Arguments(1E-250, "?/8,", "8000/8")]
+        [Arguments(1E-254, "?/?\"x\"0,%", "10/1x0%")]
+        [Arguments(0.3, "?/12,%", "0.3")]
+        [Arguments(0.3, "?/?,\" \"?", "2/7  ")]
+        [Arguments(1E-250, "?/8\"x\"0,.0", "1000/8x0.0")]
+        [Arguments(1E-250, "?/?\"x\"0.0,", "1000/1x0.0")]
+        [Arguments(0.5, "?/?\"x\"0,\"y\".", "1/2x0y.")]
+        [Arguments(0.5, "?/?,\"x\".0", "1/2x.0")]
+        public async Task FractionTrailingComma(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // A value that overflows when it is scaled, or reaches 2^1023 when it is multiplied by a constant denominator, is 0. Recorded with Excel 16.
+        // Where Excel shows ##### and TEXT gives #VALUE!, the library shows the plain number.
+        [Test]
+        [Arguments(1.5E+307, "?/?%", "0/1%")]
+        [Arguments(1.5E+307, "# ?/?%", "0    %")]
+        [Arguments(-1.5E+307, "0 0/0%", "-0 0/1%")]
+        [Arguments(1E+306, "?/9999", "0/9999")]
+        [Arguments(1E+300, "?/9999", "1E+300")]
+        [Arguments(1E+306, "?/8%", "0/8%")]
+        [Arguments(9E+307, "?/1", "0/1")]
+        [Arguments(8E+307, "?/1", "8E+307")]
+        [Arguments(-9E+307, "?/2", "0/2")]
+        [Arguments(9E+307, "?/?", "9E+307")]
+        public async Task FractionOverflowIsZero(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // The integer part comes from the value rounded to 15 digits, a tie down, and the fraction from the value as it is. Recorded with Excel 16.
+        [Test]
+        [Arguments(2147483646.9999995, "# ?/99999", "2147483647 2097151/99999")]
+        [Arguments(2147483646.9999995, "# ?/2 0", "2147483647 2097151/2 0971520")]
+        [Arguments(2147483646.999995, "# ?/2 0", "2147483646 4194283/2 1943040")]
+        [Arguments(123456789012345.6, "# ?/?", "123456789012346 3/5")]
+        [Arguments(123456789012345.5, "# ?/?", "123456789012345 1/2")]
+        [Arguments(123456789012345.5, "0 ?/1", "123456789012345    ")]
+        [Arguments(999999999999999.5, "#,##0 ?/?", "999,999,999,999,999 1/2")]
+        [Arguments(1234567890123456.5, "# ?/2 0", "1234567890123460 1/2 0")]
+        [Arguments(1234567890123456.5, "# ?/?", "1234567890123460 1/2")]
+        [Arguments(1234567890123455, "# ?/?", "1234567890123450    ")]
+        [Arguments(99999999999999.95, "0 0/0", "100000000000000 0/1")]
+        [Arguments(4.9999999999999964, "# ?/8", "5    ")]
+        [Arguments(123456789012345678, "#,##0 ?/?", "123,456,789,012,346,000    ")]
+        public async Task FractionIntegerPartRoundsTo15Digits(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel shows at most 255 characters, and counts a hidden fraction in full. Above that TEXT gives #VALUE!, and the library shows the plain number.
+        [Test]
+        [Arguments(1E+250, "# ?/?", 250, "    ")]
+        [Arguments(1E+250, "# #/#", 250, "")]
+        [Arguments(1E+50, "0 0/0", 50, " 0/1")]
+        [Arguments(1E+242, "# ?/?\"abcdefgh\"", 242, "    abcdefgh")]
+        public async Task FractionLongIntegerPart(double value, string format, int zeros, string end)
+        {
+            await Test(value, format, "1" + new string('0', zeros) + end);
+        }
+
+        [Test]
+        [Arguments(1E+251, "# ?/?", "1E+251")]
+        [Arguments(1E+251, "# #/#", "1E+251")]
+        [Arguments(1E+243, "# ?/?\"abcdefgh\"", "1E+243")]
+        [Arguments(1E+189, "#,##0 #/#", "1E+189")]
+        [Arguments(1E+300, "# ?/?", "1E+300")]
+        [Arguments(1.7976931348623157E+308, "# ?/?", "1.79769313486232E+308")]
+        public async Task FractionOver255Characters(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
