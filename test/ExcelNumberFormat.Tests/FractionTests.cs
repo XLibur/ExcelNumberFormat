@@ -318,6 +318,47 @@ namespace ExcelNumberFormat.Tests
         }
 
         [Test]
+        [Arguments(0.5, "?/05", "3/0 ")]
+        [Arguments(0.3, "?/01", "0/0 ")]
+        [Arguments(0.3, "?/012", "4/01 ")]
+        [Arguments(-0.25, "?/012", "-3/01 ")]
+        [Arguments(0.3, "?/0100", "30/010 ")]
+        [Arguments(0.3, "?/00012", "4/00   ")]
+        [Arguments(4, "?/01234", "4936/0123 ")]
+        [Arguments(0.3, "#/00012", "4/00")]
+        [Arguments(0.3, "0 0/0012", "0 4/00")]
+        [Arguments(3.14159265358979, "# ?/0100", "3 14/010 ")]
+        [Arguments(-0.25, "# ?/05", "- 1/0 ")]
+        [Arguments(4, "# ?/012", "4      ")]
+        [Arguments(4, "# #/012", "4")]
+        [Arguments(0.3, "? #/012", "  4/01 ")]
+        [Arguments(0.3, "?/ 012", "4/ 01 ")]
+        [Arguments(0.3, "?/012 \"x\"", "4/01  x")]
+        [Arguments(0.5, "?/05%", "250/0 %")]
+        [Arguments(-0.25, "0;?/012", "3/01 ")]
+        [Arguments(0.3, "?/00", "3/10")]
+        [Arguments(0.5, "?/000000", "1/000002")]
+        [Arguments(0.5, "?/0 12", "1/2 12")]
+        [Arguments(0.5, "?/00 5", "1/02 5")]
+        [Arguments(0.5, "?/0\\012", "1/2012")]
+        public async Task TestFractionConstantDenominatorLeadingZero(double value, string format, string expected)
+        {
+            // Expected values were recorded with Excel 16
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments("?/000001")]
+        [Arguments("?/000100")]
+        [Arguments("?/099999")]
+        [Arguments("# ?/012345")]
+        public async Task TestFractionConstantDenominatorLeadingZeroOverFiveDigitsIsInvalid(string format)
+        {
+            // Excel 16 rejects these
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        [Test]
         public async Task TestFractionRoundingCarry()
         {
             await Test(2.99, "# ?/4", "3    ");

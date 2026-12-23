@@ -182,15 +182,18 @@ namespace ExcelNumberFormat
             while (index < tokens.Count)
             {
                 var token = tokens[index];
-                if (Token.IsPlaceholder(token))
+
+                // Zeros directly before another digit belong to the constant: "?/012" divides by 12, but "?/0 12" has a placeholder
+                var firstNonZero = tokens.FindIndex(index, t => t != "0");
+                if (firstNonZero >= 0 && Token.IsDigit19(tokens[firstNonZero]))
                 {
-                    hasPlaceholder = true;
+                    hasConstant = true;
                     break;
                 }
                 else
-                if (Token.IsDigit19(token))
+                if (Token.IsPlaceholder(token))
                 {
-                    hasConstant = true;
+                    hasPlaceholder = true;
                     break;
                 }
                 index++;
