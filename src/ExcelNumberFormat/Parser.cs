@@ -207,6 +207,18 @@ namespace ExcelNumberFormat
             DateToken[] dateTokens = null;
             var dateContainsAmPm = false;
 
+            var hasNumberPart = tokens.Exists(Token.IsNumberPart);
+            var hasPercent = tokens.Contains("%");
+            if (
+                (hasTextPart && (hasNumberPart || hasPercent)) ||
+                (hasGeneralPart && hasNumberPart) ||
+                (hasDateParts && HasNumberInDate(tokens)))
+            {
+                // Excel accepts General% and AM/PM%, but no other % or digit next to these parts
+                syntaxError = true;
+                return null;
+            }
+
             if (hasDateParts)
             {
                 if (hasDurationParts)
@@ -220,36 +232,44 @@ namespace ExcelNumberFormat
 
                 ParseMilliseconds(tokens, out generalTextDateDuration);
 
+                if (type == SectionType.Duration)
+                    generalTextDateDuration = QuoteLiteralCommas(generalTextDateDuration, false);
+
                 if (type == SectionType.Date)
                     dateTokens = DateToken.Create(generalTextDateDuration, out dateContainsAmPm);
             }
-            else if (hasGeneralPart)
-            {
-                type = SectionType.General;
-                generalTextDateDuration = tokens;
-            }
-            else if (hasTextPart || !hasPlaceholders)
-            {
-                type = SectionType.Text;
-                generalTextDateDuration = tokens;
-            }
-            else if (FractionSection.TryParse(tokens, out fraction))
+            else if (hasPlaceholders && FractionSection.TryParse(tokens, out fraction))
             {
                 type = SectionType.Fraction;
             }
-            else if (ExponentialSection.TryParse(tokens, out exponential))
-            {
-                type = SectionType.Exponential;
-            }
-            else if (DecimalSection.TryParse(tokens, out number))
-            {
-                type = SectionType.Number;
-            }
             else
             {
-                // Unable to parse format string
-                syntaxError = true;
-                return null;
+                tokens = QuoteLiteralCommas(tokens, true);
+
+                if (hasGeneralPart)
+                {
+                    type = SectionType.General;
+                    generalTextDateDuration = tokens;
+                }
+                else if (hasNumberPart && ExponentialSection.TryParse(tokens, out exponential))
+                {
+                    type = SectionType.Exponential;
+                }
+                else if (hasNumberPart && DecimalSection.TryParse(tokens, out number))
+                {
+                    type = SectionType.Number;
+                }
+                else if (!hasPlaceholders && !tokens.Exists(Token.IsExponent))
+                {
+                    type = SectionType.Text;
+                    generalTextDateDuration = tokens;
+                }
+                else
+                {
+                    // Unable to parse format string
+                    syntaxError = true;
+                    return null;
+                }
             }
 
             return new Section()
@@ -359,11 +379,81 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
+        /// Quotes the commas that Excel prints: those that do not come right after a placeholder, a digit or the decimal point.
+        /// A run of such commas prints one. The other commas stay, and group the digits, scale the number or do nothing.
+        /// A duration is not a number, and prints all its commas.
+        /// </summary>
+        private static List<string> QuoteLiteralCommas(List<string> tokens, bool isNumber)
+        {
+            var result = new List<string>(tokens.Count);
+            for (var i = 0; i < tokens.Count; i++)
+            {
+                if (tokens[i] != ",")
+                {
+                    result.Add(tokens[i]);
+                    continue;
+                }
+
+                var isPrinted = !isNumber || i == 0 || !Token.IsNumberPart(tokens[i - 1]);
+                result.Add(isPrinted ? "\",\"" : ",");
+
+                for (; i + 1 < tokens.Count && tokens[i + 1] == ","; i++)
+                {
+                    if (!isPrinted)
+                        result.Add(",");
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Whether a date section has a %, a digit or a placeholder that is not part of a fraction of a second such as ".00". Excel rejects these.
+        /// A section with only AM/PM is not a date to Excel in this respect, and may have them.
+        /// </summary>
+        private static bool HasNumberInDate(List<string> tokens)
+        {
+            if (!tokens.Exists(token => Token.IsDatePart(token) && !Token.IsAmPm(token)))
+                return false;
+
+            var inSubSecond = false;
+            var afterDatePart = false;
+            foreach (var token in tokens)
+            {
+                if (token == "." && afterDatePart)
+                    inSubSecond = true;
+                else if (token != "0" || !inSubSecond)
+                {
+                    if (token == "%" || Token.IsPlaceholderOrDigit(token))
+                        return true;
+
+                    inSubSecond = false;
+                    afterDatePart |= Token.IsDatePart(token);
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Excel puts the digits of a whole part without placeholders right before the decimal point, as if there were a # there.
+        /// </summary>
+        internal static List<string> AddImpliedPlaceholder(List<string> beforeDecimal)
+        {
+            return beforeDecimal.Exists(Token.IsPlaceholder) ? beforeDecimal : new List<string>(beforeDecimal) { "#" };
+        }
+
+        /// <summary>
         /// Each % anywhere in a decimal or fraction section multiplies the value by 100. An escaped or quoted % does not.
         /// </summary>
         internal static double GetPercentMultiplier(List<string> tokens)
         {
-            return Math.Pow(100, tokens.FindAll(token => token == "%").Count);
+            return Math.Pow(100, GetPercentCount(tokens));
+        }
+
+        internal static int GetPercentCount(List<string> tokens)
+        {
+            return tokens.FindAll(token => token == "%").Count;
         }
 
         private static void ParseMilliseconds(List<string> tokens, out List<string> result)
