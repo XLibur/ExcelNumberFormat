@@ -762,7 +762,7 @@ namespace ExcelNumberFormat
             if (constant >= 1 && constant <= 32768)
             {
                 denominator = constant;
-                var rr = Math.Round(value * denominator, MidpointRounding.AwayFromZero);
+                var rr = Math.Round(ScaleUpByEpsilon(value) * denominator, MidpointRounding.AwayFromZero);
 
                 // Excel keeps this numerator in 16 bits too, before any carry, and shows ##### when it does not fit. The library shows the plain value.
                 // A placeholder after the constant, as in "?/1 0", makes Excel approximate instead, which has no such limit.
@@ -772,6 +772,13 @@ namespace ExcelNumberFormat
                 // Without an integer part the fraction stays improper (7/4). With one, a carry (3/3) goes to the integer part.
                 if (format.Fraction.IntegerPart != null)
                 {
+                    if (denominator == 1)
+                    {
+                        // A denominator of 1 leaves no fraction, and Excel rounds the whole value as the format "0" does
+                        integral = double.Parse(RoundToFixed(integral + value, 0), CultureInfo.InvariantCulture);
+                        rr = 0;
+                    }
+
                     var carry = Math.Floor(rr / denominator);
                     integral += carry;
                     rr -= carry * denominator;
@@ -869,6 +876,43 @@ namespace ExcelNumberFormat
                 FormatThousands("", false, false, format.Fraction.FractionSuffix, culture, result);
 
             return StringBuilderCache.GetStringAndRelease(result);
+        }
+
+        /// <summary>
+        /// Multiplies a non-negative value by 1 + 2^-52, as Excel does before it scales a fraction to a constant denominator.
+        /// This is why 0.37499999999999994 with "?/4" is 2/4. Excel (32-bit) multiplies in x87 extended precision and then
+        /// stores a double, so the result is rounded twice. The steps below give the same double.
+        /// </summary>
+        static double ScaleUpByEpsilon(double value)
+        {
+            // Zero has no mantissa to scale, and a value of 2^53 or more has no fraction part to round
+            if (value < 2.2250738585072014E-308 || value >= 9007199254740992.0)
+                return value;
+
+            var bits = BitConverter.DoubleToInt64Bits(value);
+            var mantissa = (bits & 0xFFFFFFFFFFFFFL) | 0x10000000000000L;
+
+            // The exact product is the mantissa plus mantissa / 2^52 units in the last place, between 1 and 2 units.
+            // Extended precision keeps 11 bits more than a double, so it holds that addend in 2048ths, rounded half to even.
+            var addend = mantissa >> 41;
+            var rest = mantissa & 0x1FFFFFFFFFFL;
+            if (rest > 0x10000000000L || (rest == 0x10000000000L && (addend & 1) == 1))
+                addend++;
+
+            // The store to a double rounds the 2048ths to a whole unit. 3072 is one and a half units, a tie that goes to the even mantissa.
+            long units;
+            if (addend < 3072)
+                units = 1;
+            else if (addend > 3072)
+                units = 2;
+            else
+                units = 2 - (mantissa & 1);
+
+            // Adding to the bits steps to the next doubles. The largest mantissa is one unit under the next power of two, where a unit is twice as large.
+            if (mantissa == 0x1FFFFFFFFFFFFFL)
+                units = 1;
+
+            return BitConverter.Int64BitsToDouble(bits + units);
         }
 
         /// <summary>
