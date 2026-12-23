@@ -14,6 +14,7 @@
 
 ### 🐛 Bug Fixes
 
+- **A condition compares with the number that Excel reads.** Excel skips spaces, reads one number and ignores the rest, and compares with 0 if there is no number. The library rejected `[=x]0`, `[>= 1]0` and `[>+1]0`, which are now valid, and read `[=1E2]` as `[=1]`. `[=1e]0` is now invalid, because the exponent has no digits, and so is a number that is too large, such as `[=1E400]0` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A section of only a color or a condition shows the number as General, as in Excel.** The library took it as empty, so 0.5 with `[Red];0` was no text and is now `0.5`, and -1234.5678 with `0;[Red]` was `-1235` and is now `1234.5678`. A section with only a locale code, such as `[$-409]`, is still empty ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **An `E+` or `E-` makes a date format invalid, as in Excel.** The library accepted `E+y` and `hE+`. A lowercase `e` is still the year ([XLibur/ExcelNumberFormat#97](https://github.com/XLibur/ExcelNumberFormat/issues/97)).
 - **A number of more than 255 characters is the plain number, because Excel cannot show it.** 1E+255 with `0` was a 1 and 255 zeros, and is now `1E+255`. 1E+254 still shows all its digits ([XLibur/ExcelNumberFormat#97](https://github.com/XLibur/ExcelNumberFormat/issues/97)).

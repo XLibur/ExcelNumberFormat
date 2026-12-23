@@ -687,22 +687,16 @@ namespace ExcelNumberFormat
                 tokenizer.ReadString(">") ||
                 tokenizer.ReadString("="))
             {
-                var conditionPosition = tokenizer.Position;
-                var op = tokenizer.Substring(0, conditionPosition);
+                var op = tokenizer.Substring(0, tokenizer.Position);
 
-                if (ReadConditionValue(tokenizer))
+                if (TryReadConditionValue(tokenizer, out var value))
                 {
-                    var valueString = tokenizer.Substring(conditionPosition, tokenizer.Position - conditionPosition);
-
-                    if (double.TryParse(valueString, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+                    result = new Condition()
                     {
-                        result = new Condition()
-                        {
-                            Operator = op,
-                            Value = value
-                        };
-                        return true;
-                    }
+                        Operator = op,
+                        Value = value
+                    };
+                    return true;
                 }
             }
 
@@ -753,36 +747,49 @@ namespace ExcelNumberFormat
             return token.Length == 3 && char.IsAsciiLetterUpper(token[0]) && char.IsAsciiLetterUpper(token[1]) && char.IsAsciiLetterUpper(token[2]);
         }
 
-        private static bool ReadConditionValue(Tokenizer tokenizer)
+        /// <summary>
+        /// Reads the number a condition compares with. Excel's rule, found by testing Excel 16: it skips spaces, reads one number and ignores what follows.
+        /// Without a number there, as in [=x], it compares with 0. An exponent without digits, as in [=1e], or a number that is too large is invalid.
+        /// </summary>
+        private static bool TryReadConditionValue(Tokenizer tokenizer, out double value)
         {
-            // NFPartCondNum = [ASCII-HYPHEN-MINUS] NFPartIntNum [INTL-CHAR-DECIMAL-SEP NFPartIntNum] [NFPartExponential NFPartIntNum]
-            tokenizer.ReadString("-");
+            value = 0;
+            tokenizer.ReadOneOrMore(' ');
+            var start = tokenizer.Position;
+
+            ReadSign(tokenizer);
+            var hasDigits = ReadDigits(tokenizer);
+            if (tokenizer.ReadString("."))
+                hasDigits |= ReadDigits(tokenizer);
+
+            if (tokenizer.ReadString("e", true))
+            {
+                ReadSign(tokenizer);
+                if (!ReadDigits(tokenizer))
+                    return false;
+            }
+
+            if (!hasDigits)
+                return true;
+
+            var number = tokenizer.Substring(start, tokenizer.Position - start);
+            return double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && double.IsFinite(value);
+        }
+
+        private static void ReadSign(Tokenizer tokenizer)
+        {
+            if (!tokenizer.ReadString("-"))
+                tokenizer.ReadString("+");
+        }
+
+        private static bool ReadDigits(Tokenizer tokenizer)
+        {
+            var start = tokenizer.Position;
             while (tokenizer.ReadOneOf(Digits))
             {
             }
 
-            if (tokenizer.ReadString("."))
-            {
-                while (tokenizer.ReadOneOf(Digits))
-                {
-                }
-            }
-
-            if (tokenizer.ReadString("e+", true) || tokenizer.ReadString("e-", true))
-            {
-                if (tokenizer.ReadOneOf(Digits))
-                {
-                    while (tokenizer.ReadOneOf(Digits))
-                    {
-                    }
-                }
-                else
-                {
-                    return false;
-                }
-            }
-
-            return true;
+            return tokenizer.Position > start;
         }
 
         private static bool TryParseColor(string token, out Color color)
@@ -821,10 +828,7 @@ namespace ExcelNumberFormat
 
             tokenizer.ReadOneOrMore(' ');
             var start = tokenizer.Position;
-            while (tokenizer.ReadOneOf(Digits))
-            {
-            }
-
+            ReadDigits(tokenizer);
             return int.TryParse(tokenizer.Substring(start, tokenizer.Position - start), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
                 && number >= 1 && number <= 56;
         }
