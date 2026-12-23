@@ -53,6 +53,8 @@ namespace ExcelNumberFormat.Tests
         [Arguments("0E+#,##0")]
         [Arguments("0E+?,???")]
         [Arguments("0E+0E+0")]
+        [Arguments("0E+0.E+0")]
+        [Arguments("0E+0.0\"a\"E+0")]
         [Arguments("\"a\"E+0")]
         [Arguments(",E+0")]
         [Arguments("E+-")]

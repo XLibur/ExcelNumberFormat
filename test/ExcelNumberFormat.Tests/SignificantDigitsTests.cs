@@ -56,6 +56,17 @@ namespace ExcelNumberFormat.Tests
             await Test(value, format, expected);
         }
 
+        // Recorded with Excel 16
+        [Test]
+        [Arguments(0, "0.0000000000000000%", "0.0000000000000000%")]
+        [Arguments(0, "#.################%", ".%")]
+        [Arguments(0, "0%%%%%%%%", "0%%%%%%%%")]
+        [Arguments(0.5, "0%%%%%%%%", "5000000000000000%%%%%%%%")]
+        public async Task ScaledZeroHasOneDigit(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
         // Recorded with Excel 16. The whole part is that of the value rounded to 15 digits, the fraction is that of the value as it is.
         [Test]
         [Arguments(123456789012345.6, "# ?/?", "123456789012346 3/5")]

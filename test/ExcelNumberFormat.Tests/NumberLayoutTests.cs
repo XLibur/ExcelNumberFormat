@@ -33,6 +33,8 @@ namespace ExcelNumberFormat.Tests
         [Arguments(1234.5678, "\"a\",General", "a,1234.5678")]
         [Arguments(1234.5678, "[h],", "29629,")]
         [Arguments(9.96, "[h]\"a\",", "239a,")]
+        [Arguments(0.5, "[ss].,", "43200.,")]
+        [Arguments(0.5, "[ss].0,,", "43200.0,")]
         [Arguments(1234.5678, "#,##0_),", "1,235 ,")]
         [Arguments(-0.3, "#,##0_);(#,##0),", "(0),")]
         public async Task CommaAfterALiteralIsPrinted(double value, string format, string expected)
