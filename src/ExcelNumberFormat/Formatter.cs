@@ -9,6 +9,9 @@ namespace ExcelNumberFormat
     {
         private const int JapaneseLcid = 0x411;
 
+        /// <summary>
+        /// Formats a value with a section, or returns null if Excel has no text for it, in which case the caller shows the plain value.
+        /// </summary>
         static public string Format(FormatValue value, Section node, CultureInfo culture, bool isDate1904)
         {
             switch (node.Type)
@@ -747,6 +750,11 @@ namespace ExcelNumberFormat
                 integral = Math.Truncate(value);
                 value -= integral;
             }
+            else if (value >= int.MaxValue)
+            {
+                // Excel cannot show this fraction and gives #####. The library shows the plain value.
+                return null;
+            }
 
             // Excel keeps a constant denominator in 16 bits, so 70000 is 4464. A result of 0, or one from 32769 up,
             // makes Excel approximate as for ? digits: 65535 as for "?/?", 65534 as for "?/??", the rest as for 7 digits.
@@ -755,6 +763,11 @@ namespace ExcelNumberFormat
             {
                 denominator = constant;
                 var rr = Math.Round(value * denominator, MidpointRounding.AwayFromZero);
+
+                // Excel keeps this numerator in 16 bits too, before any carry, and shows ##### when it does not fit. The library shows the plain value.
+                // A placeholder after the constant, as in "?/1 0", makes Excel approximate instead, which has no such limit.
+                if (rr > short.MaxValue && format.Fraction.DenominatorSuffix == null)
+                    return null;
 
                 // Without an integer part the fraction stays improper (7/4). With one, a carry (3/3) goes to the integer part.
                 if (format.Fraction.IntegerPart != null)
@@ -840,9 +853,11 @@ namespace ExcelNumberFormat
 
             if (hideFraction)
             {
-                // Excel blanks a hidden fraction and the literals before it when a ? ends the integer part or is in the fraction, and drops them otherwise
-                if (format.Fraction.IntegerPart.FindLast(Token.IsPlaceholder) == "?" || format.Fraction.Numerator.Contains("?") || format.Fraction.Denominator.Contains("?"))
+                // Excel blanks a hidden fraction and the literals before it when a ? ends the integer part, is in the numerator or starts the denominator
+                if (format.Fraction.IntegerPart.FindLast(Token.IsPlaceholder) == "?" || format.Fraction.Numerator.Contains("?") || format.Fraction.Denominator[0] == "?")
                     result.Append(' ', integerSuffix.Length + fraction.Length);
+                else
+                    result.Append(' ', GetHiddenDenominatorWidth(format.Fraction, culture));
             }
             else
             {
@@ -854,6 +869,28 @@ namespace ExcelNumberFormat
                 FormatThousands("", false, false, format.Fraction.FractionSuffix, culture, result);
 
             return StringBuilderCache.GetStringAndRelease(result);
+        }
+
+        /// <summary>
+        /// Returns the width Excel blanks when the first ? of a hidden fraction comes after the first digit of the denominator.
+        /// Excel drops what is before that ?, except literals of the denominator suffix directly before it.
+        /// </summary>
+        static int GetHiddenDenominatorWidth(FractionSection fraction, CultureInfo culture)
+        {
+            var tokens = new List<string>(fraction.Denominator);
+            if (fraction.DenominatorSuffix != null)
+                tokens.AddRange(fraction.DenominatorSuffix);
+
+            var start = tokens.IndexOf("?");
+            if (start < 0)
+                return 0;
+
+            while (start > fraction.Denominator.Count && !Token.IsPlaceholder(tokens[start - 1]))
+                start--;
+
+            var blanked = new StringBuilder();
+            FormatThousands("", false, false, tokens.GetRange(start, tokens.Count - start), culture, blanked);
+            return blanked.Length;
         }
 
         // Adapted from ssf.js 'frac()' helper

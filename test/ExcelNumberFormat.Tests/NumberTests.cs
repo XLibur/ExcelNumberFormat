@@ -337,6 +337,36 @@ namespace ExcelNumberFormat.Tests
             await Test(1234.5, "0.0.0.0", "1234.5.0.0");
         }
 
+        // Expected values were recorded with Excel 16. An escaped, quoted or padding % does not scale, nor does any % in a scientific or text section.
+        [Test]
+        [Arguments(0.5, "0%%", "5000%%")]
+        [Arguments(0.123, "0%%", "1230%%")]
+        [Arguments(0.5, "0.0%%", "5000.0%%")]
+        [Arguments(0.5, "0%%%", "500000%%%")]
+        [Arguments(0.5, "%%0", "%%5000")]
+        [Arguments(-0.0049, "%0%", "-%49%")]
+        [Arguments(1234.5678, "0%0%", "1234567%8%")]
+        [Arguments(0.5, "0%.0%", "5000%.0%")]
+        [Arguments(1234.5678, "#,##0.00%%", "12,345,678.00%%")]
+        [Arguments(1234.5678, "0,%%", "12346%%")]
+        [Arguments(1234.5678, "0,,%%", "12%%")]
+        [Arguments(0.5, "0%;0%%", "50%")]
+        [Arguments(-0.0049, "0%;0%%", "49%%")]
+        [Arguments(-0.0049, "0%%;(0%%);-%%", "(49%%)")]
+        [Arguments(-0.0049, "[<0]0%%", "49%%")]
+        [Arguments(0.5, "0\\%%", "50%%")]
+        [Arguments(0.5, "0%\\%", "50%%")]
+        [Arguments(0.5, "0\"%\"%", "50%%")]
+        [Arguments(0.5, "0\"%%\"%%", "5000%%%%")]
+        [Arguments(0.5, "0_%%", "50 %")]
+        [Arguments(1234.5678, "0E+0%%", "1E+3%%")]
+        [Arguments(0.5, "0%%E+0", "5%%E-1")]
+        [Arguments(0.5, "%%", "%%")]
+        public async Task EachPercentScalesBy100(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
         [Test]
         public async Task TestFloatConversion()
         {

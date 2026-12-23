@@ -325,6 +325,14 @@ namespace ExcelNumberFormat
             return false;
         }
 
+        /// <summary>
+        /// Each % anywhere in a decimal or fraction section multiplies the value by 100. An escaped or quoted % does not.
+        /// </summary>
+        internal static double GetPercentMultiplier(List<string> tokens)
+        {
+            return Math.Pow(100, tokens.FindAll(token => token == "%").Count);
+        }
+
         private static void ParseMilliseconds(List<string> tokens, out List<string> result)
         {
             // if tokens form .0 through .000.., combine to single subsecond token
