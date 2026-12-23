@@ -97,7 +97,7 @@ namespace ExcelNumberFormat
                 return null;
 
             var tokens = Parser.ReplaceAmPm(node.NumberWithAmPm, token =>
-                FormatDate(date, new Section() { Lcid = node.Lcid, DateTokens = DateToken.Create(new List<string>() { token }, out _) }, culture, 0, 0));
+                FormatDate(date, new Section() { Lcid = node.Lcid, DateTokens = DateToken.Create(new List<string>() { token }, out _) }, culture, 0, 0, 0));
             var section = new Section() { HidesSign = node.HidesSign };
             Parser.TryParseNumber(tokens, section);
             var text = Format(value, section, culture, isDate1904);
@@ -126,7 +126,7 @@ namespace ExcelNumberFormat
                 if (Array.Exists(node.DateTokens, DateToken.NeedsDate) && !ExcelDateTime.TryConvert(rounded, isDate1904, culture, out date))
                     throw new FormatException("Unexpected date value");
 
-                var text = FormatDate(date, node, culture, value.Number, digits);
+                var text = FormatDate(date, node, culture, value.Number, rounded.Number, digits);
                 if (text.Length > MaxTextLength)
                     throw new FormatException("Too long for a cell");
 
@@ -143,7 +143,7 @@ namespace ExcelNumberFormat
                 return excelDateTime.ToString(culture.DateTimeFormat.LongTimePattern, culture);
 
             var days = value.Kind == FormatValueKind.DateTime ? value.DateTime.TimeOfDay.TotalDays : value.Number;
-            return FormatDate(excelDateTime, node, culture, days, digits);
+            return FormatDate(excelDateTime, node, culture, days, days, digits);
         }
 
         static FormatValue ToDays(FormatValue value)
@@ -306,9 +306,9 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Formats a date section or a duration. The value is <paramref name="days"/>, and <paramref name="date"/> is null if no code needs it.
+        /// Formats a date section or a duration. The value is <paramref name="days"/>, <paramref name="roundedDays"/> is the value that the date shows, and <paramref name="date"/> is null if no code needs it.
         /// </summary>
-        private static string FormatDate(ExcelDateTime date, Section node, CultureInfo culture, double days, int fractionDigits)
+        private static string FormatDate(ExcelDateTime date, Section node, CultureInfo culture, double days, double roundedDays, int fractionDigits)
         {
             var lcid = node.Lcid;
             var hasReadDate = false;
@@ -420,7 +420,7 @@ namespace ExcelNumberFormat
                         break;
 
                     case DateTokenKind.Elapsed:
-                        AppendElapsedTime(result, hasReadDate ? GetRestOfDate(days, fractionDigits) : days, token, fractionDigits);
+                        AppendElapsedTime(result, hasReadDate ? GetRestOfDate(days, fractionDigits) : roundedDays, token, fractionDigits);
                         break;
 
                     case DateTokenKind.General:

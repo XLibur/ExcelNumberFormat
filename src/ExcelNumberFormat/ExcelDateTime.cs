@@ -129,23 +129,24 @@ namespace ExcelNumberFormat
                     continue;
                 }
 
-                if (quote == '\0' && c == 'd')
+                if (quote == '\0' && (c == 'd' || c == 'M'))
                 {
                     var length = 1;
-                    while (i + 1 < pattern.Length && pattern[i + 1] == 'd')
+                    while (i + 1 < pattern.Length && pattern[i + 1] == c)
                     {
                         length++;
                         i++;
                     }
 
-                    // A d that is right stays, because .NET picks the form of the month name by it
-                    if (length < 3 && AdjustDaysPost == 0)
+                    // .NET picks the form of a month name by the d or dd next to it, so a new day needs the name as text
+                    if ((c == 'M' && length < 3) || (AdjustDaysPost == 0 && (c == 'M' || length < 3)))
                     {
-                        result.Append('d', length);
+                        result.Append(c, length);
                         continue;
                     }
 
-                    var text = length == 1 ? Day.ToString(CultureInfo.InvariantCulture)
+                    var text = c == 'M' ? (length == 3 ? culture.DateTimeFormat.AbbreviatedMonthGenitiveNames : culture.DateTimeFormat.MonthGenitiveNames)[Month - 1]
+                        : length == 1 ? Day.ToString(CultureInfo.InvariantCulture)
                         : length == 2 ? Day.ToString("00", CultureInfo.InvariantCulture)
                         : length == 3 ? culture.DateTimeFormat.GetAbbreviatedDayName(DayOfWeek)
                         : culture.DateTimeFormat.GetDayName(DayOfWeek);
