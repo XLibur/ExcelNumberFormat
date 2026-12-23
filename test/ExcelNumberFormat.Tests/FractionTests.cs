@@ -204,6 +204,119 @@ namespace ExcelNumberFormat.Tests
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
         }
 
+        // Checked against Excel 16, which rejects a thousands comma in the numerator or denominator.
+        [Test]
+        [Arguments("#,##0/##")]
+        [Arguments("#,###/#")]
+        [Arguments("0,000/1")]
+        [Arguments("?,?/?")]
+        [Arguments("#,##0/8")]
+        [Arguments("#,,#/#")]
+        [Arguments("#,#,/#")]
+        [Arguments("# #,#/#")]
+        [Arguments("#,##0\"x\"/#")]
+        [Arguments("#,#%/#")]
+        [Arguments("#,8/#")]
+        [Arguments("# #/#,#")]
+        [Arguments("# ?/1,000")]
+        [Arguments("# #/\"x\"#,#")]
+        [Arguments("0;#,#/#")]
+        [Arguments("#[Red],#/#")]
+        public async Task FractionThousandsCommaInNumeratorOrDenominatorIsInvalid(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        // Checked against Excel 16, which accepts a comma that does not group the digits of the numerator or denominator.
+        [Test]
+        [Arguments("#,##0 ?/?")]
+        [Arguments("#,##0, ?/?")]
+        [Arguments("#,/#")]
+        [Arguments(",#/#")]
+        [Arguments("# #,/#")]
+        [Arguments("# #/,#")]
+        [Arguments("#/#,")]
+        [Arguments("#,\"x\"#/#")]
+        [Arguments("#\"x\",#/#")]
+        [Arguments("#%,#/#")]
+        [Arguments("#\\,#/#")]
+        [Arguments("8,8 #/#")]
+        [Arguments("# ?/8 #,#")]
+        [Arguments("# #/# 8,#")]
+        public async Task FractionCommaOutsideNumeratorAndDenominatorDigitsIsValid(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsTrue();
+        }
+
+        [Test]
+        [Arguments("?/12?")]
+        [Arguments("?/5#")]
+        [Arguments("?/32768?")]
+        [Arguments("?/50000?")]
+        [Arguments("# ?/12?")]
+        [Arguments("0 0/5#")]
+        [Arguments("?/12?0")]
+        [Arguments("?/ 12?")]
+        [Arguments("?/12?;0")]
+        public async Task TestFractionConstantDenominatorBeforePlaceholderIsInvalid(string format)
+        {
+            // Excel 16 rejects these
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        [Test]
+        [Arguments(0.3, "?/1 0", "3/1 00")]
+        [Arguments(0.3, "?/50000 ?", "3/50    0")]
+        [Arguments(0.3, "?/12 3", "1/1  3")]
+        [Arguments(1234.5678, "?/12 0", "6172839/12 000")]
+        [Arguments(0.5, "?/12 ?", "1/1  0")]
+        [Arguments(0.3, "?/12 ?", "3/12  ")]
+        [Arguments(0.104, "?/12 ?", "13/12 5")]
+        [Arguments(3.14159265358979, "?/12 ?", "5419351/12 2")]
+        [Arguments(3.14159265358979, "?/12 0", "5419351/12 250330")]
+        [Arguments(3.14159265358979, "?/12 ? 0", "5419351/12 2 503300")]
+        [Arguments(3.14159265358979, "#/12 0", "5419351/1225033 0")]
+        [Arguments(3.14159265358979, "#/12 ?", "5419351/1225033  ")]
+        [Arguments(0.5, "?/123 # ?", "1/1    0")]
+        [Arguments(0.104, "?/123 ? ? 0", "13/123   0 00")]
+        [Arguments(0.104, "?/123-?-?-?-?", "13/123- -0- -0")]
+        [Arguments(0.104, "?/123-??-??", "13/123-  -00")]
+        [Arguments(0.0000809913339272698, "?/123-0-?-?-0", "1/123-470-0- -00")]
+        [Arguments(0.3, "?/12%0", "30/1 %0")]
+        [Arguments(0.104, "?/123 ?.?", "13/123  .0")]
+        [Arguments(3.14159265358979, "?/123 0.0", "5419351/123 50330.0")]
+        [Arguments(0.0000809913339272698, "?/123 .##", "1/123 47.")]
+        [Arguments(0.104, "?/123 .#?#", "13/123 .0")]
+        [Arguments(3.14159265358979, "?/123 ,0", "5419351/123 ,50330")]
+        [Arguments(0.5, "# ?/16\"in\".", " 1/1 in.")]
+        [Arguments(0.104, "?/8 .", "13/8 25.")]
+        [Arguments(0.5, "?/8\"in\",", "4/8in,")]
+        [Arguments(0.5, "?/8\"in\",,", "4/8in,")]
+        [Arguments(0.3, "?/12 34", "10/12 34")]
+        [Arguments(0.3, "?/12 03", "1/1  03")]
+        [Arguments(0.3, "?/12 3 0", "3/12 3 0")]
+        [Arguments(0.5, "?/12 3.4", "4/1  3.4")]
+        [Arguments(0.5, "?/1 12.5", "9/1 127.5")]
+        [Arguments(0.5, "?/1 1.04", "1/1 1.04")]
+        [Arguments(3.14159265358979, "?/12 40000", "5419351/12 4250330000")]
+        [Arguments(0.3, "?/12 65536", "3/12 65536")]
+        [Arguments(0.5, "?/12 65535", "1/1  65535")]
+        [Arguments(0.5, "?/123 12345678901", "1/1   12345678901")]
+        [Arguments(0.3, "?/12\"3\"", "4/123")]
+        [Arguments(0.0, "# ?/12 0", "0       ")]
+        [Arguments(0.5, "# ?/12 0", " 1/1  0")]
+        [Arguments(0.0, "# ?/12 3", "0      3")]
+        [Arguments(0.0, "# #/12 0 0", "0")]
+        [Arguments(0.0, "# #/12 ?", "0  ")]
+        [Arguments(0.0, "# #/12 \"ab\"?-3", "0    -3")]
+        [Arguments(0.0, "# #/12 3 0 ? 4", "0   4")]
+        [Arguments(3.14159265358979, "?# #/99999", " 3 244252/9999933")]
+        public async Task TestFractionConstantDenominatorSuffix(double value, string format, string expected)
+        {
+            // Expected values were recorded with Excel 16
+            await Test(value, format, expected);
+        }
+
         [Test]
         [Arguments(0.5, "?/05", "3/0 ")]
         [Arguments(0.3, "?/01", "0/0 ")]
@@ -339,6 +452,21 @@ namespace ExcelNumberFormat.Tests
         [Arguments(0.0, "#?\" x \"#/#", "0      ")]
         [Arguments(-0.001, "?# #/?", "- 0    ")]
         [Arguments(0.0, "?# ?/8", " 0    ")]
+        [Arguments(0.0, "?# #/#?", " 0 ")]
+        [Arguments(3.0, "?# #/#?", " 3 ")]
+        [Arguments(-0.001, "# #/#?", "-0 ")]
+        [Arguments(0.0, "?0 #/#?", " 0 ")]
+        [Arguments(0.0, "# #/#??", "0  ")]
+        [Arguments(0.0, "# #/#?#", "0 ")]
+        [Arguments(0.0, "# #/#?0", "0  ")]
+        [Arguments(0.0, "# #/0??", "0  ")]
+        [Arguments(3.0, "# \"and\" #/#?", "3 ")]
+        [Arguments(3.0, "# #/#?\"c\"", "3 c")]
+        [Arguments(0.0, "# #/?#", "0    ")]
+        [Arguments(0.0, "# #?/#?", "0    ")]
+        [Arguments(7.0, "# #/#\"cd\"?", "7   ")]
+        [Arguments(7.0, "# #/#\"c\"0\"d\"?", "7  ")]
+        [Arguments(7.0, "# #/16\"c\"?", "7  ")]
         public async Task HiddenFraction(double value, string format, string expected)
         {
             await Test(value, format, expected);
@@ -443,6 +571,147 @@ namespace ExcelNumberFormat.Tests
         [Arguments(1.0005, "# ?/1000", "1       ")]
         [Arguments(12345.05, "# ?/10", "12345     ")]
         public async Task FractionConstantDenominatorHalf(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Expected values were recorded with Excel 16 (32-bit). Excel rounds up a value that is one or two doubles under a half,
+        // and one double fewer when the value's mantissa is under 1.5. With an integer part it measures from the fraction part.
+        [Test]
+        [Arguments(2.675, "?/100", "268/100")]
+        [Arguments(0.37499999999999994, "?/4", "2/4")]
+        [Arguments(1.4999999999999996, "?/1", "2/1")]
+        [Arguments(1.4999999999999993, "?/1", "1/1")]
+        [Arguments(2.4999999999999996, "?/1", "3/1")]
+        [Arguments(2.499999999999999, "?/1", "2/1")]
+        [Arguments(0.49999999999999983, "?/1", "0/1")]
+        [Arguments(1.0049999999999997, "?/100", "100/100")]
+        [Arguments(2.5004999999999993, "?/1000", "2500/1000")]
+        [Arguments(-0.29999999999999993, "?/5", "-2/5")]
+        [Arguments(768.0999999999998, "?/5", "3840/5")]
+        [Arguments(0.0037499999999999994, "?/4%", "2/4%")]
+        [Arguments(2.675, "# ?/100", "2 68/100")]
+        [Arguments(0.6249999999999999, "# ?/4", " 3/4")]
+        [Arguments(1.6249999999999998, "# ?/4", "1 2/4")]
+        [Arguments(-1.8749999999999998, "# ?/4", "-2    ")]
+        [Arguments(7.55, "# ?/10", "7 5/10")]
+        public async Task FractionConstantDenominatorNearHalf(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(999.5, "?,??? ?/?", "  999 1/2")]
+        [Arguments(5, "?,??? ?/?", "    5    ")]
+        [Arguments(0.5, "?,??? #/#", "      1/2")]
+        [Arguments(5, "?,\"a\"??? ?/?", " a  5    ")]
+        [Arguments(0.5, "?0,### #/#", " 0,1/2")]
+        [Arguments(0.5, "?,### #/#", "  1/2")]
+        [Arguments(0.5, "?,?## #/#", "   1/2")]
+        [Arguments(0.5, "?#,## #/#", "  1/2")]
+        [Arguments(0.5, "?#,## #/8", "  4/8")]
+        [Arguments(0.5, "?#,## #/?", "  1/2")]
+        [Arguments(0.5, "?#,## #/??", "  1/2 ")]
+        [Arguments(0.5, "?#,## ##/##", "  1/2")]
+        [Arguments(0.5, "?,??# #/#", "    1/2")]
+        [Arguments(0.5, "?,??# #/8", "    4/8")]
+        [Arguments(0.5, "?,??# #/?", "    1/2")]
+        [Arguments(0.5, "?,??# #/??", "    1/2 ")]
+        [Arguments(0.5, "?,??# ##/##", "    1/2")]
+        public async Task UnusedThousandSeparatorInIntegerPart(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Expected values were recorded with Excel 16. A denominator of 1 leaves no fraction, and Excel rounds the integer as the format "0" does.
+        [Test]
+        [Arguments(1.4999999999999964, "# ?/1", "2    ")]
+        [Arguments(1.4999999999999947, "# ?/1", "1    ")]
+        [Arguments(0.49999999999999983, "# ?/1", "1    ")]
+        [Arguments(1.4999999999999964, "# 0/1", "2 0/1")]
+        [Arguments(-12345678901234.5, "# ?/1", "-12345678901235    ")]
+        public async Task FractionDenominatorOneWithIntegerPart(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(0.5, "?# #/#", " 1/2")]
+        [Arguments(-0.5, "?# #/#", "- 1/2")]
+        [Arguments(0.5, "?0# #/#", " 01/2")]
+        [Arguments(0.5, "0# #/#", "01/2")]
+        [Arguments(-0.5, "#?# #/#", "- 1/2")]
+        [Arguments(0.5, "#,?# #/#", " 1/2")]
+        [Arguments(0.5, "?0#\" and \"#/#", " 01/2")]
+        [Arguments(0.5, "?0#\\x#/8", " 04/8")]
+        [Arguments(0.5, "#? #/#", "  1/2")]
+        [Arguments(0.5, "0?\" and \"#/#", "0      1/2")]
+        [Arguments(-0.5, "0?\\x#/8", "-0  4/8")]
+        [Arguments(0.5, "?0 #/#", " 0 1/2")]
+        [Arguments(0.5, "?0#\\x?#/#", " 0  1/2")]
+        [Arguments(0.5, "?# 0/#", " 1/2")]
+        public async Task ZeroIntegerPartLiterals(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Without an integer part, a value of 2147483647 or more shows ##### in Excel and TEXT gives #VALUE!, and the library shows the plain number.
+        // The other expected values were recorded with Excel 16.
+        [Test]
+        [Arguments(2147483647, "?/?", "2147483647")]
+        [Arguments(2147483646.9999998, "?/?", "2147483647/1")]
+        [Arguments(2147483646.5, "?/?", "2147483647/1")]
+        [Arguments(-2147483647, "?/?", "-2147483647")]
+        [Arguments(-2147483646, "?/?", "-2147483646/1")]
+        [Arguments(3000000000.5, "??/??", "3000000000.5")]
+        [Arguments(3000000000.5, "#?/?", "3000000000.5")]
+        [Arguments(3000000000.5, "\"x\"?/? \"y\"", "3000000000.5")]
+        [Arguments(3000000000.5, "?/65535", "3000000000.5")]
+        [Arguments(3000000000.5, "?/8", "3000000000.5")]
+        [Arguments(3000000000.5, "?/1 0", "3000000000.5")]
+        [Arguments(-3000000000.5, "0;?/?", "-3000000000.5")]
+        [Arguments(3000000000.5, "[>5]?/?;0", "3000000000.5")]
+        [Arguments(21474836.47, "?/?%", "21474836.47")]
+        [Arguments(21474836.469999995, "?/?%", "2147483647/1%")]
+        [Arguments(21474836.47, "?/?\\%", "42949673/2%")]
+        [Arguments(2147483647, "# ?/?", "2147483647    ")]
+        [Arguments(3000000000.5, "# ?/?", "3000000000 1/2")]
+        [Arguments(3000000000.5, "# ?/8", "3000000000 4/8")]
+        public async Task FractionWithoutIntegerPartOverInt32(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel keeps the numerator over a constant denominator in 16 bits. Over 32767, the cell shows ##### and TEXT gives #VALUE!,
+        // and the library shows the plain number. The other expected values were recorded with Excel 16.
+        [Test]
+        [Arguments(1.7, "?/32767", "1.7")]
+        [Arguments(4, "?/9999", "4")]
+        [Arguments(12345.678, "?/70000 \"x\"", "12345.678")]
+        [Arguments(32767, "?/1", "32767/1")]
+        [Arguments(32767.49, "?/1", "32767/1")]
+        [Arguments(32767.5, "?/1", "32767.5")]
+        [Arguments(32768, "?/1", "32768")]
+        [Arguments(1e12, "?/1", "1000000000000")]
+        [Arguments(-32767, "?/1", "-32767/1")]
+        [Arguments(-32768, "?/1", "-32768")]
+        [Arguments(-32768, "0;?/1", "-32768")]
+        [Arguments(327.67, "?/1%", "32767/1%")]
+        [Arguments(327.68, "?/1%", "327.68")]
+        [Arguments(32767, "?/65537", "32767/6    ")]
+        [Arguments(32768, "?/65537", "32768")]
+        [Arguments(0.99997, "# ?/32768", " 32767/32768")]
+        [Arguments(1.99999, "# ?/32768", "1.99999")]
+        [Arguments(1.99999, "# ?/98304", "1.99999")]
+        [Arguments(1.99999, "# ?/32767", "2        ")]
+        [Arguments(32768, "# ?/32768", "32768        ")]
+        [Arguments(40000.25, "# ?/8", "40000 2/8")]
+        [Arguments(32768, "?/1 0", "32768/1 0")]
+        [Arguments(40000.25, "?/65535", "160001/6    ")]
+        [Arguments(40000.25, "?/?", "160001/4")]
+        public async Task FractionConstantDenominatorNumeratorOver16Bits(double value, string format, string expected)
         {
             await Test(value, format, expected);
         }
