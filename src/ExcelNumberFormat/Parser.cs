@@ -393,7 +393,8 @@ namespace ExcelNumberFormat
                 reader.ReadOneOrMore('S') ||
                 reader.ReadOneOrMore('g') ||
                 reader.ReadOneOrMore('G') ||
-                reader.ReadOneOrMore('e'))
+                reader.ReadOneOrMore('e') ||
+                (!IsWeekday(reader) && reader.ReadOneOf(Token.BareLiterals)))
             {
                 syntaxError = false;
                 var length = reader.Position - offset;
@@ -402,6 +403,15 @@ namespace ExcelNumberFormat
 
             syntaxError = reader.Position < reader.Length;
             return null;
+        }
+
+        /// <summary>
+        /// Excel reads three or more A in one case as the weekday, which the library does not support. Other runs, such as "aa" and "aAa", are literals.
+        /// </summary>
+        private static bool IsWeekday(Tokenizer reader)
+        {
+            var c = reader.Peek();
+            return (c == 'a' || c == 'A') && reader.Peek(1) == c && reader.Peek(2) == c;
         }
 
         private static bool ReadLiteral(Tokenizer reader)

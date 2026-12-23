@@ -1,9 +1,15 @@
 ﻿using System;
+using System.Buffers;
 
 namespace ExcelNumberFormat
 {
     internal static class Token
     {
+        /// <summary>
+        /// Excel prints these characters as they are, without quotes or an escape. The letters B, D, E, G, H, M, N, S and Y are not here because they are codes.
+        /// </summary>
+        public static readonly SearchValues<char> BareLiterals = SearchValues.Create("'<=>]^`|~ACFIJKLOPQRTUVWXZacfijklopqrtuvwxz");
+
         /// <summary>
         /// True for the ".0", ".00" and ".000" sub-second tokens.
         /// </summary>
@@ -64,7 +70,7 @@ namespace ExcelNumberFormat
                 case ' ':
                     return true;
                 default:
-                    return false;
+                    return BareLiterals.Contains(token[0]);
             }
         }
 
