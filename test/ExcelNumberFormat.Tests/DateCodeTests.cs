@@ -473,5 +473,28 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // A longer run than a code has forms prints its longest form. Recorded with Excel 16
+        [Test]
+        [Arguments(0.0, "hhh", "00")]
+        [Arguments(408.4912697209919, "hhh", "11")]
+        [Arguments(0.0001, "ssss", "09")]
+        [Arguments(408.4912697209919, "hhhh:mm:sss", "11:47:26")]
+        [Arguments(408.4912697209919, "ssss.0", "25.7")]
+        [Arguments(1.0423, "hhh AM/PM", "01 AM")]
+        [Arguments(408.4912697209919, "yyyyy", "1901")]
+        [Arguments(408.4912697209919, "yyyyyyyyyy", "1901")]
+        [Arguments(408.4912697209919, "mmmmmm", "February")]
+        [Arguments(408.4912697209919, "mmmmm", "F")]
+        [Arguments(408.4912697209919, "h:mmmmmmmmm", "11:February")]
+        [Arguments(0.0, "[h]hhh", "000")]
+        [Arguments(0.0, "[hh]hhh", "0000")]
+        [Arguments(0.0, "[hhh]", "000")]
+        [Arguments(0.0, "[h]:mm:sss", "0:00:00")]
+        [Arguments(0.0001, "[s]sss", "909")]
+        public async Task LongRunOfOneCode(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
