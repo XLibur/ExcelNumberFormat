@@ -519,7 +519,8 @@ namespace ExcelNumberFormat
                 reader.ReadOneOrMore('g') ||
                 reader.ReadOneOrMore('G') ||
                 reader.ReadOneOrMore('e') ||
-                (!IsWeekday(reader) && reader.ReadOneOf(Token.BareLiterals)) ||
+                ReadWeekday(reader) ||
+                reader.ReadOneOf(Token.BareLiterals) ||
                 ReadNonAsciiLiteral(reader))
             {
                 syntaxError = false;
@@ -532,12 +533,33 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Excel reads three or more A in one case as the weekday, which the library does not support. Other runs, such as "aa" and "aAa", are literals.
+        /// Excel reads three or more A in one case as the weekday. Other runs, such as "aa" and "aAa", are literals.
+        /// Two weekdays in a row, as in "aaaAAA", are one.
         /// </summary>
-        private static bool IsWeekday(Tokenizer reader)
+        private static bool ReadWeekday(Tokenizer reader)
+        {
+            var start = reader.Position;
+            int length;
+            while ((length = GetWeekdayLength(reader)) >= 3)
+                reader.Advance(length);
+
+            return reader.Position > start;
+        }
+
+        /// <summary>
+        /// The number of A in a row, less the one that starts an "am/pm" or "a/p".
+        /// </summary>
+        private static int GetWeekdayLength(Tokenizer reader)
         {
             var c = reader.Peek();
-            return (c == 'a' || c == 'A') && reader.Peek(1) == c && reader.Peek(2) == c;
+            if (c != 'a' && c != 'A')
+                return 0;
+
+            var length = 1;
+            while (reader.Peek(length) == c)
+                length++;
+
+            return reader.PeekString("am/pm", length - 1) || reader.PeekString("a/p", length - 1) ? length - 1 : length;
         }
 
         private static bool ReadNonAsciiLiteral(Tokenizer reader)

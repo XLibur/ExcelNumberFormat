@@ -14,6 +14,7 @@
 
 ### 🐛 Bug Fixes
 
+- **`aaa` and `aaaa` show the weekday.** The library rejected them, so 408 with `aaa` was `408`. Now it is `Mon`, and `Monday` with `aaaa`. The names follow a locale code, so `[$-411]aaa` is `月`. For the days before March 1900 the weekday is now the one Excel shows, also with `ddd`, so 1 is `Sun` and was `Mon` (([XLibur/ExcelNumberFormat#97](https://github.com/XLibur/ExcelNumberFormat/issues/97)).
 - **Characters outside ASCII are literals without quotes.** The library rejected them, so 20 with `0°C` was `20`. Now it is `20°C`, and `yyyy年m月d日` and `0 😀` work too. Excel takes some characters for a code, such as `é` and `ñ` for E and N. A format with one of these is still invalid unless it is quoted or escaped (([XLibur/ExcelNumberFormat#97](https://github.com/XLibur/ExcelNumberFormat/issues/97)).
 - **`[Color1]` to `[Color56]` count as colors.** The library ignored them, so it accepted `[Color5][Color6]0`, which has two colors, and `[Color57]0`, which has no such color. Both are now invalid, as in Excel (([XLibur/ExcelNumberFormat#97](https://github.com/XLibur/ExcelNumberFormat/issues/97)).
 - **An escape at the end of a format is invalid, as in Excel.** `*`, `_` and `\` act on the next character. With none after it, the library printed the escape itself, so 408.49 with `#/#*` was `817/2*`. The format is now invalid (([XLibur/ExcelNumberFormat#97](https://github.com/XLibur/ExcelNumberFormat/issues/97)).

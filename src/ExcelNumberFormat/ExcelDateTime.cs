@@ -27,6 +27,7 @@ namespace ExcelNumberFormat
             {
                 numericDate += 1462.0;
                 AdjustedDateTime = new DateTime(DoubleDateToTicks(numericDate), DateTimeKind.Unspecified);
+                DayOfWeek = AdjustedDateTime.DayOfWeek;
             }
             else
             {
@@ -36,6 +37,9 @@ namespace ExcelNumberFormat
                 // internal dates on 28/2 1900 should use the same date, but add a day post to get the real date
 
                 var internalDateTime = new DateTime(DoubleDateToTicks(numericDate), DateTimeKind.Unspecified);
+
+                // Excel counts weekdays back from March 1900 through February 29, so January 1 1900 is a Sunday, not the Monday it was
+                DayOfWeek = internalDateTime.DayOfWeek;
                 if (internalDateTime < Excel1900ZeroethMinDate)
                 {
                     AdjustDaysPost = 0;
@@ -80,6 +84,7 @@ namespace ExcelNumberFormat
         {
             AdjustedDateTime = value;
             AdjustDaysPost = 0;
+            DayOfWeek = value.DayOfWeek;
         }
 
         public int Year => AdjustedDateTime.Year;
@@ -96,7 +101,7 @@ namespace ExcelNumberFormat
 
         public int Millisecond => AdjustedDateTime.Millisecond;
 
-        public DayOfWeek DayOfWeek => AdjustedDateTime.DayOfWeek;
+        public DayOfWeek DayOfWeek { get; }
 
         public string ToString(string numberFormat, CultureInfo culture)
         {

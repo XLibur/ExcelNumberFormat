@@ -336,6 +336,12 @@ namespace ExcelNumberFormat
 
                         break;
 
+                    case DateTokenKind.Weekday:
+                        // Unlike the names of ddd and dddd here, these follow the locale in a [$-XXX] code, as in Japanese dates
+                        var names = ((lcid != 0 ? GetLcidCulture(lcid) : null) ?? culture).DateTimeFormat;
+                        result.Append(token.Digits == 3 ? names.GetAbbreviatedDayName(date.DayOfWeek) : names.GetDayName(date.DayOfWeek));
+                        break;
+
                     case DateTokenKind.Hour:
                         AppendPadded(result, containsAmPm ? (date.Hour + 11) % 12 + 1 : date.Hour, token.Digits);
                         break;

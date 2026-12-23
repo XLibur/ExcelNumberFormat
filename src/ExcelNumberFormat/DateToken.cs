@@ -9,6 +9,7 @@ namespace ExcelNumberFormat
         Month,
         Minute,
         Day,
+        Weekday,
         Hour,
         Second,
         Era,
@@ -114,7 +115,11 @@ namespace ExcelNumberFormat
                         continue;
                 }
 
-                if (string.Equals(token, "am/pm", StringComparison.OrdinalIgnoreCase))
+                if (Token.IsWeekday(token))
+                {
+                    result[count++] = (new DateToken(DateTokenKind.Weekday, token.Length));
+                }
+                else if (string.Equals(token, "am/pm", StringComparison.OrdinalIgnoreCase))
                 {
                     result[count++] = (new DateToken(DateTokenKind.AmPm));
                 }
