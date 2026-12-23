@@ -44,7 +44,8 @@ namespace ExcelNumberFormat.Tests
             await Test(value, format, expected);
         }
 
-        // The letters B, E and N mean something else to Excel, and so do three or more A in one case (the weekday)
+        // The letters B, E and N mean something else to Excel, and so do three or more A in one case (the weekday).
+        // In "pcs" the s is a date code, which cannot be next to a number.
         [Test]
         [Arguments("0 b")]
         [Arguments("0 B")]
@@ -54,6 +55,12 @@ namespace ExcelNumberFormat.Tests
         [Arguments("0 aaa")]
         [Arguments("0 AAAA")]
         [Arguments("0[")]
+        [Arguments("0 pcs")]
+        [Arguments("5 pcs")]
+        [Arguments("pm 0")]
+        [Arguments("0E+x")]
+        [Arguments("xE+0")]
+        [Arguments("0E+x0E-0")]
         public async Task CharactersThatAreNotLiterals(string format)
         {
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
