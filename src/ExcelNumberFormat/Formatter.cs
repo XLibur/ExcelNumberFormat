@@ -9,6 +9,9 @@ namespace ExcelNumberFormat
     {
         private const int JapaneseLcid = 0x411;
 
+        /// <summary>
+        /// Formats a value with a section, or returns null if Excel has no text for it, in which case the caller shows the plain value.
+        /// </summary>
         static public string Format(FormatValue value, Section node, CultureInfo culture, bool isDate1904)
         {
             switch (node.Type)
@@ -744,6 +747,11 @@ namespace ExcelNumberFormat
             {
                 integral = Math.Truncate(value);
                 value -= integral;
+            }
+            else if (value >= int.MaxValue)
+            {
+                // Excel cannot show this fraction and gives #####. The library shows the plain value.
+                return null;
             }
 
             // Excel keeps a constant denominator in 16 bits, so 70000 is 4464. A result of 0, or one from 32769 up,
