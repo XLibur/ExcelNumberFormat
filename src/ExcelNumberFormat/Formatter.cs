@@ -758,7 +758,7 @@ namespace ExcelNumberFormat
 
             // Excel keeps a constant denominator in 16 bits, so 70000 is 4464. A result of 0, or one from 32769 up,
             // makes Excel approximate as for ? digits: 65535 as for "?/?", 65534 as for "?/??", the rest as for 7 digits.
-            var constant = format.Fraction.DenominatorConstant % 65536;
+            var constant = (int)(format.Fraction.DenominatorValue % 65536);
             if (constant >= 1 && constant <= 32768)
             {
                 denominator = constant;
@@ -840,29 +840,38 @@ namespace ExcelNumberFormat
             if (format.Fraction.DenominatorPrefix != null)
                 FormatThousands("", false, false, format.Fraction.DenominatorPrefix, culture, fraction);
 
+            ConstantDenominatorSuffix constantSuffix = null;
             if (format.Fraction.DenominatorConstant != 0)
             {
                 // Excel shows one digit of the constant as written for each digit of the denominator it used.
-                // A ? before the slash pads the unused digits with spaces; without one, extra denominator digits follow.
+                // A ? that ends the integer part or is in the numerator pads the unused digits with spaces; without one, extra denominator digits follow.
                 var constantString = format.Fraction.DenominatorConstant.ToString(CultureInfo.InvariantCulture);
                 var shown = Math.Min(denominatorString.Length, constantString.Length);
                 fraction.Append(constantString, 0, shown);
-                if ((format.Fraction.IntegerPart?.Contains("?") ?? false) || format.Fraction.Numerator.Contains("?"))
+                if (format.Fraction.IntegerPart?.FindLast(Token.IsPlaceholder) == "?" || format.Fraction.Numerator.Contains("?"))
+                {
                     fraction.Append(' ', constantString.Length - shown);
+                    constantSuffix = new ConstantDenominatorSuffix(denominatorString.Substring(shown), constantString.Length - shown);
+                }
                 else
+                {
                     fraction.Append(denominatorString, shown, denominatorString.Length - shown);
+                    constantSuffix = new ConstantDenominatorSuffix(string.Empty, 0);
+                }
             }
             else
                 FormatDenominator(denominatorString, format.Fraction.Denominator, fraction);
 
-            if (format.Fraction.DenominatorSuffix != null)
-                FormatThousands("", false, false, format.Fraction.DenominatorSuffix, culture, fraction);
+            var suffixStart = fraction.Length;
+            FormatFractionSuffix(format.Fraction.DenominatorSuffix, constantSuffix, culture, fraction);
 
             if (hideFraction)
             {
                 // Excel blanks a hidden fraction and the literals before it when a ? ends the integer part, is in the numerator or starts the denominator
                 if (format.Fraction.IntegerPart.FindLast(Token.IsPlaceholder) == "?" || format.Fraction.Numerator.Contains("?") || format.Fraction.Denominator[0] == "?")
                     result.Append(' ', integerSuffix.Length + fraction.Length);
+                else if (format.Fraction.DenominatorSuffix != null && constantSuffix != null)
+                    result.Append(' ', fraction.Length - suffixStart - ConstantDenominatorSuffix.GetDroppedLength(format.Fraction.DenominatorSuffix));
                 else
                     result.Append(' ', GetHiddenDenominatorWidth(format.Fraction, culture));
             }
@@ -872,10 +881,20 @@ namespace ExcelNumberFormat
                 result.Append(fraction);
             }
 
-            if (format.Fraction.FractionSuffix != null)
-                FormatThousands("", false, false, format.Fraction.FractionSuffix, culture, result);
+            FormatFractionSuffix(format.Fraction.FractionSuffix, constantSuffix, culture, result);
 
             return StringBuilderCache.GetStringAndRelease(result);
+        }
+
+        static void FormatFractionSuffix(List<string> tokens, ConstantDenominatorSuffix constantSuffix, CultureInfo culture, StringBuilder result)
+        {
+            if (tokens == null)
+                return;
+
+            if (constantSuffix != null)
+                constantSuffix.Format(tokens, result);
+            else
+                FormatThousands("", false, false, tokens, culture, result);
         }
 
         /// <summary>

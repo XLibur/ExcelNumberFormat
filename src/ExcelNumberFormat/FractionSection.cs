@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
@@ -25,7 +26,15 @@ namespace ExcelNumberFormat
 
         public List<string> Denominator { get; set; }
 
+        /// <summary>
+        /// The constant denominator as written, or 0 if the denominator has placeholders.
+        /// </summary>
         public int DenominatorConstant { get; set; }
+
+        /// <summary>
+        /// The number Excel divides by for a constant denominator. A later number in the section replaces the constant.
+        /// </summary>
+        public uint DenominatorValue { get; set; }
 
         public List<string> DenominatorSuffix { get; set; }
 
@@ -61,7 +70,7 @@ namespace ExcelNumberFormat
 
             GetNumerator(numeratorParts, out var integerPart, out var integerSuffix, out var numeratorPart);
 
-            if (!TryGetDenominator(denominatorParts, out var denominatorPrefix, out var denominatorPart, out var denominatorConstant, out var denominatorSuffix, out var fractionSuffix))
+            if (!TryGetDenominator(denominatorParts, out var denominatorPrefix, out var denominatorPart, out var denominatorConstant, out var denominatorValue, out var denominatorSuffix, out var fractionSuffix))
             {
                 format = null;
                 return false;
@@ -76,6 +85,7 @@ namespace ExcelNumberFormat
                 DenominatorPrefix = denominatorPrefix,
                 Denominator = denominatorPart,
                 DenominatorConstant = denominatorConstant,
+                DenominatorValue = denominatorValue,
                 DenominatorSuffix = denominatorSuffix,
                 FractionSuffix = fractionSuffix,
                 PercentMultiplier = Parser.GetPercentMultiplier(tokens)
@@ -159,13 +169,14 @@ namespace ExcelNumberFormat
             }
         }
 
-        static bool TryGetDenominator(List<string> tokens, out List<string> denominatorPrefix, out List<string> denominatorPart, out int denominatorConstant, out List<string> denominatorSuffix, out List<string> fractionSuffix)
+        static bool TryGetDenominator(List<string> tokens, out List<string> denominatorPrefix, out List<string> denominatorPart, out int denominatorConstant, out uint denominatorValue, out List<string> denominatorSuffix, out List<string> fractionSuffix)
         {
             var index = 0;
             var hasPlaceholder = false;
             var hasConstant = false;
 
             var constant = new StringBuilder();
+            denominatorValue = 0;
 
             // Read literals until the first number placeholder or digit
             while (index < tokens.Count)
@@ -239,9 +250,9 @@ namespace ExcelNumberFormat
 
             // Finally extract the detected token ranges
 
-            // Excel rejects a constant of more than 5 digits
+            // Excel rejects a constant of more than 5 digits, and one with a placeholder directly after it
             denominatorConstant = 0;
-            if (hasConstant && (constant.Length > 5 || !int.TryParse(constant.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out denominatorConstant)))
+            if (hasConstant && (constant.Length > 5 || (index < tokens.Count && Token.IsPlaceholder(tokens[index])) || !int.TryParse(constant.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out denominatorConstant)))
             {
                 denominatorPrefix = null;
                 denominatorPart = null;
@@ -257,6 +268,9 @@ namespace ExcelNumberFormat
 
             denominatorPart = tokens.GetRange(denominatorIndex, index - denominatorIndex);
 
+            if (hasConstant)
+                denominatorValue = GetDenominatorValue(tokens, denominatorIndex);
+
             if (index < fractionSuffixIndex)
                 denominatorSuffix = tokens.GetRange(index, fractionSuffixIndex - index);
             else
@@ -268,6 +282,49 @@ namespace ExcelNumberFormat
                 fractionSuffix = null;
 
             return true;
+        }
+
+        /// <summary>
+        /// Excel's rule, found by testing Excel 16: the last run of digits and placeholders gives the value. Only a literal ends a run.
+        /// 0.3 with "?/12 34" is 10/12 34, because 0.3 * 34 is 10. A run without digits, as in "?/12 ?", gives 0.
+        /// After a decimal point each digit adds to the value, up to the first placeholder.
+        /// </summary>
+        static uint GetDenominatorValue(List<string> tokens, int startIndex)
+        {
+            ulong value = 0;
+            var inRun = false;
+            var afterPoint = false;
+            var closed = false;
+
+            for (var i = startIndex; i < tokens.Count; i++)
+            {
+                var token = tokens[i];
+                if (token == ",")
+                    continue;
+
+                if (!Token.IsDigit09(token) && !Token.IsPlaceholder(token) && token != ".")
+                {
+                    inRun = false;
+                    continue;
+                }
+
+                if (!inRun)
+                {
+                    value = 0;
+                    inRun = true;
+                    afterPoint = false;
+                    closed = false;
+                }
+
+                if (token == ".")
+                    afterPoint = true;
+                else if (afterPoint && Token.IsPlaceholder(token))
+                    closed = true;
+                else if (Token.IsDigit09(token) && !closed)
+                    value = Math.Min(value * (afterPoint ? 1u : 10u) + (ulong)(token[0] - '0'), uint.MaxValue);
+            }
+
+            return (uint)value;
         }
     }
 }
