@@ -152,6 +152,8 @@ namespace ExcelNumberFormat
                         invalidBrackets |= color != null;
                         color = parseColor;
                     }
+                    else if (expression.StartsWith(NumberedColor, StringComparison.OrdinalIgnoreCase))
+                        invalidBrackets = true;
                     else if (TryParseCurrencySymbol(expression, out var parseCurrencySymbol))
                     {
                         tokens.Add("\"" + parseCurrencySymbol + "\"");
@@ -624,9 +626,11 @@ namespace ExcelNumberFormat
             return true;
         }
 
+        private const string NumberedColor = "color";
+
         private static bool TryParseColor(string token, out Color color)
         {
-            // TODO: Color1..59
+            // As Excel does, ignore any text after the color
             var tokenizer = new Tokenizer(token);
             if (
                 tokenizer.ReadString("black", true) ||
@@ -636,7 +640,8 @@ namespace ExcelNumberFormat
                 tokenizer.ReadString("magenta", true) ||
                 tokenizer.ReadString("red", true) ||
                 tokenizer.ReadString("white", true) ||
-                tokenizer.ReadString("yellow", true))
+                tokenizer.ReadString("yellow", true) ||
+                ReadNumberedColor(tokenizer))
             {
                 color = new Color()
                 {
@@ -647,6 +652,24 @@ namespace ExcelNumberFormat
 
             color = null;
             return false;
+        }
+
+        /// <summary>
+        /// Reads [Color1] to [Color56]. Excel allows spaces and zeros before the number.
+        /// </summary>
+        private static bool ReadNumberedColor(Tokenizer tokenizer)
+        {
+            if (!tokenizer.ReadString(NumberedColor, true))
+                return false;
+
+            tokenizer.ReadOneOrMore(' ');
+            var start = tokenizer.Position;
+            while (tokenizer.ReadOneOf(Digits))
+            {
+            }
+
+            return int.TryParse(tokenizer.Substring(start, tokenizer.Position - start), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+                && number >= 1 && number <= 56;
         }
 
         private static bool TryParseLcid(string token, out int lcid)
