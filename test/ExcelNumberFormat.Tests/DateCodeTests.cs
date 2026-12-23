@@ -37,5 +37,43 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        [Test]
+        [Arguments("abc", "@AM/PM", "abcAM")]
+        [Arguments("abc", "AM/PM@", "AMabc")]
+        [Arguments("abc", "@A/p", "abcA")]
+        [Arguments("abc", "@a/P", "abca")]
+        [Arguments("abc", "@am/pma/p", "abcAM")]
+        [Arguments("abc", "[$-411]@AM/PM", "abcAM")]
+        [Arguments("abc", "@AM/PM/", "abcAM/")]
+        [Arguments("abc", "AM/PM.@", "AM.abc")]
+        [Arguments("abc", "0;@AM/PM x", "abcAM x")]
+        [Arguments("abc", "0;0;0;AM/PM@", "AMabc")]
+        public async Task AmPmNextToTextPlaceholder(string value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments(0.5, "@AM/PM", "0.5")]
+        [Arguments(408.4912697209919, "AM/PM@", "408.4912697")]
+        [Arguments(-1.5, "@A/P", "-1.5")]
+        [Arguments(0.5, "0;0;0;@AM/PM", "1")]
+        public async Task NumberIgnoresTextPlaceholderWithAmPm(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments("h@AM/PM")]
+        [Arguments("@AM/PM%")]
+        [Arguments("@AM/PM0")]
+        [Arguments("@.AM/PM")]
+        [Arguments("@/AM/PM")]
+        [Arguments("@AM/PM;0")]
+        public async Task RejectsTextPlaceholderMix(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
     }
 }
