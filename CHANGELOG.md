@@ -14,6 +14,7 @@
 
 ### 🐛 Bug Fixes
 
+- **The era codes `g` to `ggg` show nothing without the Japanese locale.** The library showed the era of the culture, so 408 with `g yyyy` was `AD 1901` and is now ` 1901`. With `[$-411]` they still show the Japanese era ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **General shows up to 15 digits and no exponent with a numeral shape such as `[DBNum1]`.** 123456789012.345 with `[DBNum1]General` was `1.23457E+11` and is now `123456789012.345`. A number that needs more than 255 characters keeps the exponent. The digits are still 0 to 9, also with a locale such as `[DBNum1][$-411]`, where Excel shows `一` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **Commas before a color or a condition divide by 1000, and those after it group the digits.** The library took them for one run, so 1234567.891 with `0,[Red],#` was `1,234,568` and is now `1,235`, and 408 with `0.,[Red],0` is `0.4` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A condition compares with the first 15 digits of its number, and rejects a number at the limits of a double.** Excel drops the digits after the 15th, so 123456789012345680 with `[<=123456789012345678]"y";"n"` was `y` and is now `n`. It rejects a number of 1E+308 or more, such as `[<1e308]0`, and one below 1E-309, such as `[<1e-310]0`, so these formats are now invalid ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).

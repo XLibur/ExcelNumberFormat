@@ -383,21 +383,9 @@ namespace ExcelNumberFormat
                         break;
 
                     case DateTokenKind.Era:
+                        // Excel shows nothing in other locales
                         if (lcid == JapaneseLcid && JapaneseEra.TryGet(date.AdjustedDateTime, out var japaneseEra))
-                        {
                             result.Append(token.Digits == 1 ? japaneseEra.Initial : token.Digits == 2 ? japaneseEra.ShortName : japaneseEra.Name);
-                            break;
-                        }
-
-                        var era = culture.DateTimeFormat.Calendar.GetEra(date.AdjustedDateTime);
-                        if (token.Digits < 3)
-                        {
-                            result.Append(culture.DateTimeFormat.GetAbbreviatedEraName(era));
-                        }
-                        else
-                        {
-                            result.Append(culture.DateTimeFormat.GetEraName(era));
-                        }
 
                         break;
 
