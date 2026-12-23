@@ -885,19 +885,20 @@ namespace ExcelNumberFormat
             var suffixStart = fraction.Length;
             FormatFractionSuffix(format.Fraction.DenominatorSuffix, suffixWriter, fraction);
 
-            var fractionSuffix = new StringBuilder();
-            FormatFractionSuffix(format.Fraction.FractionSuffix, suffixWriter, fractionSuffix);
-
             // Excel cannot show more than 255 characters, and counts a hidden fraction in full
-            if (result.Length + integerSuffix.Length + fraction.Length + fractionSuffix.Length > 255)
-                return null;
+            var fullLength = result.Length + integerSuffix.Length + fraction.Length;
 
             if (hideFraction)
                 result.Append(' ', GetHiddenWidth(format.Fraction, integerSuffix.Length, fraction.Length, denominatorStart, suffixStart));
             else
                 result.Append(integerSuffix).Append(fraction);
 
-            return StringBuilderCache.GetStringAndRelease(result.Append(fractionSuffix));
+            var fractionSuffixStart = result.Length;
+            FormatFractionSuffix(format.Fraction.FractionSuffix, suffixWriter, result);
+            fullLength += result.Length - fractionSuffixStart;
+
+            var text = StringBuilderCache.GetStringAndRelease(result);
+            return fullLength > 255 ? null : text;
         }
 
         /// <summary>

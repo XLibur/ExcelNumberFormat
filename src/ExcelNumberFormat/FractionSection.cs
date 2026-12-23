@@ -16,7 +16,7 @@ namespace ExcelNumberFormat
         public List<string> IntegerSuffix { get; set; }
 
         /// <summary>
-        /// A comma between placeholders of the integer part groups its digits. A fraction has no trailing comma scaling.
+        /// A comma between placeholders of the integer part groups its digits. A trailing comma changes <see cref="Scale"/> instead.
         /// </summary>
         public bool ThousandSeparator { get; set; }
 
