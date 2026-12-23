@@ -762,6 +762,11 @@ namespace ExcelNumberFormat
                 denominator = constant;
                 var rr = Math.Round(value * denominator, MidpointRounding.AwayFromZero);
 
+                // Excel keeps this numerator in 16 bits too, before any carry, and shows ##### when it does not fit. The library shows the plain value.
+                // A placeholder after the constant, as in "?/1 0", makes Excel approximate instead, which has no such limit.
+                if (rr > short.MaxValue && format.Fraction.DenominatorSuffix == null)
+                    return null;
+
                 // Without an integer part the fraction stays improper (7/4). With one, a carry (3/3) goes to the integer part.
                 if (format.Fraction.IntegerPart != null)
                 {
