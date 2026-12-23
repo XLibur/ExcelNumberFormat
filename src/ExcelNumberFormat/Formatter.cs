@@ -9,6 +9,9 @@ namespace ExcelNumberFormat
     {
         private const int JapaneseLcid = 0x411;
 
+        /// <summary>
+        /// Formats a value with a section, or returns null if Excel has no text for it, in which case the caller shows the plain value.
+        /// </summary>
         static public string Format(FormatValue value, Section node, CultureInfo culture, bool isDate1904)
         {
             switch (node.Type)
@@ -593,7 +596,7 @@ namespace ExcelNumberFormat
                 result.Append(valueString[digitIndex]);
 
                 if (thousandSeparator)
-                    FormatThousandSeparator(valueString, digitIndex, culture, result);
+                    FormatThousandSeparator(valueString, digitIndex, culture.NumberFormat.NumberGroupSeparator, result);
             }
 
             // Print remaining value digits and format literals
@@ -608,7 +611,9 @@ namespace ExcelNumberFormat
                     FormatPlaceholder(token, c, significant, result);
 
                     if (thousandSeparator && (significant || token.Equals("0")))
-                        FormatThousandSeparator(valueString, digitIndex, culture, result);
+                        FormatThousandSeparator(valueString, digitIndex, culture.NumberFormat.NumberGroupSeparator, result);
+                    else if (thousandSeparator && token.Equals("?"))
+                        FormatThousandSeparator(valueString, digitIndex, " ", result);
 
                     digitIndex++;
                 }
@@ -619,12 +624,12 @@ namespace ExcelNumberFormat
             }
         }
 
-        static void FormatThousandSeparator(string valueString, int digit, CultureInfo culture, StringBuilder result)
+        static void FormatThousandSeparator(string valueString, int digit, string separator, StringBuilder result)
         {
             var positionInTens = valueString.Length - 1 - digit;
             if (positionInTens > 0 && (positionInTens % 3) == 0)
             {
-                result.Append(culture.NumberFormat.NumberGroupSeparator);
+                result.Append(separator);
             }
         }
 
@@ -745,6 +750,11 @@ namespace ExcelNumberFormat
                 integral = Math.Truncate(value);
                 value -= integral;
             }
+            else if (value >= int.MaxValue)
+            {
+                // Excel cannot show this fraction and gives #####. The library shows the plain value.
+                return null;
+            }
 
             // Excel keeps a constant denominator in 16 bits, so 70000 is 4464. A result of 0, or one from 32769 up,
             // makes Excel approximate as for ? digits: 65535 as for "?/?", 65534 as for "?/??", the rest as for 7 digits.
@@ -753,6 +763,11 @@ namespace ExcelNumberFormat
             {
                 denominator = constant;
                 var rr = Math.Round(ScaleUpByEpsilon(value) * denominator, MidpointRounding.AwayFromZero);
+
+                // Excel keeps this numerator in 16 bits too, before any carry, and shows ##### when it does not fit. The library shows the plain value.
+                // A placeholder after the constant, as in "?/1 0", makes Excel approximate instead, which has no such limit.
+                if (rr > short.MaxValue && format.Fraction.DenominatorSuffix == null)
+                    return null;
 
                 // Without an integer part the fraction stays improper (7/4). With one, a carry (3/3) goes to the integer part.
                 if (format.Fraction.IntegerPart != null)
@@ -803,11 +818,12 @@ namespace ExcelNumberFormat
             {
                 FormatThousands(integral.ToString("F0", CultureInfo.InvariantCulture), format.Fraction.ThousandSeparator, hideFraction, format.Fraction.IntegerPart, culture, result);
 
-                // When the integer part prints no digit, Excel drops the literals after it, or blanks them if a ? pads the integer or starts the numerator
+                // Between a 0 integer part and a nonzero numerator, Excel keeps the literals if the last integer placeholder is 0. It blanks them if that is ? or the numerator starts with ?, and drops them otherwise.
+                var lastPlaceholder = format.Fraction.IntegerPart.FindLast(Token.IsPlaceholder);
                 integerSuffix = GetLiterals(format.Fraction.IntegerSuffix);
-                if (!hideFraction && integral == 0 && GetZeroCount(format.Fraction.IntegerPart) == 0)
+                if (!hideFraction && integral == 0 && lastPlaceholder != "0")
                 {
-                    var blank = format.Fraction.IntegerPart.Contains("?") || format.Fraction.Numerator.Find(Token.IsPlaceholder) == "?";
+                    var blank = lastPlaceholder == "?" || format.Fraction.Numerator.Find(Token.IsPlaceholder) == "?";
                     integerSuffix = blank ? new string(' ', integerSuffix.Length) : string.Empty;
                 }
             }
@@ -844,9 +860,11 @@ namespace ExcelNumberFormat
 
             if (hideFraction)
             {
-                // Excel blanks a hidden fraction and the literals before it when a ? ends the integer part or is in the fraction, and drops them otherwise
-                if (format.Fraction.IntegerPart.FindLast(Token.IsPlaceholder) == "?" || format.Fraction.Numerator.Contains("?") || format.Fraction.Denominator.Contains("?"))
+                // Excel blanks a hidden fraction and the literals before it when a ? ends the integer part, is in the numerator or starts the denominator
+                if (format.Fraction.IntegerPart.FindLast(Token.IsPlaceholder) == "?" || format.Fraction.Numerator.Contains("?") || format.Fraction.Denominator[0] == "?")
                     result.Append(' ', integerSuffix.Length + fraction.Length);
+                else
+                    result.Append(' ', GetHiddenDenominatorWidth(format.Fraction, culture));
             }
             else
             {
@@ -895,6 +913,28 @@ namespace ExcelNumberFormat
                 units = 1;
 
             return BitConverter.Int64BitsToDouble(bits + units);
+        }
+
+        /// <summary>
+        /// Returns the width Excel blanks when the first ? of a hidden fraction comes after the first digit of the denominator.
+        /// Excel drops what is before that ?, except literals of the denominator suffix directly before it.
+        /// </summary>
+        static int GetHiddenDenominatorWidth(FractionSection fraction, CultureInfo culture)
+        {
+            var tokens = new List<string>(fraction.Denominator);
+            if (fraction.DenominatorSuffix != null)
+                tokens.AddRange(fraction.DenominatorSuffix);
+
+            var start = tokens.IndexOf("?");
+            if (start < 0)
+                return 0;
+
+            while (start > fraction.Denominator.Count && !Token.IsPlaceholder(tokens[start - 1]))
+                start--;
+
+            var blanked = new StringBuilder();
+            FormatThousands("", false, false, tokens.GetRange(start, tokens.Count - start), culture, blanked);
+            return blanked.Length;
         }
 
         // Adapted from ssf.js 'frac()' helper
