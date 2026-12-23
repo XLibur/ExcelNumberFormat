@@ -6,9 +6,10 @@ namespace ExcelNumberFormat
     {
         public bool ThousandSeparator { get; set; }
 
-        public double ThousandDivisor { get; set; }
-
-        public double PercentMultiplier { get; set; }
+        /// <summary>
+        /// The power of ten that the % and comma tokens scale the value by.
+        /// </summary>
+        public int PowerOfTen { get; set; }
 
         public List<string> BeforeDecimal { get; set; }
 
@@ -20,16 +21,13 @@ namespace ExcelNumberFormat
         {
             if (Parser.ParseNumberTokens(tokens, 0, out var beforeDecimal, out var decimalSeparator, out var afterDecimal) == tokens.Count)
             {
-                var divisor = GetTrailingCommasDivisor(tokens);
-
                 format = new DecimalSection()
                 {
-                    BeforeDecimal = beforeDecimal,
+                    BeforeDecimal = decimalSeparator ? Parser.AddImpliedPlaceholder(beforeDecimal) : beforeDecimal,
                     DecimalSeparator = decimalSeparator,
                     AfterDecimal = afterDecimal,
-                    PercentMultiplier = Parser.GetPercentMultiplier(tokens),
-                    ThousandDivisor = divisor,
-                    ThousandSeparator = beforeDecimal != null && Parser.HasThousandSeparator(beforeDecimal)
+                    PowerOfTen = 2 * Parser.GetPercentCount(tokens) - 3 * GetScalingCommaCount(tokens),
+                    ThousandSeparator = Parser.HasThousandSeparator(beforeDecimal)
                 };
 
                 return true;
@@ -39,14 +37,29 @@ namespace ExcelNumberFormat
             return false;
         }
 
-        static double GetTrailingCommasDivisor(List<string> tokens)
+        /// <summary>
+        /// Counts the commas that divide by 1000: those after the last placeholder, digit or decimal point of the section,
+        /// and those right before a decimal point if no literal comes between them and that last one.
+        /// So 0,.0 scales, but 0,.0"a"0 does not.
+        /// </summary>
+        static int GetScalingCommaCount(List<string> tokens)
         {
-            // Each comma right after the last placeholder or digit divides the result by 1000
-            var divisor = 1.0;
-            for (var i = tokens.FindLastIndex(Token.IsPlaceholderOrDigit) + 1; i > 0 && i < tokens.Count && tokens[i] == ","; i++)
-                divisor *= 1000.0;
+            var last = tokens.FindLastIndex(Token.IsNumberPart);
+            var end = last + 1;
+            while (end < tokens.Count && tokens[end] == ",")
+                end++;
 
-            return divisor;
+            var count = end - last - 1;
+            for (var i = last; i > 0 && (tokens[i] == "," || Token.IsNumberPart(tokens[i])); i--)
+            {
+                if (tokens[i] != ".")
+                    continue;
+
+                for (; tokens[i - 1] == ","; i--)
+                    count++;
+            }
+
+            return count;
         }
     }
 }

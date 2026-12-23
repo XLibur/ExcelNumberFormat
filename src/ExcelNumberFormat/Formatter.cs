@@ -481,35 +481,38 @@ namespace ExcelNumberFormat
             if (double.IsNaN(value) || double.IsInfinity(value))
                 return value.ToString(culture);
 
-            bool thousandSeparator = format.ThousandSeparator;
-            value = value / format.ThousandDivisor;
-            value = value * format.PercentMultiplier;
+            var decimals = format.AfterDecimal != null ? GetDigitCount(format.AfterDecimal) : 0;
+            var valueString = RoundToFixed(Math.Abs(value), format.PowerOfTen, decimals);
+
+            // A number that rounds to zero has no sign
+            var sign = value < 0 && valueString.AsSpan().IndexOfAnyInRange('1', '9') >= 0;
 
             var result = StringBuilderCache.Acquire();
-            FormatNumber(value, format.BeforeDecimal, format.DecimalSeparator, format.AfterDecimal, thousandSeparator, culture, result);
+            FormatNumber(valueString, sign, format.BeforeDecimal, format.DecimalSeparator, format.AfterDecimal, format.ThousandSeparator, culture, result);
             return StringBuilderCache.GetStringAndRelease(result);
         }
 
-        static void FormatNumber(double value, List<string> beforeDecimal, bool decimalSeparator, List<string> afterDecimal, bool thousandSeparator, CultureInfo culture, StringBuilder result)
+        /// <summary>
+        /// Lays out a number that is rounded already, with a point before its decimals if it has any.
+        /// </summary>
+        static void FormatNumber(string valueString, bool sign, List<string> beforeDecimal, bool decimalSeparator, List<string> afterDecimal, bool thousandSeparator, CultureInfo culture, StringBuilder result)
         {
-            int signitificantDigits = 0;
-            if (afterDecimal != null)
-                signitificantDigits = GetDigitCount(afterDecimal);
-
-            var valueString = RoundToFixed(Math.Abs(value), signitificantDigits);
             var decimalPoint = valueString.IndexOf('.');
             var thousandsString = decimalPoint < 0 ? valueString : valueString.Substring(0, decimalPoint);
             var decimalString = decimalPoint < 0 ? "" : valueString.Substring(decimalPoint + 1).TrimEnd('0');
 
-            // A number that rounds to zero has no sign. Scaling can overflow a finite number, and infinity keeps it.
-            if (value < 0 && (double.IsInfinity(value) || valueString.AsSpan().IndexOfAnyInRange('1', '9') >= 0))
+            if (sign)
             {
                 result.Append("-");
             }
 
             if (beforeDecimal != null)
             {
-                FormatThousands(thousandsString, thousandSeparator, false, beforeDecimal, culture, result);
+                // Without a placeholder, as in the format "1", there is no place for the digits
+                if (beforeDecimal.Exists(Token.IsPlaceholder))
+                    FormatThousands(thousandsString, thousandSeparator, false, beforeDecimal, culture, result);
+                else
+                    result.Append(GetLiterals(beforeDecimal));
             }
 
             if (decimalSeparator) { 
@@ -522,10 +525,6 @@ namespace ExcelNumberFormat
             }
         }
 
-        /// <summary>
-        /// Formats a non-negative value with a fixed number of decimals, rounding half away from zero like Excel.
-        /// The double is first reduced to 15 significant digits, as Excel does, so 2.675 rounds to 2.68.
-        /// </summary>
         // "F0" to "F15", so the common digit counts do not build a format string on every call
         private static readonly string[] FixedFormats =
         {
@@ -537,35 +536,28 @@ namespace ExcelNumberFormat
             1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15
         };
 
-        static string FixedFormat(int digits)
-        {
-            return digits < FixedFormats.Length ? FixedFormats[digits] : "F" + digits.ToString(CultureInfo.InvariantCulture);
-        }
-
-        static string RoundToFixed(double value, int digits)
+        /// <summary>
+        /// Formats a non-negative value times a power of ten with a fixed number of decimals, rounding half away from zero like Excel.
+        /// The double is first reduced to 15 significant digits, as Excel does, so 2.675 rounds to 2.68.
+        /// </summary>
+        static string RoundToFixed(double value, int powerOfTen, int digits)
         {
             // Double.ToString("F") is exact, so it only disagrees with Excel's 15 digit rounding at or very near a tie.
-            // Away from a tie the plain format gives the same digits and skips the string/decimal round trip below.
+            // Away from a tie the plain format gives the same digits and skips the decimal digits below.
             // The scaled value stays under 1e9, which keeps the error in its fractional part well below the margin.
-            if (digits < FixedFormats.Length && value < 1e9)
+            if (digits < FixedFormats.Length && Math.Abs(powerOfTen) < Pow10.Length)
             {
-                var scaled = value * Pow10[digits];
+                var shifted = powerOfTen < 0 ? value / Pow10[-powerOfTen] : value * Pow10[powerOfTen];
+                var scaled = shifted * Pow10[digits];
                 if (scaled < 1e9)
                 {
                     var fraction = scaled - Math.Floor(scaled);
                     if (Math.Abs(fraction - 0.5) > 1e-6)
-                        return value.ToString(FixedFormats[digits], CultureInfo.InvariantCulture);
+                        return shifted.ToString(FixedFormats[digits], CultureInfo.InvariantCulture);
                 }
             }
 
-            if (digits <= 28 && value < 7.9e28)
-            {
-                var decimalValue = decimal.Parse(value.ToString("G15", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
-                var rounded = Math.Round(decimalValue, digits, MidpointRounding.AwayFromZero);
-                return rounded.ToString(FixedFormat(digits), CultureInfo.InvariantCulture);
-            }
-
-            return value.ToString(FixedFormat(digits), CultureInfo.InvariantCulture);
+            return SignificantDigits.FromDouble(value).Scale(powerOfTen).ToFixed(digits);
         }
 
         /// <summary>
@@ -674,49 +666,53 @@ namespace ExcelNumberFormat
             // the "E" symbol that corresponds to the number of places that 
             // the decimal point was moved. 
 
-            var baseDigits = 0;
-            if (format.Exponential.BeforeDecimal != null)
-            {
-                baseDigits = GetDigitCount(format.Exponential.BeforeDecimal);
-            }
+            var node = format.Exponential;
+            var baseDigits = node.BeforeDecimal != null ? GetDigitCount(node.BeforeDecimal) : 0;
+            var decimals = node.AfterDecimal != null ? GetDigitCount(node.AfterDecimal) : 0;
+            if (node.ThousandSeparator)
+                baseDigits = Math.Max(baseDigits, 4);
+
+            // How far one step of the exponent moves the decimal point
+            var step = Math.Max(baseDigits, 1);
 
             var exponent = 0;
-            var mantissa = value;
-            var step = Math.Max(baseDigits, 1);
-            var afterDecimalDigits = format.Exponential.AfterDecimal != null ? GetDigitCount(format.Exponential.AfterDecimal) : 0;
-
-            // Zero has no exponent to find
-            if (value != 0)
+            string mantissa;
+            var beforeDecimal = node.BeforeDecimal;
+            if (value == 0)
             {
-                exponent = (int)Math.Floor(Math.Log10(Math.Abs(value)));
-                mantissa = value / Math.Pow(10, exponent);
+                // Zero fills the whole mantissa: ##0.0E+0 shows 000.0E+0
+                mantissa = new string('0', step);
+                beforeDecimal = beforeDecimal?.ConvertAll(token => Token.IsPlaceholder(token) ? "0" : token);
+            }
+            else
+            {
+                var digits = SignificantDigits.FromDouble(value);
 
-                var shift = baseDigits > 0 ? Math.Abs(exponent) % baseDigits : 0;
-                if (shift > 0)
-                {
-                    if (exponent < 0)
-                        shift = (baseDigits - shift);
-
-                    mantissa *= Math.Pow(10, shift);
-                    exponent -= shift;
-                }
+                // Without a placeholder before the decimal point the mantissa is under 1
+                exponent = baseDigits == 0 ? digits.Exponent + 1 : (int)Math.Floor(digits.Exponent / (double)step) * step;
+                mantissa = digits.Scale(-exponent).ToFixed(decimals);
 
                 // Rounding the mantissa can carry it out of its range, 9.999 with 0.00E+00 becomes 10.00.
                 // Move to the next exponent, as Excel does: 1.00E+01.
-                var rounded = double.Parse(RoundToFixed(Math.Abs(mantissa), afterDecimalDigits), CultureInfo.InvariantCulture);
-                if (rounded >= Math.Pow(10, step))
+                if (GetWholeDigitCount(mantissa) > baseDigits)
                 {
-                    mantissa /= Math.Pow(10, step);
                     exponent += step;
+                    mantissa = digits.Scale(-exponent).ToFixed(decimals);
+                }
+                else if (baseDigits == 0 && decimals == 0)
+                {
+                    // Excel's exponent for a mantissa without any digits that rounds to 0
+                    exponent = 1;
                 }
             }
 
             var result = StringBuilderCache.Acquire();
-            FormatNumber(mantissa, format.Exponential.BeforeDecimal, format.Exponential.DecimalSeparator, format.Exponential.AfterDecimal, false, culture, result);
+            FormatNumber(mantissa, value < 0, beforeDecimal, node.DecimalSeparator, node.AfterDecimal, node.ThousandSeparator, culture, result);
 
-            result.Append(format.Exponential.ExponentialToken[0]);
+            result.Append(node.ExponentialToken[0]);
+            result.Append(GetLiterals(node.PowerPrefix));
 
-            if (format.Exponential.ExponentialToken[1] == '+' && exponent >= 0)
+            if (node.ExponentialToken[1] == '+' && exponent >= 0)
             {
                 result.Append("+");
             }
@@ -725,8 +721,31 @@ namespace ExcelNumberFormat
                 result.Append("-");
             }
 
-            FormatThousands(Math.Abs(exponent).ToString(CultureInfo.InvariantCulture), false, false, format.Exponential.Power, culture, result);
+            if (node.Power.Exists(Token.IsPlaceholder))
+                FormatThousands(Math.Abs(exponent).ToString(CultureInfo.InvariantCulture), node.ThousandSeparator, true, node.Power, culture, result);
+            else
+                result.Append(GetLiterals(node.Power));
+
+            if (node.PowerAfterDecimal != null)
+            {
+                result.Append(culture.NumberFormat.NumberDecimalSeparator);
+                FormatDecimals("", node.PowerAfterDecimal, result);
+            }
+
             return StringBuilderCache.GetStringAndRelease(result);
+        }
+
+        /// <summary>
+        /// The number of digits before the decimal point, or 0 if that part is zero.
+        /// </summary>
+        static int GetWholeDigitCount(string valueString)
+        {
+            var whole = valueString.AsSpan();
+            var decimalPoint = whole.IndexOf('.');
+            if (decimalPoint >= 0)
+                whole = whole.Slice(0, decimalPoint);
+
+            return whole.TrimStart('0').Length;
         }
 
         static string FormatFraction(double value, Section format, CultureInfo culture)
@@ -737,7 +756,6 @@ namespace ExcelNumberFormat
 
             // Kept as double, a whole part can be larger than an int
             double integral = 0;
-            double whole = 0;
             double numerator;
             int denominator;
 
@@ -753,6 +771,10 @@ namespace ExcelNumberFormat
             if (double.IsInfinity(value) || (format.Fraction.IntegerPart == null && dividesByConstant && value * constant >= 8.98846567431158E+307))
                 value = 0;
 
+            // Excel shows the whole part of the value rounded to 15 digits, but takes the fraction from the value as it is.
+            // So 123456789012345.6 with "# ?/?" is 123456789012346 3/5. A fraction that carries has its whole part in integral.
+            var whole = value;
+
             if (format.Fraction.IntegerPart != null)
             {
                 // Too long for the 255 characters that Excel can show
@@ -760,9 +782,8 @@ namespace ExcelNumberFormat
                     return null;
 
                 // The fraction comes from the value as it is, but the integer part from the value rounded to 15 digits
-                whole = Math.Truncate(value);
-                integral = Math.Truncate(RoundTo15Digits(value));
-                value -= whole;
+                integral = Math.Truncate(value);
+                value -= integral;
             }
             else if (value >= int.MaxValue)
             {
@@ -786,14 +807,16 @@ namespace ExcelNumberFormat
                     if (denominator == 1)
                     {
                         // A denominator of 1 leaves no fraction, and Excel rounds the whole value as the format "0" does
-                        integral = RoundTo15Digits(double.Parse(RoundToFixed(RoundTo15Digits(whole + value), 0), CultureInfo.InvariantCulture));
+                        integral = double.Parse(RoundToFixed(integral + value, 0, 0), CultureInfo.InvariantCulture);
+                        whole = integral;
                         rr = 0;
                     }
-                    else if (rr >= denominator)
-                    {
-                        integral = RoundTo15Digits(whole + 1);
-                        rr -= denominator;
-                    }
+
+                    var carry = Math.Floor(rr / denominator);
+                    integral += carry;
+                    rr -= carry * denominator;
+                    if (carry > 0)
+                        whole = integral;
                 }
 
                 numerator = rr;
@@ -808,7 +831,8 @@ namespace ExcelNumberFormat
 
                 if (format.Fraction.IntegerPart != null && numerator >= denominator)
                 {
-                    integral = RoundTo15Digits(whole + 1);
+                    integral += Math.Floor(numerator / denominator);
+                    whole = integral;
                     numerator = 0;
                     denominator = 1;
                 }
@@ -833,7 +857,7 @@ namespace ExcelNumberFormat
 
                 // Excel shows the 0 of "0 0/8" too, but not for a last # directly before a numerator that starts with 0, as in "# 0/8"
                 var significantZero = numerator == 0 && !(lastPlaceholder == "#" && firstNumeratorPlaceholder == "0");
-                FormatThousands(ToWholeNumberString(integral), format.Fraction.ThousandSeparator, significantZero, format.Fraction.IntegerPart, culture, result);
+                FormatThousands(SignificantDigits.FromDouble(whole).ToWhole(), format.Fraction.ThousandSeparator, significantZero, format.Fraction.IntegerPart, culture, result);
 
                 // After an integer part that shows no 0, Excel keeps the literals if the last integer placeholder is 0. It blanks them if that is ? or the numerator starts with ?, and drops them otherwise.
                 integerSuffix = GetLiterals(format.Fraction.IntegerSuffix);
@@ -931,32 +955,6 @@ namespace ExcelNumberFormat
         {
             if (tokens != null)
                 suffixWriter.Format(tokens, result);
-        }
-
-        /// <summary>
-        /// Rounds a non-negative value to the 15 significant digits Excel keeps. Excel rounds a tie down, so 123456789012345.5 is 123456789012345.
-        /// </summary>
-        static double RoundTo15Digits(double value)
-        {
-            var rounded = double.Parse(value.ToString("E14", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
-
-            // Only values from 10^14 up to 10^17 can be exactly between two 15-digit numbers that differ before the decimal point
-            var unit = value < 1E+15 ? 1 : value < 1E+16 ? 10 : 100;
-            return value >= 1E+14 && value < 1E+17 && rounded - value == unit / 2.0 ? rounded - unit : rounded;
-        }
-
-        /// <summary>
-        /// Returns the digits of a whole number that has at most 15 significant digits, with zeros after them.
-        /// "F0" would print the exact value of the double, such as 100000000000000007629769841091887003294964970946560 for 1E+50.
-        /// </summary>
-        static string ToWholeNumberString(double value)
-        {
-            if (value < 1E+15)
-                return value.ToString("F0", CultureInfo.InvariantCulture);
-
-            var text = value.ToString("E14", CultureInfo.InvariantCulture);
-            var exponent = int.Parse(text.Substring(17), CultureInfo.InvariantCulture);
-            return (text.Substring(0, 1) + text.Substring(2, 14)).PadRight(exponent + 1, '0');
         }
 
         /// <summary>
