@@ -450,5 +450,28 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(new System.DateTime(2024, 7, 25, 13, 45, 30), "h:mm General", "13:45 30.5");
         }
+
+        // The 1900 date system has no negative dates. Excel shows ##### and the library the plain number. Only an elapsed time without another code shows one. Recorded with Excel 16
+        [Test]
+        [Arguments(-1.0, "yyyy-mm-dd", "-1")]
+        [Arguments(-0.25, "yyyy-mm-dd hh:mm", "-0.25")]
+        [Arguments(-0.5, "h:mm", "-0.5")]
+        [Arguments(-1e-06, "h", "-1E-06")]
+        [Arguments(-0.5, "[h]:mm", "-0.5")]
+        [Arguments(-0.5, "[m]:ss.0", "-0.5")]
+        [Arguments(-0.5, "0;AM/PM", "-0.5")]
+        [Arguments(-1.0, "0;yyyy", "-1")]
+        [Arguments(-0.5, "h:mm;@", "-0.5")]
+        [Arguments(-0.5, "[h]", "-12")]
+        [Arguments(-0.5, "[s]", "-43200")]
+        [Arguments(-0.5, "[h];[h]", "12")]
+        [Arguments(-0.5, "[h]General", "-120.5")]
+        [Arguments(-0.5, "0 AM/PM", "-0.5")]
+        [Arguments(-0.5, "h;-0", "-1")]
+        [Arguments(-0.5, "h;;", "")]
+        public async Task NegativeNumberHasNoDateIn1900(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
