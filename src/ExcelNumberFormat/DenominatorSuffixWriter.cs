@@ -38,18 +38,20 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Where the text ends that a hidden fraction blanks in the last formatted tokens: up to the denominator digits printed before a decimal point. It is 0 if there are none.
+        /// Prints the tokens, and returns where the text ends that belongs to the fraction, so that a hidden fraction hides it too: up to the last 0 or # before the first ?,
+        /// or up to the denominator digits printed before a decimal point. It is the start of the text if there is neither.
         /// </summary>
-        public int HiddenEnd { get; private set; }
-
-        public void Format(List<string> tokens, StringBuilder result)
+        public int Format(List<string> tokens, StringBuilder result)
         {
-            HiddenEnd = 0;
+            var fractionEnd = result.Length;
+            var firstQuestionMark = tokens.IndexOf("?");
+            var hiddenTokens = firstQuestionMark < 0 ? tokens.Count : firstQuestionMark;
 
             // Once a ? prints a space, the ? directly after it do too. After the decimal point a # is a ? that leaves out the space.
             string blankToken = null;
-            foreach (var token in tokens)
+            for (var i = 0; i < tokens.Count; i++)
             {
+                var token = tokens[i];
                 if (token == ",")
                     continue;
 
@@ -61,6 +63,8 @@ namespace ExcelNumberFormat
                         blankToken = null;
 
                     FormatOptionalDigit(blankToken != null, token == "?" ? " " : string.Empty, result);
+                    if (i < hiddenTokens)
+                        fractionEnd = result.Length;
                     continue;
                 }
 
@@ -68,6 +72,8 @@ namespace ExcelNumberFormat
                 if (Token.IsPlaceholder(token))
                 {
                     FormatZero(token, result);
+                    if (i < hiddenTokens)
+                        fractionEnd = result.Length;
                     continue;
                 }
 
@@ -79,7 +85,7 @@ namespace ExcelNumberFormat
                         if (nextDigit < digits.Length)
                         {
                             FlushDigits(digits.Length - nextDigit, result);
-                            HiddenEnd = result.Length;
+                            fractionEnd = result.Length;
                         }
                     }
 
@@ -88,18 +94,8 @@ namespace ExcelNumberFormat
 
                 result.Append(Formatter.GetLiteral(token));
             }
-        }
 
-        /// <summary>
-        /// The length that a hidden fraction drops from the suffix when no other ? pads it: up to the last 0 or # before the first ?.
-        /// </summary>
-        public static int GetDroppedLength(List<string> tokens)
-        {
-            var firstQuestionMark = tokens.IndexOf("?");
-            var end = tokens.GetRange(0, firstQuestionMark < 0 ? tokens.Count : firstQuestionMark).FindLastIndex(Token.IsPlaceholder) + 1;
-            var dropped = new StringBuilder();
-            new DenominatorSuffixWriter(string.Empty, 0, 0, false).Format(tokens.GetRange(0, end), dropped);
-            return dropped.Length;
+            return fractionEnd;
         }
 
         private void FormatOptionalDigit(bool blank, string blankText, StringBuilder result)

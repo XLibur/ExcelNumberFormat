@@ -932,25 +932,24 @@ namespace ExcelNumberFormat
                 suffixWriter = new DenominatorSuffixWriter(string.Empty, blanks, zeros, false);
             }
 
-            var suffixStart = fraction.Length;
-            FormatFractionSuffix(format.Fraction.DenominatorSuffix, suffixWriter, fraction);
+            var hiddenEnd = FormatFractionSuffix(format.Fraction.DenominatorSuffix, suffixWriter, fraction);
 
             // Excel cannot show more than 255 characters, and counts a hidden fraction in full
             var fullLength = result.Length + integerSuffix.Length + fraction.Length;
 
             if (hideFraction)
-                result.Append(' ', GetHiddenWidth(format.Fraction, integerSuffix.Length, fraction.Length, denominatorStart, suffixStart));
+                result.Append(' ', GetHiddenWidth(format.Fraction, integerSuffix.Length, fraction.Length, denominatorStart, hiddenEnd));
             else
                 result.Append(integerSuffix).Append(fraction);
 
             var fractionSuffixStart = result.Length;
-            FormatFractionSuffix(format.Fraction.FractionSuffix, suffixWriter, result);
+            hiddenEnd = FormatFractionSuffix(format.Fraction.FractionSuffix, suffixWriter, result);
             fullLength += result.Length - fractionSuffixStart;
 
-            if (hideFraction && suffixWriter.HiddenEnd > fractionSuffixStart)
+            if (hideFraction)
             {
                 // Without a ? to pad it, a hidden fraction leaves no spaces
-                var hiddenLength = suffixWriter.HiddenEnd - fractionSuffixStart;
+                var hiddenLength = hiddenEnd - fractionSuffixStart;
                 result.Remove(fractionSuffixStart, hiddenLength);
                 if (padded)
                     result.Insert(fractionSuffixStart, " ", hiddenLength);
@@ -967,8 +966,8 @@ namespace ExcelNumberFormat
         /// <param name="literalsLength">The length of the literals before the fraction</param>
         /// <param name="length">The length of the fraction as it would print, up to the last placeholder of the section</param>
         /// <param name="denominatorStart">Where the denominator starts in the fraction</param>
-        /// <param name="suffixStart">Where the denominator suffix starts in the fraction</param>
-        static int GetHiddenWidth(FractionSection fraction, int literalsLength, int length, int denominatorStart, int suffixStart)
+        /// <param name="hiddenEnd">Where the text ends that the fraction drops when no ? pads it</param>
+        static int GetHiddenWidth(FractionSection fraction, int literalsLength, int length, int denominatorStart, int hiddenEnd)
         {
             var firstBlank = fraction.Denominator.IndexOf("?");
 
@@ -980,16 +979,12 @@ namespace ExcelNumberFormat
             if (firstBlank > 0)
                 return length - denominatorStart - GetZeroCount(fraction.Denominator.GetRange(0, firstBlank));
 
-            if (fraction.DenominatorSuffix == null)
-                return 0;
-
-            return length - suffixStart - DenominatorSuffixWriter.GetDroppedLength(fraction.DenominatorSuffix);
+            return length - hiddenEnd;
         }
 
-        static void FormatFractionSuffix(List<string> tokens, DenominatorSuffixWriter suffixWriter, StringBuilder result)
+        static int FormatFractionSuffix(List<string> tokens, DenominatorSuffixWriter suffixWriter, StringBuilder result)
         {
-            if (tokens != null)
-                suffixWriter.Format(tokens, result);
+            return tokens == null ? result.Length : suffixWriter.Format(tokens, result);
         }
 
         /// <summary>

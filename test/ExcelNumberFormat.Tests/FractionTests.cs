@@ -971,5 +971,18 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(3.000000001, "# ./8 #", "3")]
+        [Arguments(3.000000001, "# #./8 x##", "3")]
+        [Arguments(3.000000001, "# #./8 ?", "3  ")]
+        [Arguments(3.000000001, "# #./1 9999.9#", "3")]
+        [Arguments(3.000000001, "# #./1 9999.9?", "3   ")]
+        [Arguments(3.000000001, "# ?/1 9999.9#", "3               ")]
+        public async Task HiddenFractionWithDecimalPointAndSuffix(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
