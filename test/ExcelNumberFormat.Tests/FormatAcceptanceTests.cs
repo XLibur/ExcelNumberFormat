@@ -240,5 +240,62 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments("@;0")]
+        [Arguments("@;")]
+        [Arguments("@;@")]
+        [Arguments("\"a\"@;\"b\"")]
+        [Arguments("0;@;0")]
+        [Arguments("0;@;")]
+        [Arguments("0;0;@;0")]
+        [Arguments("0;0;@;@")]
+        [Arguments("0;0;0;0")]
+        [Arguments("0;0;0;0/0")]
+        [Arguments("0;0;0;0E+0")]
+        [Arguments("0;0;0;.")]
+        [Arguments("0;0;0;%")]
+        [Arguments("0;0;0;General%")]
+        [Arguments("0;0;0;h")]
+        [Arguments("0;0;0;[h]")]
+        [Arguments("0;0;0;AM/PM%")]
+        [Arguments("0;0;0;AM/PM.0")]
+        [Arguments("0;0;0;[=1]\"a\"")]
+        [Arguments("0;0;0;;")]
+        [Arguments("0;0;0;@;")]
+        [Arguments("0;0;0;@;@")]
+        [Arguments("0;0;[=3]0")]
+        [Arguments("0;[=3]0;[=4]0")]
+        [Arguments("[>5]@")]
+        [Arguments("[>5]@;0")]
+        [Arguments("0;[=1]@")]
+        public async Task SectionsThatExcelRejects(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments("@")]
+        [Arguments("0;@")]
+        [Arguments("0;0;@")]
+        [Arguments("0;0;0;@")]
+        [Arguments("0;0;0;\"a\"@")]
+        [Arguments("0;0;0;[Red]@")]
+        [Arguments("0;0;0;\"a\"")]
+        [Arguments("0;0;0;General")]
+        [Arguments("0;0;0;AM/PM")]
+        [Arguments("0;0;0;[Red]")]
+        [Arguments("0;0;0;,")]
+        [Arguments("0;0;0;:")]
+        [Arguments("0;0;0;")]
+        [Arguments(";;;")]
+        [Arguments("[=1]0;[=2]0;0")]
+        [Arguments("0;[=3]0;0;@")]
+        public async Task SectionsThatExcelAccepts(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsTrue();
+        }
     }
 }
