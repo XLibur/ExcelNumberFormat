@@ -133,7 +133,6 @@ namespace ExcelNumberFormat
             bool hasDurationParts = false;
             bool hasGeneralPart = false;
             bool hasTextPart = false;
-            bool hasPlaceholders = false;
             Condition condition = null;
             Color color = null;
             var lcid = 0;
@@ -156,7 +155,6 @@ namespace ExcelNumberFormat
                 if (isRepeatedColon)
                     continue;
 
-                hasPlaceholders |= Token.IsPlaceholder(token);
                 token = TrimElapsedTime(token);
 
                 if (Token.IsDatePart(token))
@@ -235,25 +233,22 @@ namespace ExcelNumberFormat
                 return null;
             }
 
+            // An AM/PM after a number does not make a date, but follows the number
+            var hasAmPmAfterNumber = hasDateParts && IsNumberWithAmPm(tokens);
+            if (hasAmPmAfterNumber)
+                hasDateParts = false;
+
             if (tokens.Exists(Token.IsBareLiteral) && !AllowsBareLiterals(tokens, hasDateParts))
             {
                 syntaxError = true;
                 return null;
             }
 
-            if (!hasDateParts && (!TryQuoteAfterColon(tokens, out tokens) || (tokens.Contains("/") && !FractionSection.IsValid(tokens))))
+            if (!hasDateParts && (!TryQuoteAfterNumber(tokens, out tokens) || (tokens.Contains("/") && !FractionSection.IsValid(tokens))))
             {
                 syntaxError = true;
                 return null;
             }
-
-            SectionType type;
-            FractionSection fraction = null;
-            ExponentialSection exponential = null;
-            DecimalSection number = null;
-            List<string> generalTextDateDuration = null;
-            DateToken[] dateTokens = null;
-            var dateContainsAmPm = false;
 
             var hasNumberPart = tokens.Exists(Token.IsNumberPart);
             var hasPercent = tokens.Contains("%");
@@ -267,73 +262,107 @@ namespace ExcelNumberFormat
                 return null;
             }
 
-            if (hasDateParts)
+            var section = new Section()
             {
-                if (hasDurationParts)
-                {
-                    type = SectionType.Duration;
-                }
-                else
-                {
-                    type = SectionType.Date;
-                }
-
-                ParseMilliseconds(tokens, out generalTextDateDuration);
-
-                if (type == SectionType.Duration)
-                    generalTextDateDuration = QuoteLiteralCommas(generalTextDateDuration, false);
-
-                if (type == SectionType.Date)
-                    dateTokens = DateToken.Create(generalTextDateDuration, out dateContainsAmPm);
-            }
-            else if (hasPlaceholders && FractionSection.TryParse(tokens, out fraction))
-            {
-                type = SectionType.Fraction;
-            }
-            else
-            {
-                tokens = QuoteLiteralCommas(tokens, true);
-
-                if (hasGeneralPart)
-                {
-                    type = SectionType.General;
-                    generalTextDateDuration = tokens;
-                }
-                else if (hasNumberPart && ExponentialSection.TryParse(tokens, out exponential))
-                {
-                    type = SectionType.Exponential;
-                }
-                else if (hasNumberPart && DecimalSection.TryParse(tokens, out number))
-                {
-                    type = SectionType.Number;
-                }
-                else if (!hasPlaceholders && !tokens.Exists(Token.IsExponent))
-                {
-                    type = SectionType.Text;
-                    generalTextDateDuration = tokens;
-                }
-                else
-                {
-                    // Unable to parse format string
-                    syntaxError = true;
-                    return null;
-                }
-            }
-
-            return new Section()
-            {
-                Type = type,
                 SectionIndex = index,
                 Color = color,
                 Condition = condition,
-                Fraction = fraction,
-                Exponential = exponential,
-                Number = number,
-                Lcid = lcid,
-                GeneralTextDateDurationParts = generalTextDateDuration,
-                DateTokens = dateTokens,
-                DateContainsAmPm = dateContainsAmPm
+                Lcid = lcid
             };
+
+            if (hasDateParts)
+            {
+                ParseMilliseconds(tokens, out var dateParts);
+                if (hasDurationParts)
+                {
+                    section.Type = SectionType.Duration;
+                    section.GeneralTextDateDurationParts = QuoteLiteralCommas(dateParts, false);
+                }
+                else
+                {
+                    section.Type = SectionType.Date;
+                    section.GeneralTextDateDurationParts = dateParts;
+                    section.DateTokens = DateToken.Create(dateParts, out var dateContainsAmPm);
+                    section.DateContainsAmPm = dateContainsAmPm;
+                }
+
+                return section;
+            }
+
+            if (hasAmPmAfterNumber)
+            {
+                section.NumberWithAmPm = tokens;
+                tokens = ReplaceAmPm(tokens, _ => "AM");
+            }
+
+            if (TryParseNumber(tokens, section))
+                return section;
+
+            // Unable to parse format string
+            syntaxError = true;
+            return null;
+        }
+
+        /// <summary>
+        /// Parses the tokens of a number, General or text into a section.
+        /// </summary>
+        internal static bool TryParseNumber(List<string> tokens, Section section)
+        {
+            var hasPlaceholders = tokens.Exists(Token.IsPlaceholder);
+            if (hasPlaceholders && FractionSection.TryParse(tokens, out var fraction))
+            {
+                section.Type = SectionType.Fraction;
+                section.Fraction = fraction;
+                return true;
+            }
+
+            tokens = QuoteLiteralCommas(tokens, true);
+            if (tokens.Exists(Token.IsGeneral))
+            {
+                section.Type = SectionType.General;
+                section.GeneralTextDateDurationParts = tokens;
+                return true;
+            }
+
+            var hasNumberPart = tokens.Exists(Token.IsNumberPart);
+            if (hasNumberPart && ExponentialSection.TryParse(tokens, out var exponential))
+            {
+                section.Type = SectionType.Exponential;
+                section.Exponential = exponential;
+                return true;
+            }
+
+            if (hasNumberPart && DecimalSection.TryParse(tokens, out var number))
+            {
+                section.Type = SectionType.Number;
+                section.Number = number;
+                return true;
+            }
+
+            if (hasPlaceholders || tokens.Exists(Token.IsExponent))
+                return false;
+
+            section.Type = SectionType.Text;
+            section.GeneralTextDateDurationParts = tokens;
+            return true;
+        }
+
+        /// <summary>
+        /// Whether the only date parts are AM/PM and a number comes before them, as in "0 AM/PM".
+        /// </summary>
+        private static bool IsNumberWithAmPm(List<string> tokens)
+        {
+            return !tokens.Exists(token => Token.IsDatePart(token) && !Token.IsAmPm(token))
+                && tokens.FindIndex(Token.IsNumberPart) is var number and >= 0
+                && number < tokens.FindIndex(Token.IsAmPm);
+        }
+
+        /// <summary>
+        /// Replaces each AM/PM and A/P with a literal.
+        /// </summary>
+        internal static List<string> ReplaceAmPm(List<string> tokens, Func<string, string> getText)
+        {
+            return tokens.ConvertAll(token => Token.IsAmPm(token) ? "\"" + getText(token) + "\"" : token);
         }
 
         /// <summary>
@@ -484,18 +513,18 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// After a colon, Excel takes a . or / as text, and rejects a digit or an exponent.
+        /// After a colon or an AM/PM, Excel takes a . or / as text, and rejects a digit or an exponent.
         /// A % still scales the number.
         /// </summary>
-        private static bool TryQuoteAfterColon(List<string> tokens, out List<string> result)
+        private static bool TryQuoteAfterNumber(List<string> tokens, out List<string> result)
         {
             result = tokens;
-            var colon = tokens.IndexOf(":");
-            if (colon < 0)
+            var end = tokens.FindIndex(token => token == ":" || Token.IsAmPm(token));
+            if (end < 0)
                 return true;
 
-            result = tokens.GetRange(0, colon);
-            for (var i = colon; i < tokens.Count; i++)
+            result = tokens.GetRange(0, end);
+            for (var i = end; i < tokens.Count; i++)
             {
                 var token = tokens[i];
                 if (Token.IsPlaceholderOrDigit(token) || Token.IsExponent(token))

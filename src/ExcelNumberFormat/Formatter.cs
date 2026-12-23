@@ -14,6 +14,9 @@ namespace ExcelNumberFormat
         /// </summary>
         static public string Format(FormatValue value, Section node, CultureInfo culture, bool isDate1904)
         {
+            if (node.NumberWithAmPm != null)
+                return FormatNumberWithAmPm(value, node, culture, isDate1904);
+
             switch (node.Type)
             {
                 case SectionType.Number:
@@ -63,6 +66,21 @@ namespace ExcelNumberFormat
                 default:
                     throw new InvalidOperationException("Unknown number format section");
             }
+        }
+
+        /// <summary>
+        /// Shows the number, and the AM or PM of the same value as a date. Excel shows a value without a date as #####.
+        /// </summary>
+        static string FormatNumberWithAmPm(FormatValue value, Section node, CultureInfo culture, bool isDate1904)
+        {
+            if (value.Kind != FormatValueKind.Number || value.IsNegative || !ExcelDateTime.TryConvert(RoundSeconds(value, 0), isDate1904, culture, out var date))
+                return null;
+
+            var tokens = Parser.ReplaceAmPm(node.NumberWithAmPm, token =>
+                FormatDate(date, DateToken.Create(new List<string>() { token }, out _), true, node.Lcid, culture));
+            var section = new Section();
+            Parser.TryParseNumber(tokens, section);
+            return Format(value, section, culture, isDate1904);
         }
 
         static string FormatDateOrDuration(FormatValue value, Section node, CultureInfo culture, bool isDate1904)
