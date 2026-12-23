@@ -75,5 +75,53 @@ namespace ExcelNumberFormat.Tests
         {
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
         }
+
+        [Test]
+        [Arguments(Morning, ":.0", ":.7")]
+        [Arguments(Morning, ":.00", ":.70")]
+        [Arguments(Morning, ":.000", ":.704")]
+        [Arguments(1234.5678, "x:.0", "x:.9")]
+        [Arguments(Morning, ": .0", ": .7")]
+        [Arguments(Morning, ":..0", ":..7")]
+        [Arguments(Morning, ":/.0", ":/.7")]
+        [Arguments(Morning, ":.0:.0", ":.7:.7")]
+        [Arguments(Morning, ":.0;-:.0", ":.7")]
+        [Arguments(-1.5, ":.0", "-1.5")]
+        [Arguments(2958466.0, ":.0", "2958466")]
+        [Arguments(Morning, ":.", ":.")]
+        public async Task SubSecondAfterColonIsADate(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments(Morning, "s.0 x", "25.7 x")]
+        [Arguments(Morning, "mm:ss.0 x", "47:25.7 x")]
+        [Arguments(Morning, "x s.0", "x 25.7")]
+        [Arguments(Morning, "[h]:mm:ss.0 f", "9803:47:25.7 f")]
+        [Arguments(Morning, "s.0 <", "25.7 <")]
+        public async Task LettersPrintNextToSubSeconds(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments(":.0000")]
+        [Arguments("0:.0")]
+        [Arguments(":0")]
+        [Arguments(":.#")]
+        [Arguments(":.-0")]
+        [Arguments(":%.0")]
+        [Arguments(":.0%")]
+        [Arguments(":.0@")]
+        [Arguments(":.0E+0")]
+        [Arguments(".:.0")]
+        [Arguments("/:.0")]
+        [Arguments(".0 x s")]
+        [Arguments("s.0 x0")]
+        public async Task RejectsSubSecondsWithoutAColonOrDate(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
     }
 }
