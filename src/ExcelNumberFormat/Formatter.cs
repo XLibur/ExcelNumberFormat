@@ -748,6 +748,11 @@ namespace ExcelNumberFormat
                 integral = Math.Truncate(value);
                 value -= integral;
             }
+            else if (value >= int.MaxValue)
+            {
+                // Excel cannot show this fraction and gives #####. The library shows the plain value.
+                return null;
+            }
 
             // Excel keeps a constant denominator in 16 bits, so 70000 is 4464. A result of 0, or one from 32769 up,
             // makes Excel approximate as for ? digits: 65535 as for "?/?", 65534 as for "?/??", the rest as for 7 digits.
