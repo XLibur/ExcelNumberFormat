@@ -22,14 +22,13 @@ namespace ExcelNumberFormat
             {
                 bool thousandSeparator;
                 var divisor = GetTrailingCommasDivisor(tokens, out thousandSeparator);
-                var multiplier = GetPercentMultiplier(tokens);
 
                 format = new DecimalSection()
                 {
                     BeforeDecimal = beforeDecimal,
                     DecimalSeparator = decimalSeparator,
                     AfterDecimal = afterDecimal,
-                    PercentMultiplier = multiplier,
+                    PercentMultiplier = Parser.GetPercentMultiplier(tokens),
                     ThousandDivisor = divisor,
                     ThousandSeparator = thousandSeparator
                 };
@@ -39,18 +38,6 @@ namespace ExcelNumberFormat
 
             format = null;
             return false;
-        }
-
-        static double GetPercentMultiplier(List<string> tokens)
-        {
-            // If there is a percentage literal in the part list, multiply the result by 100
-            foreach (var token in tokens)
-            {
-                if (token == "%")
-                    return 100;
-            }
-
-            return 1;
         }
 
         static double GetTrailingCommasDivisor(List<string> tokens, out bool thousandSeparator)
