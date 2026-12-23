@@ -356,5 +356,51 @@ namespace ExcelNumberFormat.Tests
         {
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
         }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments(0.5, "0AM/PM", "1PM")]
+        [Arguments(0.0, "0AM/PM", "0AM")]
+        [Arguments(1234.25, "0AM/PM", "1234AM")]
+        [Arguments(0.4999999, "0AM/PM", "0PM")]
+        [Arguments(0.49999, "0AM/PM", "0AM")]
+        [Arguments(1234.25, "#,##0.0 AM/PM", "1,234.3 AM")]
+        [Arguments(1234.25, "0,AM/PM", "1AM")]
+        [Arguments(1234.25, "0AM/PM.,", "1234AM.,")]
+        [Arguments(0.5, "0%AM/PM.%", "5000%PM.%")]
+        [Arguments(0.5, ".AM/PM", "1.PM")]
+        [Arguments(0.5, "1AM/PM", "1PM")]
+        [Arguments(0.5, "0a/p", "1p")]
+        [Arguments(0.5, "0AM/PM-AM/PM", "1PM-PM")]
+        [Arguments(0.5, "0:AM/PM", "1:PM")]
+        [Arguments(0.5, "0AM/PM:", "1PM:")]
+        [Arguments(0.5, "0E+0AM/PM", "5E-1PM")]
+        [Arguments(0.5, "# ?/?AM/PM/", " 1/2PM/")]
+        [Arguments(1.0, "# ?/?AM/PM", "1    AM")]
+        [Arguments(0.5, "1/8AM/PM", "1/8PM")]
+        [Arguments(0.5, "[$-411]0AM/PM", "1午後")]
+        // Excel cannot show these: the cell is #####
+        [Arguments(-0.75, "0AM/PM", "-0.75")]
+        [Arguments(-0.75, "0;0AM/PM", "-0.75")]
+        [Arguments(2958466.0, "0AM/PM", "2958466")]
+        [Arguments(12345678.0, "0AM/PM", "12345678")]
+        public async Task AmPmAfterNumber(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments("0AM/PM0")]
+        [Arguments("0AM/PM.0")]
+        [Arguments("0AM/PM/0")]
+        [Arguments("0AM/PME+")]
+        [Arguments("#/AM/PM")]
+        [Arguments("0E+AM/PM")]
+        [Arguments("0AM/PM@")]
+        public async Task NumbersWithAmPmThatExcelRejects(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
     }
 }
