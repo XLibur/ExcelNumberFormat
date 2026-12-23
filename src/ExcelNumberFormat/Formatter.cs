@@ -596,7 +596,7 @@ namespace ExcelNumberFormat
                 result.Append(valueString[digitIndex]);
 
                 if (thousandSeparator)
-                    FormatThousandSeparator(valueString, digitIndex, culture, result);
+                    FormatThousandSeparator(valueString, digitIndex, culture.NumberFormat.NumberGroupSeparator, result);
             }
 
             // Print remaining value digits and format literals
@@ -611,7 +611,9 @@ namespace ExcelNumberFormat
                     FormatPlaceholder(token, c, significant, result);
 
                     if (thousandSeparator && (significant || token.Equals("0")))
-                        FormatThousandSeparator(valueString, digitIndex, culture, result);
+                        FormatThousandSeparator(valueString, digitIndex, culture.NumberFormat.NumberGroupSeparator, result);
+                    else if (thousandSeparator && token.Equals("?"))
+                        FormatThousandSeparator(valueString, digitIndex, " ", result);
 
                     digitIndex++;
                 }
@@ -622,12 +624,12 @@ namespace ExcelNumberFormat
             }
         }
 
-        static void FormatThousandSeparator(string valueString, int digit, CultureInfo culture, StringBuilder result)
+        static void FormatThousandSeparator(string valueString, int digit, string separator, StringBuilder result)
         {
             var positionInTens = valueString.Length - 1 - digit;
             if (positionInTens > 0 && (positionInTens % 3) == 0)
             {
-                result.Append(culture.NumberFormat.NumberGroupSeparator);
+                result.Append(separator);
             }
         }
 

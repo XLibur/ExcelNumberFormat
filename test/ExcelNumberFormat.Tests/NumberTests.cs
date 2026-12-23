@@ -375,5 +375,50 @@ namespace ExcelNumberFormat.Tests
             await Test(1234.5678f, "0.0000", "1234.5677");
             await Test(float.MaxValue, "General", "3.40282E+38");
         }
+
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(0, "?,???", "     ")]
+        [Arguments(5, "?,???", "    5")]
+        [Arguments(999, "?,???", "  999")]
+        [Arguments(999.5, "?,???", "1,000")]
+        [Arguments(-5, "?,???", "-    5")]
+        [Arguments(1234567, "?,???", "1,234,567")]
+        [Arguments(0, "?,???,???", "         ")]
+        [Arguments(1234, "?,???,???", "    1,234")]
+        [Arguments(5, "#?,???", "    5")]
+        [Arguments(5, "?#,???", "   5")]
+        [Arguments(5, "?,000", "  005")]
+        [Arguments(5, "?,##0", "  5")]
+        [Arguments(5, "#,???", "  5")]
+        [Arguments(5, "0,???", "0,  5")]
+        [Arguments(0.5, "?,??0.0%", "   50.0%")]
+        [Arguments(1234, "?,???,", "    1")]
+        [Arguments(5, "\"a\"?,???", "a    5")]
+        [Arguments(5, "?\"a\"?,???", " a    5")]
+        [Arguments(5, "?,,???", "    5")]
+        [Arguments(5, "?,1???", "  1  5")]
+        [Arguments(1234, "?,1???", "1,1234")]
+        public async Task UnusedThousandSeparator(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Expected values were recorded with Excel 16. A comma groups the digits only directly between two placeholders before the decimal point, and scales only after the last one.
+        [Test]
+        [Arguments(5, "?,\"a\"???", " a  5")]
+        [Arguments(1234, "?,\"a\"???", "1a234")]
+        [Arguments(1234567, "#,\"a\"##0", "1234a567")]
+        [Arguments(5, "?, ???", "    5")]
+        [Arguments(5, "????.0,0", "   5.00")]
+        [Arguments(1234, "????.0,0", "1234.00")]
+        [Arguments(1234567, "#,##0,1", "1,234,5671")]
+        [Arguments(1234567, "0, 5", "1234567 5")]
+        [Arguments(1234567, "0.0 1,", "1234.6 1")]
+        [Arguments(1234567, "0,5,", "1,2355")]
+        public async Task CommaRole(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }

@@ -304,6 +304,28 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
+        /// Commas group the digits only when they are directly between two placeholders before the decimal point.
+        /// Next to a literal, as in ?,"a"???, they do not.
+        /// </summary>
+        internal static bool HasThousandSeparator(List<string> beforeDecimal)
+        {
+            var afterDigit = false;
+            for (var i = 0; i < beforeDecimal.Count; i++)
+            {
+                if (beforeDecimal[i] == ",")
+                    continue;
+
+                var isDigit = Token.IsPlaceholderOrDigit(beforeDecimal[i]);
+                if (isDigit && afterDigit && beforeDecimal[i - 1] == ",")
+                    return true;
+
+                afterDigit = isDigit;
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// Each % anywhere in a decimal or fraction section multiplies the value by 100. An escaped or quoted % does not.
         /// </summary>
         internal static double GetPercentMultiplier(List<string> tokens)

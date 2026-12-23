@@ -467,6 +467,30 @@ namespace ExcelNumberFormat.Tests
 
         // Expected values were recorded with Excel 16
         [Test]
+        [Arguments(999.5, "?,??? ?/?", "  999 1/2")]
+        [Arguments(5, "?,??? ?/?", "    5    ")]
+        [Arguments(0.5, "?,??? #/#", "      1/2")]
+        [Arguments(5, "?,\"a\"??? ?/?", " a  5    ")]
+        [Arguments(0.5, "?0,### #/#", " 0,1/2")]
+        [Arguments(0.5, "?,### #/#", "  1/2")]
+        [Arguments(0.5, "?,?## #/#", "   1/2")]
+        [Arguments(0.5, "?#,## #/#", "  1/2")]
+        [Arguments(0.5, "?#,## #/8", "  4/8")]
+        [Arguments(0.5, "?#,## #/?", "  1/2")]
+        [Arguments(0.5, "?#,## #/??", "  1/2 ")]
+        [Arguments(0.5, "?#,## ##/##", "  1/2")]
+        [Arguments(0.5, "?,??# #/#", "    1/2")]
+        [Arguments(0.5, "?,??# #/8", "    4/8")]
+        [Arguments(0.5, "?,??# #/?", "    1/2")]
+        [Arguments(0.5, "?,??# #/??", "    1/2 ")]
+        [Arguments(0.5, "?,??# ##/##", "    1/2")]
+        public async Task UnusedThousandSeparatorInIntegerPart(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Expected values were recorded with Excel 16
+        [Test]
         [Arguments(0.5, "?# #/#", " 1/2")]
         [Arguments(-0.5, "?# #/#", "- 1/2")]
         [Arguments(0.5, "?0# #/#", " 01/2")]
