@@ -41,5 +41,40 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Text has no time, so an AM/PM in the fourth section is the text AM in any locale. Expected values were recorded with Excel 16
+        [Test]
+        [Arguments("abc", "0;0;0;AM/PM", "AM")]
+        [Arguments("abc", "0;0;0;A/P", "A")]
+        [Arguments("abc", "0;0;0;a/p", "a")]
+        [Arguments("abc", "0;0;0;Am/Pm", "AM")]
+        [Arguments("abc", "0;0;0;\"x\"AM/PM", "xAM")]
+        [Arguments("abc", "0;0;0;AM/PM\"x\"", "AMx")]
+        [Arguments("abc", "0;0;0;AM/PM AM/PM", "AM AM")]
+        [Arguments("abc", "0;0;0;AM/PMAM/PM", "AM")]
+        [Arguments("abc", "0;0;0;A/PA/P", "AM")]
+        [Arguments("abc", "0;0;0;AM/PM.", "AM.")]
+        [Arguments("abc", "0;0;0;AM/PM,", "AM,")]
+        [Arguments("abc", "0;0;0;[$-411]AM/PM", "AM")]
+        [Arguments("abc", "0;0;0;AM/PM@", "AMabc")]
+        [Arguments("abc", "0;0;0;@ AM/PM", "abc AM")]
+        [Arguments("abc", "0;0;0;AM/PMGeneral", "AMabc")]
+        [Arguments("abc", "0;0;AM/PM;AM/PM", "AM")]
+        [Arguments("abc", "0;0;AM/PM", "abc")]
+        public async Task AmPmInTextSection(string value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel rejects a part of a number or a date in the fourth section
+        [Test]
+        [Arguments("0;0;0;AM/PM0")]
+        [Arguments("0;0;0;0AM/PM")]
+        [Arguments("0;0;0;AM/PM%")]
+        [Arguments("0;0;0;AM/PMh")]
+        public async Task InvalidAmPmInTextSection(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
     }
 }

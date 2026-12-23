@@ -514,7 +514,7 @@ namespace ExcelNumberFormat.Tests
         [Test]
         public async Task TestGetOrCreateInvalidAndNull()
         {
-            await Assert.That(NumberFormat.GetOrCreate("[<]0").IsValid).IsFalse();
+            await Assert.That(NumberFormat.GetOrCreate("[<1e]0").IsValid).IsFalse();
             await Assert.That(NumberFormat.GetOrCreate(null)).IsNotNull();
         }
 
@@ -533,16 +533,6 @@ namespace ExcelNumberFormat.Tests
             await Test(-5, "0.00;;\"zero\"", "");
             await Test(0, "0.00;;\"zero\"", "zero");
             await Test(5, "0.00;;\"zero\"", "5.00");
-        }
-
-        [Test]
-        [Arguments("[<]0")]
-        [Arguments("[>-]0")]
-        [Arguments("[=.]0")]
-        public async Task TestConditionWithoutNumberIsInvalid(string formatString)
-        {
-            var format = new NumberFormat(formatString);
-            await Assert.That(format.IsValid).IsFalse();
         }
 
         [Test]

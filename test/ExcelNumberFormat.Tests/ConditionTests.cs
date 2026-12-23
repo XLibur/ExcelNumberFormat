@@ -75,5 +75,94 @@ namespace ExcelNumberFormat.Tests
             await Test(3, "[>5]0;@", "3");
             await Test(3, "[>5]0.00;@", "3");
         }
+
+        // A section of only a color or a condition shows the number as General. With a locale code it is empty. Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(0.5, "[Red];0", "0.5")]
+        [Arguments(-0.5, "[Red];0", "1")]
+        [Arguments(0, "[Red];0", "0")]
+        [Arguments(408.4912697, "[Red];", "408.4912697")]
+        [Arguments(-1234.5678, "[Red];", "")]
+        [Arguments(-1234.5678, ";[Red]", "1234.5678")]
+        [Arguments(0.5, ";[Red]", "")]
+        [Arguments(-0.5, "1x0# ;[Red]", "0.5")]
+        [Arguments(-0.5, "0;[Red]", "0.5")]
+        [Arguments(0, ";;[Red]", "0")]
+        [Arguments(-0.5, "[<0];0", "0.5")]
+        [Arguments(0.5, "[<0];0", "1")]
+        [Arguments(-0.5, "[>1];0", "-1")]
+        [Arguments(408.4912697, "[>1];0", "408.4912697")]
+        [Arguments(0, "[>5];[<0]", "0")]
+        [Arguments(-0.5, "[>5];[<0]", "0.5")]
+        [Arguments(-0.5, "[Red];@", "-0.5")]
+        [Arguments(0.5, "[DBNum1];0", "0.5")]
+        [Arguments(-0.5, "h;[Red]", "0.5")]
+        [Arguments(0.5, "[$-409];0", "")]
+        [Arguments(0.5, "[Red][$-409];0", "")]
+        [Arguments(123456789012.345, "[Red]", "1.23457E+11")]
+        [Arguments(123456789012.345, "[DBNum1]", "123456789012.345")]
+        public async Task SectionOfOnlyBrackets(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel reads one number after the operator, ignores the rest, and compares with 0 without a number. Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(0.5, "[=x]0", "0.5")]
+        [Arguments(-0.5, "[=x]0", "-0.5")]
+        [Arguments(0, "[=x]0", "0")]
+        [Arguments(408, "[=x]0;0.0", "408.0")]
+        [Arguments(0, "[=x]0;0.0", "0")]
+        [Arguments(-0.5, "[>x]0;0.0", "0.5")]
+        [Arguments(0, "[<=x]0;0.0", "0")]
+        [Arguments(-0.5, "[<>]\"y\";\"n\"", "-y")]
+        [Arguments(0, "[=]0;0.0", "0")]
+        [Arguments(-2, "[<]0", "2")]
+        [Arguments(2.4, "[<]0", "2.4")]
+        [Arguments(2.4, "[>-]0", "2")]
+        [Arguments(-2, "[>-]0", "2")]
+        [Arguments(0, "[=.]0", "0")]
+        [Arguments(-2, "[=.]0", "-2")]
+        [Arguments(12, "[>= 1]0;0.0", "12")]
+        [Arguments(-0.5, "[>= 1]0;0.0", "-0.5")]
+        [Arguments(-0.5, "[<x]0", "1")]
+        [Arguments(1, "[= 1]\"y\";\"n\"", "y")]
+        [Arguments(0, "[= 1]\"y\";\"n\"", "n")]
+        [Arguments(-1, "[= -1]\"y\";\"n\"", "y")]
+        [Arguments(0, "[=- 1]\"y\";\"n\"", "y")]
+        [Arguments(-1, "[=- 1]\"y\";\"n\"", "-n")]
+        [Arguments(1, "[=+1]\"y\";\"n\"", "y")]
+        [Arguments(0, "[=+-1]\"y\";\"n\"", "y")]
+        [Arguments(0, "[=x1]\"y\";\"n\"", "y")]
+        [Arguments(1, "[=x1]\"y\";\"n\"", "n")]
+        [Arguments(0, "[=$1]\"y\";\"n\"", "y")]
+        [Arguments(0, "[=.]\"y\";\"n\"", "y")]
+        [Arguments(10, "[=1e1]\"y\";\"n\"", "y")]
+        [Arguments(1, "[=1e1]\"y\";\"n\"", "n")]
+        [Arguments(5, "[=.5e1]\"y\";\"n\"", "y")]
+        [Arguments(10, "[=1e1x]\"y\";\"n\"", "y")]
+        [Arguments(1, "[=1 e1]\"y\";\"n\"", "y")]
+        [Arguments(0, "[=e1]\"y\";\"n\"", "y")]
+        [Arguments(1, "[=1,0]\"y\";\"n\"", "y")]
+        public async Task OperandOfCondition(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel rejects an exponent without digits, and a number that is too large
+        [Test]
+        [Arguments("[=1e]0")]
+        [Arguments("[=1ex]0")]
+        [Arguments("[=1e 1]0")]
+        [Arguments("[=1ee1]0")]
+        [Arguments("[=1e+x]0")]
+        [Arguments("[=e]0")]
+        [Arguments("[=-e]0")]
+        [Arguments("[=1E400]0")]
+        [Arguments("[ =1]0")]
+        public async Task InvalidOperandOfCondition(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
     }
 }
