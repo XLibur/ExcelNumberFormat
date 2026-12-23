@@ -402,5 +402,71 @@ namespace ExcelNumberFormat.Tests
         {
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
         }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments(".yyyy")]
+        [Arguments("/yyyy")]
+        [Arguments(".h")]
+        [Arguments("/[h]")]
+        [Arguments("\"a\".s")]
+        [Arguments(".s.0")]
+        [Arguments("/AM/PM")]
+        [Arguments("s.0000")]
+        [Arguments("h.0000")]
+        [Arguments("[s].0000")]
+        [Arguments("s.00000")]
+        [Arguments("AM/PM0")]
+        [Arguments("AM/PM#")]
+        [Arguments("AM/PM1")]
+        [Arguments("a/p 0")]
+        [Arguments("AM/PM.0000")]
+        [Arguments("[h][m]")]
+        [Arguments("[h],[m]")]
+        [Arguments("[h]:[m]")]
+        [Arguments("[h][h]")]
+        [Arguments("h[h]")]
+        [Arguments("h:[m]")]
+        [Arguments("h:[s]")]
+        [Arguments("s[s]")]
+        [Arguments("ms[m]")]
+        [Arguments("sm[m]")]
+        [Arguments("[h]AM/PM")]
+        [Arguments("[h]:mm AM/PM")]
+        public async Task DatesThatExcelRejects(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments("yyyy.")]
+        [Arguments("yyyy/")]
+        [Arguments("yyyy.h")]
+        [Arguments(":yyyy")]
+        [Arguments(":.yyyy")]
+        [Arguments(":/h")]
+        [Arguments(",yyyy")]
+        [Arguments("-yyyy")]
+        [Arguments("s.000")]
+        [Arguments("s.0.0")]
+        [Arguments("s.00.00")]
+        [Arguments("s.0s.0")]
+        [Arguments("[s].000")]
+        [Arguments("AM/PM.0")]
+        [Arguments("AM/PM.")]
+        [Arguments("AM/PM/")]
+        [Arguments("AM/PMh.0")]
+        [Arguments("y[h]")]
+        [Arguments("m[h]")]
+        [Arguments("s[m]")]
+        [Arguments("m[s]")]
+        [Arguments("AM/PM[h]")]
+        [Arguments("[h];[m]")]
+        [Arguments("[h]:mm:ss.000")]
+        public async Task DatesThatExcelAccepts(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsTrue();
+        }
     }
 }
