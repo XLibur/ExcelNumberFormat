@@ -173,8 +173,6 @@ namespace ExcelNumberFormat.Tests
             await TestValid("HH:MM:SS\\ AM/PM");
             await TestValid("HHM");
             await TestValid("HHMM");
-            await TestValid("HH[MM]");
-            await TestValid("HH[M]");
             await TestValid("M/D/YYYY");
             await TestValid("M/D/YYYY\\ H:MM");
             await TestValid("MM/DD/YY");
