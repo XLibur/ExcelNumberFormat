@@ -715,5 +715,28 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // A 0 in the numerator keeps a zero fraction visible, and the integer part then shows its 0 too. A last # directly before a leading 0 does not.
+        // Recorded with Excel 16.
+        [Test]
+        [Arguments(0, "? 0/8", "0 0/8")]
+        [Arguments(0, "? 0/0", "0 0/1")]
+        [Arguments(0, "? \"and\" 0/0", "0 and 0/1")]
+        [Arguments(0, "# #0/?", "0 0/1")]
+        [Arguments(0, "# 0/0", "0/1")]
+        [Arguments(0, "0? 0/8", "00 0/8")]
+        [Arguments(0, "# #0/#", "0 0/1")]
+        [Arguments(0, "?# ?0/#", " 0  0/1")]
+        [Arguments(0, "0?\" and \"0/8", "00 and 0/8")]
+        [Arguments(0, "# 0/8", "0/8")]
+        [Arguments(0, "?# 0/#", " 0/1")]
+        [Arguments(-0.0001, "0?_) 0/#", "-00  0/1")]
+        [Arguments(0, "?,??? 0/8", "    0 0/8")]
+        [Arguments(-0.01, "#0?\" and \"#0/8", "-00 and 0/8")]
+        [Arguments(0, "#?\"ab\" 0/#", "0ab 0/1")]
+        public async Task FractionZeroNumeratorShowsIntegerZero(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
