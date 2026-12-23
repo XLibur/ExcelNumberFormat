@@ -14,6 +14,7 @@
 
 ### 🐛 Bug Fixes
 
+- **A color or a condition between two commas ends the run of commas.** A run prints one comma, so 408 with `0:,[Red],` was `408:,` and is now `408:,,`, as in Excel. Commas right after a digit still scale the number ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **An `AM/PM` in the section for text shows `AM`, as in Excel.** The library showed the text itself, so `abc` with `0;0;0;AM/PM` was `abc` and is now `AM`. `A/P` is `A` and `a/p` is `a`. The section can also have an `@`, so `0;0;0;@ AM/PM` is now valid and gives `abc AM` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A condition compares with the number that Excel reads.** Excel skips spaces, reads one number and ignores the rest, and compares with 0 if there is no number. The library rejected `[=x]0`, `[>= 1]0` and `[>+1]0`, which are now valid, and read `[=1E2]` as `[=1]`. `[=1e]0` is now invalid, because the exponent has no digits, and so is a number that is too large, such as `[=1E400]0` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A section of only a color or a condition shows the number as General, as in Excel.** The library took it as empty, so 0.5 with `[Red];0` was no text and is now `0.5`, and -1234.5678 with `0;[Red]` was `-1235` and is now `1234.5678`. A section with only a locale code, such as `[$-409]`, is still empty ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).

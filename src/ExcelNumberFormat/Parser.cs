@@ -64,6 +64,20 @@ namespace ExcelNumberFormat
             return true;
         }
 
+        /// <summary>
+        /// A run of commas prints one, and a color or condition ends the run too, so "x,[Red]," prints two.
+        /// Commas right after a digit of a number do not print.
+        /// </summary>
+        private static void EndCommaRun(List<string> tokens, bool hasDateParts)
+        {
+            var start = tokens.FindLastIndex(token => token != ",") + 1;
+            if (start > 0 && Token.IsNumberPart(tokens[start - 1]) && !hasDateParts && !tokens.Contains(":"))
+                return;
+
+            tokens.RemoveRange(start, tokens.Count - start);
+            tokens.Add("\",\"");
+        }
+
         private static bool IsForText(Section section)
         {
             return section.GeneralTextDateDurationParts != null
@@ -149,9 +163,13 @@ namespace ExcelNumberFormat
 
                 // A run of colons prints one, but a color or condition in between ends the run
                 var isRepeatedColon = token == ":" && previous == ":";
+                var isAfterBracket = previous != null && previous[0] == '[';
                 previous = token;
                 if (isRepeatedColon)
                     continue;
+
+                if (token == "," && isAfterBracket && tokens.Count > 0 && tokens[tokens.Count - 1] == ",")
+                    EndCommaRun(tokens, hasDateParts);
 
                 token = TrimElapsedTime(token);
 
