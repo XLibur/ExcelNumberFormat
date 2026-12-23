@@ -530,5 +530,40 @@ namespace ExcelNumberFormat.Tests
             culture.DateTimeFormat.LongTimePattern = "h:mm:ss tt";
             await Assert.That(Format(value, format, culture)).IsEqualTo(expected);
         }
+
+        // The locale code selects the names of the months too. Recorded with Excel 16
+        [Test]
+        [Arguments(408.6, "[$-407]mmmm", "Februar")]
+        [Arguments(408.6, "d. [$-407]mmmm", "11. Februar")]
+        [Arguments(408.6, "[$-7]mmmm", "Februar")]
+        [Arguments(408.6, "[$-407]mmm", "Feb")]
+        [Arguments(408.6, "[$-40C]mmmm", "février")]
+        [Arguments(408.6, "[$-40C]mmmmm", "f")]
+        [Arguments(408.6, "[$-41E]mmmm", "กุมภาพันธ์")]
+        [Arguments(408.6, "[$-401]mmmm", "فبراير")]
+        [Arguments(408.6, "[$-429]dddd", "دوشنبه")]
+        [Arguments(44082.0, "[$-809]mmm", "Sep")]
+        [Arguments(44082.0, "[$-C09]mmm", "Sep")]
+        [Arguments(408.6, "[$-466]mmmm", "February")]
+        [Arguments(408.6, "[$-466]dddd", "Monday")]
+        public async Task LocaleCodeSelectsMonthNames(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // [$-1], [$-2] and, past the first section, [$-F800] and [$-F400] select no language: Excel shows the same text as without a code
+        [Test]
+        [Arguments(408.6, "[$-1]dddd", "Monday", "Montag")]
+        [Arguments(408.6, "[$-1]mmmm", "February", "Februar")]
+        [Arguments(408.6, "[$-2]dddd", "Monday", "Montag")]
+        [Arguments(408.6, "[$-10001]dddd", "Monday", "Montag")]
+        [Arguments(408.6, "[$-1]h A/P", "2 P", "2 P")]
+        [Arguments(408.6, "[$-1]h AM/PM", "2 PM", "2 PM")]
+        [Arguments(0.6, "[>5]0;[$-F800]h A/P", "2 P", "2 P")]
+        public async Task LocaleCodeWithoutALanguage(double value, string format, string expected, string german)
+        {
+            await Test(value, format, expected);
+            await Assert.That(Format(value, format, new CultureInfo("de-DE"))).IsEqualTo(german);
+        }
     }
 }
