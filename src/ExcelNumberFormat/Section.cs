@@ -36,6 +36,11 @@ namespace ExcelNumberFormat
         public List<string> GeneralTextDateDurationParts { get; set; }
 
         /// <summary>
+        /// Whether nothing is between the separators, as in the middle of "0;;0". A section of only brackets is not empty.
+        /// </summary>
+        public bool IsEmpty => Type == SectionType.Text && GeneralTextDateDurationParts.Count == 0;
+
+        /// <summary>
         /// The classified tokens of a date or duration section.
         /// </summary>
         public DateToken[] DateTokens { get; set; }
