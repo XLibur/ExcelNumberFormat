@@ -816,14 +816,18 @@ namespace ExcelNumberFormat
             var integerSuffix = string.Empty;
             if (format.Fraction.IntegerPart != null)
             {
-                FormatThousands(integral.ToString("F0", CultureInfo.InvariantCulture), format.Fraction.ThousandSeparator, hideFraction, format.Fraction.IntegerPart, culture, result);
-
-                // Between a 0 integer part and a nonzero numerator, Excel keeps the literals if the last integer placeholder is 0. It blanks them if that is ? or the numerator starts with ?, and drops them otherwise.
                 var lastPlaceholder = format.Fraction.IntegerPart.FindLast(Token.IsPlaceholder);
+                var firstNumeratorPlaceholder = format.Fraction.Numerator.Find(Token.IsPlaceholder);
+
+                // Excel shows the 0 of "0 0/8" too, but not for a last # directly before a numerator that starts with 0, as in "# 0/8"
+                var significantZero = numerator == 0 && !(lastPlaceholder == "#" && firstNumeratorPlaceholder == "0");
+                FormatThousands(integral.ToString("F0", CultureInfo.InvariantCulture), format.Fraction.ThousandSeparator, significantZero, format.Fraction.IntegerPart, culture, result);
+
+                // After an integer part that shows no 0, Excel keeps the literals if the last integer placeholder is 0. It blanks them if that is ? or the numerator starts with ?, and drops them otherwise.
                 integerSuffix = GetLiterals(format.Fraction.IntegerSuffix);
-                if (!hideFraction && integral == 0 && lastPlaceholder != "0")
+                if (!significantZero && integral == 0 && lastPlaceholder != "0")
                 {
-                    var blank = lastPlaceholder == "?" || format.Fraction.Numerator.Find(Token.IsPlaceholder) == "?";
+                    var blank = lastPlaceholder == "?" || firstNumeratorPlaceholder == "?";
                     integerSuffix = blank ? new string(' ', integerSuffix.Length) : string.Empty;
                 }
             }
