@@ -183,6 +183,12 @@ namespace ExcelNumberFormat
                 return null;
             }
 
+            if (tokens.Exists(Token.IsBareLiteral) && !AllowsBareLiterals(tokens, hasDateParts))
+            {
+                syntaxError = true;
+                return null;
+            }
+
             if (!hasDateParts && tokens.Contains("/") && !FractionSection.IsValid(tokens))
             {
                 syntaxError = true;
@@ -256,6 +262,23 @@ namespace ExcelNumberFormat
                 DateTokens = dateTokens,
                 DateContainsAmPm = dateContainsAmPm
             };
+        }
+
+        /// <summary>
+        /// Letters often contain a code by accident. Excel rejects "0 pcs", because the s is a date code next to a number, and "0E+x", because one exponent with a digit on both sides is allowed.
+        /// </summary>
+        private static bool AllowsBareLiterals(List<string> tokens, bool hasDateParts)
+        {
+            if (hasDateParts)
+                return !tokens.Exists(Token.IsPlaceholderOrDigit);
+
+            var exponent = tokens.FindIndex(Token.IsExponent);
+            if (exponent < 0)
+                return true;
+
+            return tokens.FindLastIndex(Token.IsExponent) == exponent
+                && tokens.FindIndex(Token.IsNumberPart) < exponent
+                && tokens.FindLastIndex(Token.IsPlaceholderOrDigit) > exponent;
         }
 
         /// <summary>

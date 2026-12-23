@@ -70,8 +70,13 @@ namespace ExcelNumberFormat
                 case ' ':
                     return true;
                 default:
-                    return BareLiterals.Contains(token[0]);
+                    return IsBareLiteral(token);
             }
+        }
+
+        public static bool IsBareLiteral(string token)
+        {
+            return token.Length == 1 && BareLiterals.Contains(token[0]);
         }
 
         public static bool IsNumberLiteral(string token)
