@@ -873,5 +873,76 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(408.4912697209919, "1/#", "1/2")]
+        [Arguments(-1.3, "1/#", "-1/3")]
+        [Arguments(0, "1/#", "1/1")]
+        [Arguments(408.4912697209919, "1/8", "1/8")]
+        [Arguments(-1.3, "12/#", "-12/3")]
+        [Arguments(408.4912697209919, "1/99999", "1/9999982")]
+        [Arguments(0.3, "1/8 0", "1/80 0")]
+        [Arguments(0.3, "1/x#", "1/x7")]
+        [Arguments(1234.5678, "1/8%", "1234.5678")]
+        [Arguments(0.3, "1/8%", "1/8%")]
+        [Arguments(408.4912697209919, "# 1/#", "408 1/2")]
+        [Arguments(0.3, "# 1/#", " 1/7")]
+        [Arguments(0, "# 1/#", "0")]
+        [Arguments(0, "? 1/?", "0    ")]
+        [Arguments(0.3, "0 1/#", "0 1/7")]
+        [Arguments(408.4912697209919, "# 1/1", "408")]
+        [Arguments(0.3, "#\"a\"1/#", "a1/7")]
+        [Arguments(408.4912697209919, "#\" \"1\"b\"2/#", "408 1b2/2")]
+        [Arguments(408.4912697209919, "0 0 1/#", "40 8 1/2")]
+        [Arguments(408.4912697209919, "#1 2/#", "4081 2/2")]
+        [Arguments(1234.5678, "#,# 1/#", "1,234 1/7")]
+        [Arguments(408.4912697209919, "#1#/#", "8117/2")]
+        [Arguments(408.4912697209919, "#1?1/#", "81171/2")]
+        [Arguments(1234.5678, "# #1#/#", "1234 14/7")]
+        [Arguments(0.3, "# 1#/#", "2/7")]
+        [Arguments(0.3, "#? 50/ #", "   2/ 7")]
+        public async Task FractionConstantNumerator(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel puts the numerator before the first decimal point, as if there were a placeholder. Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(408.4912697209919, "./8", "3268./8")]
+        [Arguments(0, "./8", "0./8")]
+        [Arguments(-1.3, "./#", "-4./3")]
+        [Arguments(408.4912697209919, "../#", "817../2")]
+        [Arguments(408.4912697209919, "1.2/8", "13268.2/8")]
+        [Arguments(0.3, ".8/#", "2.8/7")]
+        [Arguments(408.4912697209919, "\"a\"./8", "a3268./8")]
+        [Arguments(408.4912697209919, ",./8", ",3268./8")]
+        [Arguments(408.4912697209919, ".x/8", "3268.x/8")]
+        [Arguments(408.4912697209919, "# ./8", "408 4./8")]
+        [Arguments(0, "# ./8", "0")]
+        [Arguments(0.3, "# ./8", "0.3")]
+        [Arguments(0, "# ./1", "0")]
+        [Arguments(408.4912697209919, "# ./1", "408")]
+        [Arguments(0, "? ./?", "0     ")]
+        [Arguments(0.3, "0 ./8", "0 2./8")]
+        [Arguments(0, "# 0.8/#", "0.8/1")]
+        [Arguments(408.4912697209919, ". #/#", "817. /2")]
+        [Arguments(408.4912697209919, ". 00/#", "817. 00/2")]
+        [Arguments(408.4912697209919, ". ??/#", "817.   /2")]
+        [Arguments(408.4912697209919, ". 1/8", "3268. 1/8")]
+        [Arguments(408.4912697209919, "#. #/#", "4081. /2")]
+        [Arguments(0.3, "#. #/#", "0.3")]
+        [Arguments(0, "0. 0/#", "00. 0/1")]
+        [Arguments(0, "?. ?/?", "0      ")]
+        [Arguments(408.4912697209919, "0.5 #/#", "4081.5 /2")]
+        [Arguments(408.4912697209919, ".  #?./1", "408.  0./1")]
+        [Arguments(408.4912697209919, ".x?# /16", "6536.x 0 /16")]
+        [Arguments(408.4912697209919, "./99999", "2150944277./99999")]
+        [Arguments(0, "./99999", "0./9")]
+        [Arguments(0, "#./99999x#", "0./9x0")]
+        public async Task FractionNumeratorBeforeDecimalPoint(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
