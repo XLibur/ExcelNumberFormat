@@ -353,5 +353,72 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected, isDate1904: true);
         }
+
+        // With a date code, General shows the seconds that are left of the minute, plus the half that Excel rounds with
+        [Test]
+        [Arguments(0.5, "hGeneral", "120.5")]
+        [Arguments(Morning, "aaa General", "Mon 26.2038937")]
+        [Arguments(1234.5678, "aaa General", "Mon 38.42")]
+        [Arguments(Morning, "General h", "26.2038937 11")]
+        [Arguments(Morning, "h:mm:ssGeneral", "11:47:2626.2038937")]
+        [Arguments(Morning, "s.0General", "25.77.538936998")]
+        [Arguments(Morning, "s.00 General", "25.70 70.88936993")]
+        [Arguments(Morning, "s.000 General", "25.704 704.3937027")]
+        [Arguments(2958465.9, "hGeneral", "210.500009358")]
+        [Arguments(0.5, "General AM/PM", "0.5 PM")]
+        [Arguments(0.5, "AM/PMGeneral%", "PM0.5%")]
+        [Arguments(Morning, ":.0General", ":.77.538936998")]
+        [Arguments(Morning, "General:.0", "7.538936998:.7")]
+        [Arguments(Morning, "h/General", "11/26.2038937")]
+        [Arguments(Morning, "d [h] General", "11 628 26.2038937")]
+        [Arguments(Morning, "General [h] d", "26.2038937 9803 11")]
+        [Arguments(-1.5, "hGeneral", "-1.5")]
+        [Arguments(2958466.0, "hGeneral", "2958466")]
+        public async Task GeneralWithADate(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments(Morning, "[h] General", "9803 408.4912697")]
+        [Arguments(Morning, "General[h]", "408.49126979803")]
+        [Arguments(2958466.0, "[h]General", "710031842958466")]
+        [Arguments(-1.5, "[h]General", "-361.5")]
+        public async Task GeneralWithOnlyAnElapsedTime(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments(Morning, "hGeneral", "1126.2038937")]
+        [Arguments(-1.5, "hGeneral", "-120.5")]
+        public async Task GeneralWithADateIn1904(double value, string format, string expected)
+        {
+            await Test(value, format, expected, isDate1904: true);
+        }
+
+        [Test]
+        [Arguments("GeneralGeneral")]
+        [Arguments("General General")]
+        [Arguments("hGeneralGeneral")]
+        [Arguments("General AM/PM General")]
+        [Arguments("General/h")]
+        [Arguments("General.0")]
+        [Arguments("hGeneral0")]
+        [Arguments("hGeneral%")]
+        [Arguments("aaa General%")]
+        [Arguments("h%General")]
+        [Arguments("h@General")]
+        [Arguments("@General")]
+        public async Task RejectsGeneralWhereExcelDoes(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        [Test]
+        public async Task GeneralWithADateOfADateTime()
+        {
+            await Test(new System.DateTime(2024, 7, 25, 13, 45, 30), "h:mm General", "13:45 30.5");
+        }
     }
 }
