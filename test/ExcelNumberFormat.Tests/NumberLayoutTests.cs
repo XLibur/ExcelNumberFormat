@@ -320,5 +320,35 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // A color or a condition ends a run of commas. The commas before it divide by 1000 each if a digit follows them, and the commas after it group the digits. Recorded with Excel 16
+        [Test]
+        [Arguments(1234567.891, "0,[Red],#", "1,235")]
+        [Arguments(408.4912697209919, "0,[Red],#", "0")]
+        [Arguments(-1234.5678, "0,[Red],#", "-01")]
+        [Arguments(123456789012.345, "0,,[Red],#", "123,457")]
+        [Arguments(123456789012.345, "0,[Red],,#", "123,456,789")]
+        [Arguments(123456789012.345, "0,[Red],[>5],#", "123,457")]
+        [Arguments(1234567.891, "0,[Red],[>5]#", "1,235")]
+        [Arguments(1234567.891, "0,[>5],#", "1,235")]
+        [Arguments(1234567.891, "0,[DBNum1],#", "1,235")]
+        [Arguments(408.4912697209919, "0.,[Red],0", "0.4")]
+        [Arguments(1234567.891, "0.0,[Red],0", "1234.57")]
+        [Arguments(1234567.891, "0,[Red],0.0", "1,234.6")]
+        [Arguments(1234567.891, "0,[Red],0.0,", "01.2")]
+        [Arguments(1234567.891, "0,[Red],0%", "123,457%")]
+        [Arguments(1234567.891, "0,[Red],0:", "1,235:")]
+        [Arguments(1234567.891, "0,[Red],0 AM/PM", "1,235 PM")]
+        [Arguments(1234567.891, "0,[Red],1", "1,2351")]
+        [Arguments(1234567.891, "0,[Red]#", "1,234,568")]
+        [Arguments(1234567.891, "0,[$-409],#", "123456,8")]
+        [Arguments(1234567.891, "0,[Red],\"x\"0", "123456x8")]
+        [Arguments(1234567.891, "0,[Red],", "1")]
+        [Arguments(1234567.891, "0,[Red],0E+0", "123E+4")]
+        [Arguments(1234567.891, "0,[Red],# ?/?", "1,234,567 8/9")]
+        public async Task CommaBeforeAColorScales(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
