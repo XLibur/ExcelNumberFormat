@@ -565,5 +565,32 @@ namespace ExcelNumberFormat.Tests
             await Test(value, format, expected);
             await Assert.That(Format(value, format, new CultureInfo("de-DE"))).IsEqualTo(german);
         }
+
+        // Once the first section shows the system date or time, a later section with either code shows the same. Recorded with Excel 16
+        [Test]
+        [Arguments(3.25, "[>5][$-F800]0;[$-F800]0", "Tuesday, 3 January 1900")]
+        [Arguments(3.25, "[>5][$-F800]0;[$-F400]h", "Tuesday, 3 January 1900")]
+        [Arguments(3.25, "[>5][$-F400]0;[$-F800]0", "6:00:00 AM")]
+        [Arguments(3.25, "[>5][$-F800]0;[<2]0;[$-F800]?/2", "Tuesday, 3 January 1900")]
+        [Arguments(0.0, "[$-F800]d;d;[$-F800]d", "Saturday, 0 January 1900")]
+        [Arguments(3.25, "[>5][$-F800]0;0", "3")]
+        [Arguments(3.25, "[>5][$-F800]0;[$-F800]@", "3.25")]
+        public async Task SystemFormatInLaterSections(double value, string format, string expected)
+        {
+            var culture = new CultureInfo("");
+            culture.DateTimeFormat.LongDatePattern = "dddd, d MMMM yyyy";
+            culture.DateTimeFormat.LongTimePattern = "h:mm:ss tt";
+            await Assert.That(Format(value, format, culture)).IsEqualTo(expected);
+        }
+
+        // Excel ignores a locale code with a space after it, but not with one before it
+        [Test]
+        [Arguments(408.6, "[$-F800 ]0", "409")]
+        [Arguments(408.6, "[$-407 ]dddd", "Monday")]
+        [Arguments(408.6, "[$- 407]dddd", "Montag")]
+        public async Task LocaleCodeWithATrailingSpaceIsIgnored(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
