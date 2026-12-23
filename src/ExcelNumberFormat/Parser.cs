@@ -11,9 +11,12 @@ namespace ExcelNumberFormat
         {
             var tokenizer = new Tokenizer(formatString);
             var sections = new List<Section>();
+            var sectionCount = 0;
             syntaxError = false;
             while (true)
             {
+                // A last section of only brackets, as in "@;[Red]", counts but is not added
+                sectionCount = sections.Count + (tokenizer.HasMore ? 1 : 0);
                 var section = ParseSection(tokenizer, sections.Count, out var sectionSyntaxError, out var endedWithSeparator);
 
                 if (sectionSyntaxError)
@@ -28,9 +31,13 @@ namespace ExcelNumberFormat
                 if (endedWithSeparator && !tokenizer.HasMore)
                 {
                     sections.Add(CreateEmptySection(sections.Count));
+                    sectionCount = sections.Count;
                     break;
                 }
             }
+
+            if (!AreSectionsValid(sections, sectionCount))
+                syntaxError = true;
 
             // Excel shows a number that misses the condition of a lone section as General, as if "[<0]0.00" were "[<0]0.00;General".
             // A General section with a literal, even an empty one such as "", counts too. Only a bare "[<0]General" does not.
@@ -41,6 +48,31 @@ namespace ExcelNumberFormat
                 sections[i].HidesSign = HidesSign(sections, i);
 
             return sections;
+        }
+
+        /// <summary>
+        /// Excel's rules, found by testing Excel 16: a format has up to four sections, and one with @ is the last. The fourth is for text and has no part of a number or date.
+        /// A section with @ has no condition.
+        /// </summary>
+        private static bool AreSectionsValid(List<Section> sections, int count)
+        {
+            if (count > 4 || (sections.Count == 4 && !IsForText(sections[3])))
+                return false;
+
+            for (var i = 0; i < sections.Count; i++)
+            {
+                if (Evaluator.IsTextPlaceholderSection(sections[i]) && (i < count - 1 || sections[i].Condition != null))
+                    return false;
+            }
+
+            return true;
+        }
+
+        private static bool IsForText(Section section)
+        {
+            // Excel takes AM/PM as text here
+            return section.GeneralTextDateDurationParts != null
+                && !section.GeneralTextDateDurationParts.Exists(token => token == "%" || Token.IsDigit19(token) || Token.IsSubSecond(token) || (Token.IsDatePart(token) && !Token.IsAmPm(token)));
         }
 
         /// <summary>
@@ -99,15 +131,16 @@ namespace ExcelNumberFormat
         {
             endedWithSeparator = false;
             var invalidBrackets = false;
+            var bracketKinds = BracketKinds.None;
             bool hasDateParts = false;
             bool hasDurationParts = false;
             bool hasGeneralPart = false;
             bool hasTextPart = false;
-            bool hasPlaceholders = false;
             Condition condition = null;
             Color color = null;
             var lcid = 0;
             string token;
+            string previous = null;
             List<string> tokens = new List<string>();
 
             syntaxError = false;
@@ -119,7 +152,13 @@ namespace ExcelNumberFormat
                     break;
                 }
 
-                hasPlaceholders |= Token.IsPlaceholder(token);
+                // Excel prints a run of colons as one
+                var isRepeatedColon = token == ":" && previous == ":";
+                previous = token;
+                if (isRepeatedColon)
+                    continue;
+
+                token = TrimElapsedTime(token);
 
                 if (Token.IsDatePart(token))
                 {
@@ -142,22 +181,32 @@ namespace ExcelNumberFormat
                     // Does not add to tokens. Absolute/elapsed time tokens
                     // also start with '[', but handled as date part above
                     var expression = token.Substring(1, token.Length - 2);
+                    var kind = BracketKinds.None;
                     if (TryParseCondition(expression, out var parseCondition))
+                    {
+                        kind = BracketKinds.Condition;
                         condition = parseCondition;
-                    else if (IsConditionLike(expression))
-                        invalidBrackets = true;
+                    }
                     else if (TryParseColor(expression, out var parseColor))
                     {
-                        // Excel rejects a second color in a section
-                        invalidBrackets |= color != null;
+                        kind = BracketKinds.Color;
                         color = parseColor;
                     }
                     else if (TryParseCurrencySymbol(expression, out var parseCurrencySymbol))
                     {
+                        kind = BracketKinds.Locale;
                         tokens.Add("\"" + parseCurrencySymbol + "\"");
                         if (TryParseLcid(expression, out var parseLcid))
                             lcid = parseLcid;
                     }
+                    else if (IsNumeralShape(expression))
+                        kind = BracketKinds.NumeralShape;
+                    else if (IsLanguage(expression))
+                        kind = BracketKinds.Language;
+
+                    // Excel rejects other text in brackets, and a second pair of brackets of the same kind in a section
+                    invalidBrackets |= kind == BracketKinds.None || (bracketKinds & kind) != 0;
+                    bracketKinds |= kind;
                 }
                 else
                 {
@@ -170,6 +219,13 @@ namespace ExcelNumberFormat
 
             if (syntaxError)
                 return null;
+
+            // Excel allows a condition only in the first two sections
+            if (condition != null && index > 1)
+            {
+                syntaxError = true;
+                return null;
+            }
 
             if (tokens.Count == 0)
             {
@@ -187,105 +243,136 @@ namespace ExcelNumberFormat
                 return null;
             }
 
+            // An AM/PM after a number does not make a date, but follows the number
+            var hasAmPmAfterNumber = hasDateParts && IsNumberWithAmPm(tokens);
+            if (hasAmPmAfterNumber)
+                hasDateParts = false;
+
             if (tokens.Exists(Token.IsBareLiteral) && !AllowsBareLiterals(tokens, hasDateParts))
             {
                 syntaxError = true;
                 return null;
             }
 
-            if (!hasDateParts && tokens.Contains("/") && !FractionSection.IsValid(tokens))
+            if (!hasDateParts && (!TryQuoteAfterNumber(tokens, out tokens) || (tokens.Contains("/") && !FractionSection.IsValid(tokens))))
             {
                 syntaxError = true;
                 return null;
             }
-
-            SectionType type;
-            FractionSection fraction = null;
-            ExponentialSection exponential = null;
-            DecimalSection number = null;
-            List<string> generalTextDateDuration = null;
-            DateToken[] dateTokens = null;
-            var dateContainsAmPm = false;
 
             var hasNumberPart = tokens.Exists(Token.IsNumberPart);
             var hasPercent = tokens.Contains("%");
             if (
                 (hasTextPart && (hasNumberPart || hasPercent)) ||
                 (hasGeneralPart && hasNumberPart) ||
-                (hasDateParts && HasNumberInDate(tokens)))
+                (hasDateParts && !DateSection.IsValid(tokens)))
             {
                 // Excel accepts General% and AM/PM%, but no other % or digit next to these parts
                 syntaxError = true;
                 return null;
             }
 
-            if (hasDateParts)
+            var section = new Section()
             {
-                if (hasDurationParts)
-                {
-                    type = SectionType.Duration;
-                }
-                else
-                {
-                    type = SectionType.Date;
-                }
-
-                ParseMilliseconds(tokens, out generalTextDateDuration);
-
-                if (type == SectionType.Duration)
-                    generalTextDateDuration = QuoteLiteralCommas(generalTextDateDuration, false);
-
-                if (type == SectionType.Date)
-                    dateTokens = DateToken.Create(generalTextDateDuration, out dateContainsAmPm);
-            }
-            else if (hasPlaceholders && FractionSection.TryParse(tokens, out fraction))
-            {
-                type = SectionType.Fraction;
-            }
-            else
-            {
-                tokens = QuoteLiteralCommas(tokens, true);
-
-                if (hasGeneralPart)
-                {
-                    type = SectionType.General;
-                    generalTextDateDuration = tokens;
-                }
-                else if (hasNumberPart && ExponentialSection.TryParse(tokens, out exponential))
-                {
-                    type = SectionType.Exponential;
-                }
-                else if (hasNumberPart && DecimalSection.TryParse(tokens, out number))
-                {
-                    type = SectionType.Number;
-                }
-                else if (!hasPlaceholders && !tokens.Exists(Token.IsExponent))
-                {
-                    type = SectionType.Text;
-                    generalTextDateDuration = tokens;
-                }
-                else
-                {
-                    // Unable to parse format string
-                    syntaxError = true;
-                    return null;
-                }
-            }
-
-            return new Section()
-            {
-                Type = type,
                 SectionIndex = index,
                 Color = color,
                 Condition = condition,
-                Fraction = fraction,
-                Exponential = exponential,
-                Number = number,
-                Lcid = lcid,
-                GeneralTextDateDurationParts = generalTextDateDuration,
-                DateTokens = dateTokens,
-                DateContainsAmPm = dateContainsAmPm
+                Lcid = lcid
             };
+
+            if (hasDateParts)
+            {
+                ParseMilliseconds(tokens, out var dateParts);
+                if (hasDurationParts)
+                {
+                    section.Type = SectionType.Duration;
+                    section.GeneralTextDateDurationParts = QuoteLiteralCommas(dateParts, false);
+                }
+                else
+                {
+                    section.Type = SectionType.Date;
+                    section.GeneralTextDateDurationParts = dateParts;
+                    section.DateTokens = DateToken.Create(dateParts, out var dateContainsAmPm);
+                    section.DateContainsAmPm = dateContainsAmPm;
+                }
+
+                return section;
+            }
+
+            if (hasAmPmAfterNumber)
+            {
+                section.NumberWithAmPm = tokens;
+                tokens = ReplaceAmPm(tokens, _ => "AM");
+            }
+
+            if (TryParseNumber(tokens, section))
+                return section;
+
+            // Unable to parse format string
+            syntaxError = true;
+            return null;
+        }
+
+        /// <summary>
+        /// Parses the tokens of a number, General or text into a section.
+        /// </summary>
+        internal static bool TryParseNumber(List<string> tokens, Section section)
+        {
+            var hasPlaceholders = tokens.Exists(Token.IsPlaceholder);
+            if (hasPlaceholders && FractionSection.TryParse(tokens, out var fraction))
+            {
+                section.Type = SectionType.Fraction;
+                section.Fraction = fraction;
+                return true;
+            }
+
+            tokens = QuoteLiteralCommas(tokens, true);
+            if (tokens.Exists(Token.IsGeneral))
+            {
+                section.Type = SectionType.General;
+                section.GeneralTextDateDurationParts = tokens;
+                return true;
+            }
+
+            var hasNumberPart = tokens.Exists(Token.IsNumberPart);
+            if (hasNumberPart && ExponentialSection.TryParse(tokens, out var exponential))
+            {
+                section.Type = SectionType.Exponential;
+                section.Exponential = exponential;
+                return true;
+            }
+
+            if (hasNumberPart && DecimalSection.TryParse(tokens, out var number))
+            {
+                section.Type = SectionType.Number;
+                section.Number = number;
+                return true;
+            }
+
+            if (hasPlaceholders || tokens.Exists(Token.IsExponent))
+                return false;
+
+            section.Type = SectionType.Text;
+            section.GeneralTextDateDurationParts = tokens;
+            return true;
+        }
+
+        /// <summary>
+        /// Whether the only date parts are AM/PM and a number comes before them, as in "0 AM/PM". After a colon, as in ":.0AM/PM", the digits are those of a second.
+        /// </summary>
+        private static bool IsNumberWithAmPm(List<string> tokens)
+        {
+            return !tokens.Exists(token => Token.IsDatePart(token) && !Token.IsAmPm(token))
+                && tokens.FindIndex(Token.IsNumberPart) is var number and >= 0
+                && number < tokens.FindIndex(token => token == ":" || Token.IsAmPm(token));
+        }
+
+        /// <summary>
+        /// Replaces each AM/PM and A/P with a literal.
+        /// </summary>
+        internal static List<string> ReplaceAmPm(List<string> tokens, Func<string, string> getText)
+        {
+            return tokens.ConvertAll(token => Token.IsAmPm(token) ? "\"" + getText(token) + "\"" : token);
         }
 
         /// <summary>
@@ -408,31 +495,27 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Whether a date section has a %, a digit or a placeholder that is not part of a fraction of a second such as ".00". Excel rejects these.
-        /// A section with only AM/PM is not a date to Excel in this respect, and may have them.
+        /// After a colon or an AM/PM, Excel takes a . or / as text, and rejects a digit or an exponent.
+        /// A % still scales the number.
         /// </summary>
-        private static bool HasNumberInDate(List<string> tokens)
+        private static bool TryQuoteAfterNumber(List<string> tokens, out List<string> result)
         {
-            if (!tokens.Exists(token => Token.IsDatePart(token) && !Token.IsAmPm(token)))
-                return false;
+            result = tokens;
+            var end = tokens.FindIndex(token => token == ":" || Token.IsAmPm(token));
+            if (end < 0)
+                return true;
 
-            var inSubSecond = false;
-            var afterDatePart = false;
-            foreach (var token in tokens)
+            result = tokens.GetRange(0, end);
+            for (var i = end; i < tokens.Count; i++)
             {
-                if (token == "." && afterDatePart)
-                    inSubSecond = true;
-                else if (token != "0" || !inSubSecond)
-                {
-                    if (token == "%" || Token.IsPlaceholderOrDigit(token))
-                        return true;
+                var token = tokens[i];
+                if (Token.IsPlaceholderOrDigit(token) || Token.IsExponent(token))
+                    return false;
 
-                    inSubSecond = false;
-                    afterDatePart |= Token.IsDatePart(token);
-                }
+                result.Add(token == ":" || token == "." || token == "/" ? "\"" + token + "\"" : token);
             }
 
-            return false;
+            return true;
         }
 
         /// <summary>
@@ -586,9 +669,47 @@ namespace ExcelNumberFormat
             return false;
         }
 
-        private static bool IsConditionLike(string token)
+        /// <summary>
+        /// What the brackets of a section can hold, other than an elapsed time such as [h].
+        /// </summary>
+        [Flags]
+        private enum BracketKinds
         {
-            return token.Length > 0 && (token[0] == '<' || token[0] == '>' || token[0] == '=');
+            None = 0,
+            Condition = 1,
+            Color = 2,
+            Locale = 4,
+            NumeralShape = 8,
+            Language = 16,
+        }
+
+        /// <summary>
+        /// Removes the spaces that Excel allows in an elapsed time, as in [ h ].
+        /// </summary>
+        private static string TrimElapsedTime(string token)
+        {
+            if (token[0] != '[')
+                return token;
+
+            var trimmed = "[" + token.Substring(1, token.Length - 2).Trim(' ') + "]";
+            return Token.IsDurationPart(trimmed) ? trimmed : token;
+        }
+
+        /// <summary>
+        /// [DBNum1] to [DBNum4]. Excel ignores what follows the digit.
+        /// </summary>
+        private static bool IsNumeralShape(string token)
+        {
+            var tokenizer = new Tokenizer(token);
+            return tokenizer.ReadString("dbnum", true) && tokenizer.ReadOneOf("1234");
+        }
+
+        /// <summary>
+        /// A language such as [ENG] or [TWN], which files from other locales have. An English (Australia) Excel 16 rejects them, but the library keeps showing these formats.
+        /// </summary>
+        private static bool IsLanguage(string token)
+        {
+            return token.Length == 3 && char.IsAsciiLetterUpper(token[0]) && char.IsAsciiLetterUpper(token[1]) && char.IsAsciiLetterUpper(token[2]);
         }
 
         private static bool ReadConditionValue(Tokenizer tokenizer)
@@ -625,7 +746,6 @@ namespace ExcelNumberFormat
 
         private static bool TryParseColor(string token, out Color color)
         {
-            // TODO: Color1..59
             var tokenizer = new Tokenizer(token);
             if (
                 tokenizer.ReadString("black", true) ||
@@ -635,7 +755,8 @@ namespace ExcelNumberFormat
                 tokenizer.ReadString("magenta", true) ||
                 tokenizer.ReadString("red", true) ||
                 tokenizer.ReadString("white", true) ||
-                tokenizer.ReadString("yellow", true))
+                tokenizer.ReadString("yellow", true) ||
+                ReadColorNumber(tokenizer))
             {
                 color = new Color()
                 {
@@ -646,6 +767,27 @@ namespace ExcelNumberFormat
 
             color = null;
             return false;
+        }
+
+        /// <summary>
+        /// Color1 to Color56. This is the spelling in the file format. An English (Australia) Excel 16 takes only "Colour".
+        /// </summary>
+        private static bool ReadColorNumber(Tokenizer tokenizer)
+        {
+            if (!tokenizer.ReadString("color", true) && !tokenizer.ReadString("colour", true))
+                return false;
+
+            while (tokenizer.ReadString(" "))
+            {
+            }
+
+            var start = tokenizer.Position;
+            while (tokenizer.ReadOneOf(Digits))
+            {
+            }
+
+            return int.TryParse(tokenizer.Substring(start, tokenizer.Position - start), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+                && number >= 1 && number <= 56;
         }
 
         private static bool TryParseLcid(string token, out int lcid)

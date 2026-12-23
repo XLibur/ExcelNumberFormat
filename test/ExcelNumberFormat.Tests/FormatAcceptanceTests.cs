@@ -186,5 +186,312 @@ namespace ExcelNumberFormat.Tests
         {
             await Assert.That(new NumberFormat(format).IsValid).IsTrue();
         }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments("[$-409][$-409]0")]
+        [Arguments("[$-409]0[$-809]")]
+        [Arguments("[$a]0[$b]")]
+        [Arguments("[$a]@[$b]")]
+        [Arguments("[$-409]yyyy[$-411]")]
+        [Arguments("0;[$a][$b]0")]
+        [Arguments("[=1][=2]0")]
+        [Arguments("[=1]0[=2]")]
+        [Arguments("[DBNum1][DBNum2]0")]
+        [Arguments("[DBNum5]0")]
+        [Arguments("[DBNum]0")]
+        [Arguments("[]0")]
+        [Arguments("[]")]
+        [Arguments("yyyy[]")]
+        [Arguments("[ ]0")]
+        [Arguments("[1]0")]
+        [Arguments("[x]0")]
+        [Arguments("[ Red]0")]
+        [Arguments("[ >1]0")]
+        [Arguments("[hm]")]
+        [Arguments("[hhm]")]
+        [Arguments("[h h]")]
+        [Arguments("[y]")]
+        [Arguments("[ss.0]")]
+        [Arguments("[Colour0]0")]
+        [Arguments("[Colour57]0")]
+        [Arguments("[Colour]0")]
+        [Arguments("[Colour5][Red]0")]
+        public async Task BracketsThatExcelRejects(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        // Recorded with Excel 16, except for [Color5] and the languages, which it accepts only in some locales
+        [Test]
+        [Arguments(0.5, "[$-409]0;[$-409]-0", "1")]
+        [Arguments(0.5, "[$-409][Red][>0]0", "1")]
+        [Arguments(0.5, "[$]0", "1")]
+        [Arguments(0.5, "[DBNum10]0", "1")]
+        [Arguments(0.5, "[Redish]0", "1")]
+        [Arguments(0.5, "[Colour5]0", "1")]
+        [Arguments(0.5, "[Colour 56]0", "1")]
+        [Arguments(0.5, "[Color5]0", "1")]
+        [Arguments(0.5, "[ENG][$-409]0", "1")]
+        [Arguments(0.5, "[ h ]", "12")]
+        [Arguments(0.5, "[hh ]", "12")]
+        [Arguments(0.5, "[m ]", "720")]
+        public async Task BracketsThatExcelAccepts(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments("@;0")]
+        [Arguments("@;")]
+        [Arguments("@;[Red]")]
+        [Arguments("0;0;0;\"a\";[Red]")]
+        [Arguments("@;@")]
+        [Arguments("\"a\"@;\"b\"")]
+        [Arguments("0;@;0")]
+        [Arguments("0;@;")]
+        [Arguments("0;0;@;0")]
+        [Arguments("0;0;@;@")]
+        [Arguments("0;0;0;0")]
+        [Arguments("0;0;0;0/0")]
+        [Arguments("0;0;0;0E+0")]
+        [Arguments("0;0;0;.")]
+        [Arguments("0;0;0;%")]
+        [Arguments("0;0;0;1/8")]
+        [Arguments("0;0;0;General%")]
+        [Arguments("0;0;0;h")]
+        [Arguments("0;0;0;[h]")]
+        [Arguments("0;0;0;AM/PM%")]
+        [Arguments("0;0;0;AM/PM.0")]
+        [Arguments("0;0;0;[=1]\"a\"")]
+        [Arguments("0;0;0;;")]
+        [Arguments("0;0;0;@;")]
+        [Arguments("0;0;0;@;@")]
+        [Arguments("0;0;[=3]0")]
+        [Arguments("0;0;[=3]")]
+        [Arguments("0;[=3]0;[=4]0")]
+        [Arguments("[>5]@")]
+        [Arguments("[>5]@;0")]
+        [Arguments("0;[=1]@")]
+        public async Task SectionsThatExcelRejects(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments("@")]
+        [Arguments("0;@")]
+        [Arguments("0;0;@")]
+        [Arguments("0;0;0;@")]
+        [Arguments("0;0;0;\"a\"@")]
+        [Arguments("0;0;0;[Red]@")]
+        [Arguments("0;0;0;\"a\"")]
+        [Arguments("0;0;0;General")]
+        [Arguments("0;0;0;AM/PM")]
+        [Arguments("0;0;0;[Red]")]
+        [Arguments("0;[Red]")]
+        [Arguments("0;0;0;,")]
+        [Arguments("0;0;0;:")]
+        [Arguments("0;0;0;")]
+        [Arguments(";;;")]
+        [Arguments("[=1]0;[=2]0;0")]
+        [Arguments("0;[=3]0;0;@")]
+        public async Task SectionsThatExcelAccepts(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsTrue();
+        }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments(1234.5678, "0:", "1235:")]
+        [Arguments(-1234.5678, "0:", "-1235:")]
+        [Arguments(1234.5678, "0.0:", "1234.6:")]
+        [Arguments(1234.5678, "#,##0:", "1,235:")]
+        [Arguments(1234.5678, "0,:", "1:")]
+        [Arguments(1234.5678, "0:,", "1235:,")]
+        [Arguments(1234.5678, "0:.,", "1235:.,")]
+        [Arguments(0.5, "0:%", "50:%")]
+        [Arguments(0.5, "0%:%", "5000%:%")]
+        [Arguments(0.5, "0:/", "1:/")]
+        [Arguments(0.5, "0:\"a\"", "1:a")]
+        [Arguments(0.5, "0:x", "1:x")]
+        [Arguments(0.5, ".:", "1.:")]
+        [Arguments(0.5, "0E+0:", "5E-1:")]
+        [Arguments(0.5, "# ?/?:/", " 1/2:/")]
+        [Arguments(0.5, "0::", "1:")]
+        [Arguments(0.5, "::", ":")]
+        [Arguments(0.5, "x:[Red]:", "x::")]
+        [Arguments(0.5, "h::", "12:")]
+        [Arguments(0.5, ":.,", ":.,")]
+        [Arguments(0.5, "\"a\":/", "a:/")]
+        [Arguments(0.5, "General:.", "0.5:.")]
+        [Arguments(0.5, "General:/", "0.5:/")]
+        [Arguments(1234.5678, "0;0;0:", "1235")]
+        [Arguments(0.0, "0;0;0:", "0:")]
+        public async Task ColonAfterNumber(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments(":0")]
+        [Arguments("0:0")]
+        [Arguments("0:#")]
+        [Arguments("0::0")]
+        [Arguments("0:.0")]
+        [Arguments("0:1")]
+        [Arguments("\"a\":0")]
+        [Arguments("0E+:0")]
+        [Arguments("0E+0:0")]
+        [Arguments("0:0E+0")]
+        [Arguments("0:E+")]
+        [Arguments("0:/0")]
+        [Arguments("General/")]
+        [Arguments("@/")]
+        [Arguments("\"a\"/")]
+        [Arguments("/:")]
+        [Arguments("/0")]
+        [Arguments("%/0")]
+        [Arguments("0E+0/0")]
+        public async Task NumbersWithColonOrSlashThatExcelRejects(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments(0.5, "0AM/PM", "1PM")]
+        [Arguments(0.0, "0AM/PM", "0AM")]
+        [Arguments(1234.25, "0AM/PM", "1234AM")]
+        [Arguments(0.4999999, "0AM/PM", "0PM")]
+        [Arguments(0.49999, "0AM/PM", "0AM")]
+        [Arguments(1234.25, "#,##0.0 AM/PM", "1,234.3 AM")]
+        [Arguments(1234.25, "0,AM/PM", "1AM")]
+        [Arguments(1234.25, "0AM/PM.,", "1234AM.,")]
+        [Arguments(0.5, "0%AM/PM.%", "5000%PM.%")]
+        [Arguments(0.5, ".AM/PM", "1.PM")]
+        [Arguments(0.5, "1AM/PM", "1PM")]
+        [Arguments(0.5, "0a/p", "1p")]
+        [Arguments(0.5, "0AM/PM-AM/PM", "1PM-PM")]
+        [Arguments(0.5, "0:AM/PM", "1:PM")]
+        [Arguments(0.5, "0AM/PM:", "1PM:")]
+        [Arguments(0.5, "0E+0AM/PM", "5E-1PM")]
+        [Arguments(0.5, "# ?/?AM/PM/", " 1/2PM/")]
+        [Arguments(1.0, "# ?/?AM/PM", "1    AM")]
+        [Arguments(0.5, "1/8AM/PM", "1/8PM")]
+        [Arguments(0.5, "[$-411]0AM/PM", "1午後")]
+        // A negative number that rounds to zero
+        [Arguments(-0.3, "0AM/PM", "0AM")]
+        [Arguments(-0.75, "0,AM/PM", "0PM")]
+        // Excel cannot show these: the cell is #####
+        [Arguments(-0.75, "0AM/PM", "-0.75")]
+        [Arguments(-0.3, "0;0AM/PM", "-0.3")]
+        [Arguments(-0.75, "0;0AM/PM", "-0.75")]
+        [Arguments(2958466.0, "0AM/PM", "2958466")]
+        [Arguments(12345678.0, "0AM/PM", "12345678")]
+        public async Task AmPmAfterNumber(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Recorded with Excel 16 in a workbook with the 1904 date system
+        [Test]
+        [Arguments(-0.3, "0AM/PM", "0AM")]
+        [Arguments(-0.75, "0AM/PM", "-1PM")]
+        [Arguments(-1.25, "0;0AM/PM", "1AM")]
+        [Arguments(-0.5, "# ?/?AM/PM", "- 1/2PM")]
+        [Arguments(-0.75, "1/8AM/PM", "-1/8PM")]
+        [Arguments(2957003.5, "0AM/PM", "2957004PM")]
+        public async Task AmPmAfterNumberInDate1904(double value, string format, string expected)
+        {
+            await Test(value, format, expected, isDate1904: true);
+        }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments("0AM/PM0")]
+        [Arguments("0AM/PM.0")]
+        [Arguments("0AM/PM/0")]
+        [Arguments("0AM/PME+")]
+        [Arguments("#/AM/PM")]
+        [Arguments("0E+AM/PM")]
+        [Arguments("0AM/PM@")]
+        public async Task NumbersWithAmPmThatExcelRejects(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments(".yyyy")]
+        [Arguments("/yyyy")]
+        [Arguments(".h")]
+        [Arguments("/[h]")]
+        [Arguments("\"a\".s")]
+        [Arguments(".s.0")]
+        [Arguments("/AM/PM")]
+        [Arguments("s.0000")]
+        [Arguments("h.0000")]
+        [Arguments("[s].0000")]
+        [Arguments("s.00000")]
+        [Arguments("AM/PM0")]
+        [Arguments("AM/PM#")]
+        [Arguments("AM/PM1")]
+        [Arguments("a/p 0")]
+        [Arguments("AM/PM.0000")]
+        [Arguments("[h][m]")]
+        [Arguments("[h],[m]")]
+        [Arguments("[h]:[m]")]
+        [Arguments("[h][h]")]
+        [Arguments("h[h]")]
+        [Arguments("h:[m]")]
+        [Arguments("HH[MM]")]
+        [Arguments("HH[M]")]
+        [Arguments("AM/PM.0%")]
+        [Arguments("h:[s]")]
+        [Arguments("s[s]")]
+        [Arguments("ms[m]")]
+        [Arguments("sm[m]")]
+        [Arguments("[h]AM/PM")]
+        [Arguments("[h]:mm AM/PM")]
+        public async Task DatesThatExcelRejects(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments("yyyy.")]
+        [Arguments("yyyy/")]
+        [Arguments("yyyy.h")]
+        [Arguments(":yyyy")]
+        [Arguments(":.yyyy")]
+        [Arguments(":/h")]
+        [Arguments(",yyyy")]
+        [Arguments("-yyyy")]
+        [Arguments("s.000")]
+        [Arguments("s.0.0")]
+        [Arguments("s.00.00")]
+        [Arguments("s.0s.0")]
+        [Arguments("[s].000")]
+        [Arguments("AM/PM.0")]
+        [Arguments("AM/PM.")]
+        [Arguments("AM/PM/")]
+        [Arguments("AM/PMh.0")]
+        [Arguments(":.0.0/AM/PM")]
+        [Arguments("y[h]")]
+        [Arguments("m[h]")]
+        [Arguments("s[m]")]
+        [Arguments("m[s]")]
+        [Arguments("AM/PM[h]")]
+        [Arguments("[h];[m]")]
+        [Arguments("[h]:mm:ss.000")]
+        public async Task DatesThatExcelAccepts(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsTrue();
+        }
     }
 }
