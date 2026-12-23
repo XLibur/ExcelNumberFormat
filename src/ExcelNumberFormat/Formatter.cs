@@ -809,11 +809,12 @@ namespace ExcelNumberFormat
             {
                 FormatThousands(integral.ToString("F0", CultureInfo.InvariantCulture), format.Fraction.ThousandSeparator, hideFraction, format.Fraction.IntegerPart, culture, result);
 
-                // When the integer part prints no digit, Excel drops the literals after it, or blanks them if a ? pads the integer or starts the numerator
+                // Between a 0 integer part and a nonzero numerator, Excel keeps the literals if the last integer placeholder is 0. It blanks them if that is ? or the numerator starts with ?, and drops them otherwise.
+                var lastPlaceholder = format.Fraction.IntegerPart.FindLast(Token.IsPlaceholder);
                 integerSuffix = GetLiterals(format.Fraction.IntegerSuffix);
-                if (!hideFraction && integral == 0 && GetZeroCount(format.Fraction.IntegerPart) == 0)
+                if (!hideFraction && integral == 0 && lastPlaceholder != "0")
                 {
-                    var blank = format.Fraction.IntegerPart.Contains("?") || format.Fraction.Numerator.Find(Token.IsPlaceholder) == "?";
+                    var blank = lastPlaceholder == "?" || format.Fraction.Numerator.Find(Token.IsPlaceholder) == "?";
                     integerSuffix = blank ? new string(' ', integerSuffix.Length) : string.Empty;
                 }
             }
