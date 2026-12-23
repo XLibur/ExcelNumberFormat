@@ -405,5 +405,42 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Expected values were recorded with Excel 16 (32-bit). Excel rounds up a value that is one or two doubles under a half,
+        // and one double fewer when the value's mantissa is under 1.5. With an integer part it measures from the fraction part.
+        [Test]
+        [Arguments(2.675, "?/100", "268/100")]
+        [Arguments(0.37499999999999994, "?/4", "2/4")]
+        [Arguments(1.4999999999999996, "?/1", "2/1")]
+        [Arguments(1.4999999999999993, "?/1", "1/1")]
+        [Arguments(2.4999999999999996, "?/1", "3/1")]
+        [Arguments(2.499999999999999, "?/1", "2/1")]
+        [Arguments(0.49999999999999983, "?/1", "0/1")]
+        [Arguments(1.0049999999999997, "?/100", "100/100")]
+        [Arguments(2.5004999999999993, "?/1000", "2500/1000")]
+        [Arguments(-0.29999999999999993, "?/5", "-2/5")]
+        [Arguments(768.0999999999998, "?/5", "3840/5")]
+        [Arguments(0.0037499999999999994, "?/4%", "2/4%")]
+        [Arguments(2.675, "# ?/100", "2 68/100")]
+        [Arguments(0.6249999999999999, "# ?/4", " 3/4")]
+        [Arguments(1.6249999999999998, "# ?/4", "1 2/4")]
+        [Arguments(-1.8749999999999998, "# ?/4", "-2    ")]
+        [Arguments(7.55, "# ?/10", "7 5/10")]
+        public async Task FractionConstantDenominatorNearHalf(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Expected values were recorded with Excel 16. A denominator of 1 leaves no fraction, and Excel rounds the integer as the format "0" does.
+        [Test]
+        [Arguments(1.4999999999999964, "# ?/1", "2    ")]
+        [Arguments(1.4999999999999947, "# ?/1", "1    ")]
+        [Arguments(0.49999999999999983, "# ?/1", "1    ")]
+        [Arguments(1.4999999999999964, "# 0/1", "2 0/1")]
+        [Arguments(-12345678901234.5, "# ?/1", "-12345678901235    ")]
+        public async Task FractionDenominatorOneWithIntegerPart(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
