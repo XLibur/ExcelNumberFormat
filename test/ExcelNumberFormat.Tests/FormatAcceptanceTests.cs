@@ -68,6 +68,19 @@ namespace ExcelNumberFormat.Tests
 
         // Recorded with Excel 16
         [Test]
+        [Arguments("[Red][Red]0", false)]
+        [Arguments("[Red]0[Blue]", false)]
+        [Arguments("[Red][Blue]h", false)]
+        [Arguments("[Red]0;[Red][Green]-0", false)]
+        [Arguments("[Red]0;[Red]-0", true)]
+        [Arguments("[Red][>5]0", true)]
+        public async Task OneColorPerSection(string format, bool isValid)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
+
+        // Recorded with Excel 16
+        [Test]
         [Arguments("#.#/#")]
         [Arguments("0.0/8")]
         [Arguments(".#/#")]
