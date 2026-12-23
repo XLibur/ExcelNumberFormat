@@ -276,5 +276,81 @@ namespace ExcelNumberFormat.Tests
         {
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
         }
+
+        // Before any other date code, the elapsed time is that of the whole number
+        [Test]
+        [Arguments(Morning, "[h] ddd", "9803 Mon")]
+        [Arguments(Morning, "[h] y", "9803 01")]
+        [Arguments(Morning, "[h] d/m/yyyy", "9803 11/47/1901")]
+        [Arguments(Morning, "[h] mmm", "9803 Feb")]
+        [Arguments(Morning, "[h] e", "9803 1901")]
+        [Arguments(Morning, "[h] b", "9803 44")]
+        [Arguments(Morning, "[m] d", "588227 11")]
+        [Arguments(Morning, "[s] dd", "35293646 11")]
+        [Arguments(60.0, "[h] d", "1440 29")]
+        public async Task ElapsedTimeBeforeADate(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // After another date code, Excel takes the seconds that are left of the minute, plus the half it rounds with, for a number of days
+        [Test]
+        [Arguments(0.5, "y[h]", "0012")]
+        [Arguments(Morning, "d [h]", "11 628")]
+        [Arguments(Morning, "aaa [h]", "Mon 628")]
+        [Arguments(1234.5678, "d [h]", "18 922")]
+        [Arguments(Morning, "d [m]", "11 37733")]
+        [Arguments(Morning, "d [s]", "11 2264016")]
+        [Arguments(Morning, "AM/PM [h]", "AM 628")]
+        [Arguments(Morning, "d [h]:mm:ss", "11 628:47:26")]
+        [Arguments(Morning, "d [h]:mm:ss.0", "11 180:47:25.7")]
+        [Arguments(Morning, "ddd [m]:ss.00", "Mon 102080:25.70")]
+        [Arguments(Morning, "d [hhhhh]", "11 00628")]
+        [Arguments(2958465.9, "d [s]", "31 43201")]
+        public async Task ElapsedTimeAfterADate(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments(0.5, "[h]h", "1212")]
+        [Arguments(Morning, "[h] hh", "9803 9803")]
+        [Arguments(Morning, "[h] h d h", "9803 9803 11 628")]
+        [Arguments(Morning, "[m] h", "47 628")]
+        [Arguments(Morning, "[s] h", "26 628")]
+        [Arguments(Morning, "[s] m", "26 37733")]
+        [Arguments(Morning, "[s] s", "35293646 35293646")]
+        [Arguments(Morning, "[s] d s", "35293646 11 2264016")]
+        [Arguments(1000000000000000.0, "[h]h", "2400000000000000024000000000000000")]
+        public async Task LargestTimeUnitIsElapsed(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments(2958466.0, "[h]:mm:ss", "2958466")]
+        [Arguments(2958465.9, "[h]:mm:ss", "71003181:36:00")]
+        [Arguments(2958465.999995, "[h]:mm", "2958465.999995")]
+        [Arguments(2958465.999995, "[h]:mm:ss.0", "71003183:59:59.6")]
+        [Arguments(2958466.0, "[h] ddd", "2958466")]
+        [Arguments(2958466.0, "[h]h", "7100318471003184")]
+        [Arguments(-1.5, "d [h]", "-1.5")]
+        public async Task ElapsedTimeWithAnotherCodeEndsWithTheLastDate(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments(Morning, "d [h]", "12 628")]
+        [Arguments(Morning, "[h] ddd", "9803 Sun")]
+        [Arguments(-1.5, "d [h]", "-2 12")]
+        [Arguments(-1.5, "[h]h", "-3636")]
+        [Arguments(2957003.9, "[h]:mm", "70968093:36")]
+        [Arguments(2957004.0, "[h]:mm", "2957004")]
+        [Arguments(2957004.0, "[h]", "70968096")]
+        public async Task ElapsedTimeWithADateIn1904(double value, string format, string expected)
+        {
+            await Test(value, format, expected, isDate1904: true);
+        }
     }
 }
