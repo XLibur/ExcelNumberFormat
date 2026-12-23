@@ -899,6 +899,7 @@ namespace ExcelNumberFormat
 
             var denominatorStart = fraction.Length;
             DenominatorSuffixWriter suffixWriter;
+            var padded = format.Fraction.IntegerPart?.FindLast(Token.IsPlaceholder) == "?" || format.Fraction.HasSpaceInNumerator;
             if (format.Fraction.DenominatorConstant != 0)
             {
                 // Excel shows one digit of the constant as written for each digit of the denominator it used.
@@ -906,7 +907,6 @@ namespace ExcelNumberFormat
                 var constantString = string.Concat(format.Fraction.Denominator);
                 var shown = Math.Min(denominatorString.Length, constantString.Length);
                 fraction.Append(constantString, 0, shown);
-                var padded = format.Fraction.IntegerPart?.FindLast(Token.IsPlaceholder) == "?" || format.Fraction.HasSpaceInNumerator;
                 if (padded)
                     fraction.Append(' ', constantString.Length - shown);
 
@@ -940,6 +940,15 @@ namespace ExcelNumberFormat
             var fractionSuffixStart = result.Length;
             FormatFractionSuffix(format.Fraction.FractionSuffix, suffixWriter, result);
             fullLength += result.Length - fractionSuffixStart;
+
+            if (hideFraction && suffixWriter.HiddenEnd > fractionSuffixStart)
+            {
+                // Without a ? to pad it, a hidden fraction leaves no spaces
+                var hiddenLength = suffixWriter.HiddenEnd - fractionSuffixStart;
+                result.Remove(fractionSuffixStart, hiddenLength);
+                if (padded)
+                    result.Insert(fractionSuffixStart, " ", hiddenLength);
+            }
 
             var text = StringBuilderCache.GetStringAndRelease(result);
             return fullLength > 255 ? null : text;

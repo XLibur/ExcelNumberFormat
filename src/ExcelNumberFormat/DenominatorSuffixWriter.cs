@@ -37,8 +37,15 @@ namespace ExcelNumberFormat
             flushLength = digits.Length;
         }
 
+        /// <summary>
+        /// Where the text ends that a hidden fraction blanks in the last formatted tokens: up to the denominator digits printed before a decimal point. It is 0 if there are none.
+        /// </summary>
+        public int HiddenEnd { get; private set; }
+
         public void Format(List<string> tokens, StringBuilder result)
         {
+            HiddenEnd = 0;
+
             // Once a ? prints a space, the ? directly after it do too. After the decimal point a # is a ? that leaves out the space.
             string blankToken = null;
             foreach (var token in tokens)
@@ -69,7 +76,11 @@ namespace ExcelNumberFormat
                     if (balance > 0)
                     {
                         balance = 0;
-                        FlushDigits(digits.Length - nextDigit, result);
+                        if (nextDigit < digits.Length)
+                        {
+                            FlushDigits(digits.Length - nextDigit, result);
+                            HiddenEnd = result.Length;
+                        }
                     }
 
                     afterPoint = true;
