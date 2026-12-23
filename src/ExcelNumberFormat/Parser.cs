@@ -241,6 +241,11 @@ namespace ExcelNumberFormat
                 return endedWithSeparator ? CreateEmptySection(index) : null;
             }
 
+            // Next to @, Excel prints the text of a midnight for AM/PM, and allows no other date part
+            var hasAmPmWithText = hasDateParts && hasTextPart && !tokens.Exists(token => Token.IsDatePart(token) && !Token.IsAmPm(token));
+            if (hasAmPmWithText)
+                hasDateParts = false;
+
             if (
                 (hasDateParts && (hasGeneralPart || hasTextPart)) ||
                 (hasGeneralPart && (hasDateParts || hasTextPart)) ||
@@ -312,6 +317,9 @@ namespace ExcelNumberFormat
                 section.NumberWithAmPm = tokens;
                 tokens = ReplaceAmPm(tokens, _ => "AM");
             }
+
+            if (hasAmPmWithText)
+                tokens = ReplaceAmPm(tokens, token => token.Length == 3 ? token.Substring(0, 1) : "AM");
 
             if (TryParseNumber(tokens, section))
                 return section;

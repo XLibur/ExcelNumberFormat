@@ -14,6 +14,7 @@
 
 ### 🐛 Bug Fixes
 
+- **`AM/PM` can stand next to `@`.** The library rejected `@AM/PM`. Now `abc` with it is `abcAM`, and 0.5 is `0.5`, because a lone text section leaves numbers alone ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A run of `AM/PM` prints once, and each letter of `A/P` keeps its case.** 0.5 with `AM/PMAM/PM` was `PMPM` and is now `PM`. With `A/p` the library took the case of the first letter for both, so 0.5 was `P` and is now `p` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **An `E+` or `E-` makes a date format invalid, as in Excel.** The library accepted `E+y` and `hE+`. A lowercase `e` is still the year ([XLibur/ExcelNumberFormat#97](https://github.com/XLibur/ExcelNumberFormat/issues/97)).
 - **A number of more than 255 characters is the plain number, because Excel cannot show it.** 1E+255 with `0` was a 1 and 255 zeros, and is now `1E+255`. 1E+254 still shows all its digits ([XLibur/ExcelNumberFormat#97](https://github.com/XLibur/ExcelNumberFormat/issues/97)).
