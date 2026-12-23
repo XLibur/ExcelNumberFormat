@@ -1,0 +1,454 @@
+﻿using System.Globalization;
+using System.Threading.Tasks;
+using static ExcelNumberFormat.Tests.FormatHelper;
+
+// The expected values were recorded with Excel 16.
+
+namespace ExcelNumberFormat.Tests
+{
+    public class DateCodeTests
+    {
+        private const double Morning = 408.4912697209919;
+
+        [Test]
+        [Arguments(0.5, "AM/PMAM/PM", "PM")]
+        [Arguments(0.5, "AM/PMAM/PMAM/PM", "PM")]
+        [Arguments(0.5, "A/PAM/PM", "PM")]
+        [Arguments(0.5, "a/pA/P", "PM")]
+        [Arguments(0.5, "AM/PMAM/PM%", "PM%")]
+        [Arguments(0.5, "AAA/PAM/PM", "AAPM")]
+        [Arguments(Morning, "0AM/PMAM/PM", "408AM")]
+        [Arguments(0.5, "AM/PM AM/PM", "PM PM")]
+        [Arguments(0.5, "AM/PM\"\"AM/PM", "PMPM")]
+        [Arguments(0.5, "AM/PM[Red]AM/PM", "PMPM")]
+        public async Task RunOfAmPmPrintsOnce(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments(0.5, "A/p", "p")]
+        [Arguments(1.0, "A/p", "A")]
+        [Arguments(0.5, "a/P", "P")]
+        [Arguments(1.0, "a/P", "a")]
+        [Arguments(1234.5678, "AAA/p", "AAp")]
+        [Arguments(0.5, "[$-411]A/p", "午後")]
+        public async Task EachLetterOfShortAmPmKeepsItsCase(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments("abc", "@AM/PM", "abcAM")]
+        [Arguments("abc", "AM/PM@", "AMabc")]
+        [Arguments("abc", "@A/p", "abcA")]
+        [Arguments("abc", "@a/P", "abca")]
+        [Arguments("abc", "@am/pma/p", "abcAM")]
+        [Arguments("abc", "[$-411]@AM/PM", "abcAM")]
+        [Arguments("abc", "@AM/PM/", "abcAM/")]
+        [Arguments("abc", "AM/PM.@", "AM.abc")]
+        [Arguments("abc", "0;@AM/PM x", "abcAM x")]
+        [Arguments("abc", "0;0;0;AM/PM@", "AMabc")]
+        public async Task AmPmNextToTextPlaceholder(string value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments(0.5, "@AM/PM", "0.5")]
+        [Arguments(408.4912697209919, "AM/PM@", "408.4912697")]
+        [Arguments(-1.5, "@A/P", "-1.5")]
+        [Arguments(0.5, "0;0;0;@AM/PM", "1")]
+        public async Task NumberIgnoresTextPlaceholderWithAmPm(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments("h@AM/PM")]
+        [Arguments("@AM/PM%")]
+        [Arguments("@AM/PM0")]
+        [Arguments("@.AM/PM")]
+        [Arguments("@/AM/PM")]
+        [Arguments("@AM/PM;0")]
+        public async Task RejectsTextPlaceholderMix(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        [Test]
+        [Arguments(Morning, ":.0", ":.7")]
+        [Arguments(Morning, ":.00", ":.70")]
+        [Arguments(Morning, ":.000", ":.704")]
+        [Arguments(1234.5678, "x:.0", "x:.9")]
+        [Arguments(Morning, ": .0", ": .7")]
+        [Arguments(Morning, ":..0", ":..7")]
+        [Arguments(Morning, ":/.0", ":/.7")]
+        [Arguments(Morning, ":.0:.0", ":.7:.7")]
+        [Arguments(Morning, ":.0;-:.0", ":.7")]
+        [Arguments(-1.5, ":.0", "-1.5")]
+        [Arguments(2958466.0, ":.0", "2958466")]
+        [Arguments(Morning, ":.", ":.")]
+        public async Task SubSecondAfterColonIsADate(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments(Morning, "s.0 x", "25.7 x")]
+        [Arguments(Morning, "mm:ss.0 x", "47:25.7 x")]
+        [Arguments(Morning, "x s.0", "x 25.7")]
+        [Arguments(Morning, "[h]:mm:ss.0 f", "9803:47:25.7 f")]
+        [Arguments(Morning, "s.0 <", "25.7 <")]
+        public async Task LettersPrintNextToSubSeconds(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments(":.0000")]
+        [Arguments("0:.0")]
+        [Arguments(":0")]
+        [Arguments(":.#")]
+        [Arguments(":.-0")]
+        [Arguments(":%.0")]
+        [Arguments(":.0%")]
+        [Arguments(":.0@")]
+        [Arguments(":.0E+0")]
+        [Arguments(".:.0")]
+        [Arguments("/:.0")]
+        [Arguments(".0 x s")]
+        [Arguments("s.0 x0")]
+        public async Task RejectsSubSecondsWithoutAColonOrDate(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        // Excel shows an m as the minute when it is the first one after an hour or a second, or the last code before a second
+        [Test]
+        [Arguments(Morning, "h d m", "11 11 47")]
+        [Arguments(Morning, "h aaa m", "11 Mon 47")]
+        [Arguments(Morning, "s m", "26 47")]
+        [Arguments(Morning, "ss yyyy-mm", "26 1901-47")]
+        [Arguments(Morning, "m .0", "47 .7")]
+        [Arguments(Morning, "d.0 m", "11.7 47")]
+        [Arguments(Morning, "m AM/PM s", "47 AM 26")]
+        [Arguments(Morning, "m d s", "2 11 26")]
+        [Arguments(Morning, "h:mm:ss d/m/yyyy", "11:47:26 11/2/1901")]
+        [Arguments(Morning, "h m s m", "11 47 26 2")]
+        [Arguments(Morning, "h m m s", "11 47 47 26")]
+        [Arguments(Morning, "h m m", "11 47 2")]
+        [Arguments(Morning, "m m:ss", "2 47:26")]
+        [Arguments(Morning, "h m h m", "11 47 11 47")]
+        [Arguments(Morning, "h mmm m", "11 Feb 47")]
+        public async Task MinuteOrMonth(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments(Morning, "[$-411]ddd", "月")]
+        [Arguments(Morning, "[$-411]dddd", "月曜日")]
+        [Arguments(Morning, "[$-407]ddd", "Mo")]
+        [Arguments(Morning, "[$-407]dddd", "Montag")]
+        [Arguments(Morning, "[$-804]ddd", "周一")]
+        [Arguments(Morning, "[$-409]ddd", "Mon")]
+        [Arguments(Morning, "[$-411]ddd;@", "月")]
+        [Arguments(1.0, "[$-411]ddd", "日")]
+        [Arguments(Morning, "ddddd", "Monday")]
+        public async Task WeekdayFollowsLocaleCode(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel used the long date of English (Australia)
+        [Test]
+        [Arguments(0.0, "[$-F800]aaa", "Saturday, 0 January 1900")]
+        [Arguments(1.0, "[$-F800]aaa", "Sunday, 1 January 1900")]
+        [Arguments(59.0, "[$-F800]yyyy", "Tuesday, 28 February 1900")]
+        [Arguments(60.0, "[$-F800]yyyy", "Wednesday, 29 February 1900")]
+        [Arguments(61.0, "[$-F800]yyyy", "Thursday, 1 March 1900")]
+        [Arguments(Morning, "[$-F800]aaa", "Monday, 11 February 1901")]
+        public async Task SystemLongDateInEarly1900(double value, string format, string expected)
+        {
+            var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            culture.DateTimeFormat.LongDatePattern = "dddd, d MMMM yyyy";
+            await Assert.That(Format(value, format, culture)).IsEqualTo(expected);
+        }
+
+        [Test]
+        public async Task SystemLongDateKeepsThePatternOfTheCulture()
+        {
+            var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            culture.DateTimeFormat.LongDatePattern = "ddd'day' dd 'd' \\d d.M.yyyy";
+            await Assert.That(Format(60.0, "[$-F800]yyyy", culture)).IsEqualTo("Wedday 29 d d 29.2.1900");
+        }
+
+        [Test]
+        [Arguments(0.0, "0 января 1900")]
+        [Arguments(59.0, "28 февраля 1900")]
+        [Arguments(60.0, "29 февраля 1900")]
+        public async Task SystemLongDateKeepsTheFormOfTheMonthName(double value, string expected)
+        {
+            var culture = (CultureInfo)CultureInfo.GetCultureInfo("ru-RU").Clone();
+            culture.DateTimeFormat.LongDatePattern = "d MMMM yyyy";
+            await Assert.That(Format(value, "[$-F800]yyyy", culture)).IsEqualTo(expected);
+        }
+
+        [Test]
+        [Arguments("1.02:59:59.5", "[h]:mm:ss", "27:00:00")]
+        [Arguments("00:00:59.5", "[m]:ss", "1:00")]
+        [Arguments("1.02:59:59.95", "[h]:mm:ss.0", "27:00:00.0")]
+        [Arguments("1.02:59:59.9995", "[h]:mm:ss.000", "27:00:00.000")]
+        public async Task ElapsedTimeOfATimeSpanCarriesAHalfSecond(string value, string format, string expected)
+        {
+            await Test(System.TimeSpan.Parse(value, CultureInfo.InvariantCulture), format, expected);
+        }
+
+        [Test]
+        [Arguments("mm:[ss]", "02:2264016")]
+        [Arguments("d m [s]", "11 2 2264016")]
+        [Arguments("m:[s] m", "2:26 37733")]
+        public async Task MonthBeforeAnElapsedSecond(string format, string expected)
+        {
+            await Test(Morning, format, expected);
+        }
+
+        [Test]
+        public async Task SystemLongDateRoundsToTheSecond()
+        {
+            await Test(2958465.999995, "[$-F800]yyyy.0", "2958465.999995");
+        }
+
+        [Test]
+        [Arguments(Morning, "ý", "01")]
+        [Arguments(45001.70833, "Ý", "23")]
+        [Arguments(Morning, "ýýýý", "1901")]
+        [Arguments(Morning, "ýy", "01")]
+        [Arguments(Morning, "ĥĥ:ḿḿ:şş", "11:47:26")]
+        [Arguments(Morning, "đđđ", "Mon")]
+        [Arguments(Morning, "ḿḿḿ", "Feb")]
+        [Arguments(Morning, "[ĥ]:mm", "9803:47")]
+        [Arguments(Morning, "š.00 x", "25.70 x")]
+        [Arguments(Morning, "aaaý", "Mon01")]
+        [Arguments(Morning, "[$-411]ĝe", "M34")]
+        [Arguments(Morning, "\"ý\"\\ý", "ýý")]
+        [Arguments(Morning, "ĥ AM/PM", "11 AM")]
+        public async Task LettersThatExcelTakesForDateCodes(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments(Morning, "yY", "01")]
+        [Arguments(Morning, "Yyyy", "1901")]
+        [Arguments(Morning, "dD", "11")]
+        [Arguments(Morning, "mmM", "Feb")]
+        [Arguments(Morning, "hH", "11")]
+        public async Task RunOfDateCodeInAnyCaseIsOne(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments("ý0")]
+        [Arguments("0ý")]
+        [Arguments("ý%")]
+        [Arguments("/ý")]
+        [Arguments("ý@")]
+        [Arguments("0é")]
+        [Arguments("ñ")]
+        public async Task RejectsLettersThatExcelTakesForDateCodes(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        [Test]
+        [Arguments(Morning, "baaa", "44Mon")]
+        [Arguments(Morning, "b", "44")]
+        [Arguments(Morning, "bb", "44")]
+        [Arguments(Morning, "bbb", "2444")]
+        [Arguments(Morning, "bbbb", "2444")]
+        [Arguments(45001.70833, "bbbb", "2566")]
+        [Arguments(2958465.9, "bbbb", "10542")]
+        [Arguments(2958465.9, "bb", "54")]
+        [Arguments(Morning, "Bbb", "2444")]
+        [Arguments(Morning, "B d", "44 11")]
+        [Arguments(Morning, "d/m/bb", "11/2/44")]
+        [Arguments(Morning, "bs", "4426")]
+        [Arguments(Morning, "b-m", "44-2")]
+        [Arguments(Morning, "B;0", "44")]
+        [Arguments(Morning, "ƀƀ", "44")]
+        [Arguments(Morning, "[$-409]b", "01")]
+        [Arguments(Morning, "[$-411]bbbb", "1901")]
+        [Arguments(-1.5, "b", "-1.5")]
+        [Arguments(2958466.0, "b", "2958466")]
+        public async Task YearOfTheThaiCalendar(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments("B")]
+        [Arguments("bB")]
+        [Arguments("dB")]
+        [Arguments("B B")]
+        [Arguments("0b")]
+        [Arguments("b0")]
+        [Arguments("b1")]
+        [Arguments("B2yyyy")]
+        [Arguments("0 lb")]
+        [Arguments("b%")]
+        [Arguments("b@")]
+        [Arguments("/b")]
+        [Arguments("ƀ")]
+        public async Task RejectsBWhereExcelDoes(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        // Before any other date code, the elapsed time is that of the whole number
+        [Test]
+        [Arguments(Morning, "[h] ddd", "9803 Mon")]
+        [Arguments(Morning, "[h] y", "9803 01")]
+        [Arguments(Morning, "[h] d/m/yyyy", "9803 11/47/1901")]
+        [Arguments(Morning, "[h] mmm", "9803 Feb")]
+        [Arguments(Morning, "[h] e", "9803 1901")]
+        [Arguments(Morning, "[h] b", "9803 44")]
+        [Arguments(Morning, "[m] d", "588227 11")]
+        [Arguments(Morning, "[s] dd", "35293646 11")]
+        [Arguments(60.0, "[h] d", "1440 29")]
+        public async Task ElapsedTimeBeforeADate(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // After another date code, Excel takes the seconds that are left of the minute, plus the half it rounds with, for a number of days
+        [Test]
+        [Arguments(0.5, "y[h]", "0012")]
+        [Arguments(Morning, "d [h]", "11 628")]
+        [Arguments(Morning, "aaa [h]", "Mon 628")]
+        [Arguments(1234.5678, "d [h]", "18 922")]
+        [Arguments(Morning, "d [m]", "11 37733")]
+        [Arguments(Morning, "d [s]", "11 2264016")]
+        [Arguments(Morning, "AM/PM [h]", "AM 628")]
+        [Arguments(Morning, "d [h]:mm:ss", "11 628:47:26")]
+        [Arguments(Morning, "d [h]:mm:ss.0", "11 180:47:25.7")]
+        [Arguments(Morning, "ddd [m]:ss.00", "Mon 102080:25.70")]
+        [Arguments(Morning, "d [hhhhh]", "11 00628")]
+        [Arguments(2958465.9, "d [s]", "31 43201")]
+        public async Task ElapsedTimeAfterADate(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments(0.5, "[h]h", "1212")]
+        [Arguments(Morning, "[h] hh", "9803 9803")]
+        [Arguments(Morning, "[h] h d h", "9803 9803 11 628")]
+        [Arguments(Morning, "[m] h", "47 628")]
+        [Arguments(Morning, "[s] h", "26 628")]
+        [Arguments(Morning, "[s] m", "26 37733")]
+        [Arguments(Morning, "[s] s", "35293646 35293646")]
+        [Arguments(Morning, "[s] d s", "35293646 11 2264016")]
+        [Arguments(1000000000000000.0, "[h]h", "2400000000000000024000000000000000")]
+        public async Task LargestTimeUnitIsElapsed(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments(2958466.0, "[h]:mm:ss", "2958466")]
+        [Arguments(2958465.9, "[h]:mm:ss", "71003181:36:00")]
+        [Arguments(2958465.999995, "[h]:mm", "2958465.999995")]
+        [Arguments(2958465.999995, "[h]:mm:ss.0", "71003183:59:59.6")]
+        [Arguments(2958466.0, "[h] ddd", "2958466")]
+        [Arguments(2958466.0, "[h]h", "7100318471003184")]
+        [Arguments(-1.5, "d [h]", "-1.5")]
+        public async Task ElapsedTimeWithAnotherCodeEndsWithTheLastDate(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments(Morning, "d [h]", "12 628")]
+        [Arguments(Morning, "[h] ddd", "9803 Sun")]
+        [Arguments(-1.5, "d [h]", "-2 12")]
+        [Arguments(-1.5, "[h]h", "-3636")]
+        [Arguments(2957003.9, "[h]:mm", "70968093:36")]
+        [Arguments(2957004.0, "[h]:mm", "2957004")]
+        [Arguments(-2957004.0, "[h]:mm", "-2957004")]
+        [Arguments(2957004.0, "[h]", "70968096")]
+        public async Task ElapsedTimeWithADateIn1904(double value, string format, string expected)
+        {
+            await Test(value, format, expected, isDate1904: true);
+        }
+
+        // With a date code, General shows the seconds that are left of the minute, plus the half that Excel rounds with
+        [Test]
+        [Arguments(0.5, "hGeneral", "120.5")]
+        [Arguments(Morning, "aaa General", "Mon 26.2038937")]
+        [Arguments(1234.5678, "aaa General", "Mon 38.42")]
+        [Arguments(Morning, "General h", "26.2038937 11")]
+        [Arguments(Morning, "h:mm:ssGeneral", "11:47:2626.2038937")]
+        [Arguments(Morning, "s.0General", "25.77.538936998")]
+        [Arguments(Morning, "s.00 General", "25.70 70.88936993")]
+        [Arguments(Morning, "s.000 General", "25.704 704.3937027")]
+        [Arguments(2958465.9, "hGeneral", "210.500009358")]
+        [Arguments(0.5, "General AM/PM", "0.5 PM")]
+        [Arguments(0.5, "AM/PMGeneral%", "PM0.5%")]
+        [Arguments(Morning, ":.0General", ":.77.538936998")]
+        [Arguments(Morning, "General:.0", "7.538936998:.7")]
+        [Arguments(Morning, "h/General", "11/26.2038937")]
+        [Arguments(Morning, "d [h] General", "11 628 26.2038937")]
+        [Arguments(Morning, "General [h] d", "26.2038937 9803 11")]
+        [Arguments(-1.5, "hGeneral", "-1.5")]
+        [Arguments(2958466.0, "hGeneral", "2958466")]
+        public async Task GeneralWithADate(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments(Morning, "[h] General", "9803 408.4912697")]
+        [Arguments(Morning, "General[h]", "408.49126979803")]
+        [Arguments(2958466.0, "[h]General", "710031842958466")]
+        [Arguments(-1.5, "[h]General", "-361.5")]
+        public async Task GeneralWithOnlyAnElapsedTime(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments(Morning, "hGeneral", "1126.2038937")]
+        [Arguments(-1.5, "hGeneral", "-120.5")]
+        public async Task GeneralWithADateIn1904(double value, string format, string expected)
+        {
+            await Test(value, format, expected, isDate1904: true);
+        }
+
+        [Test]
+        [Arguments("GeneralGeneral")]
+        [Arguments("General General")]
+        [Arguments("hGeneralGeneral")]
+        [Arguments("General AM/PM General")]
+        [Arguments("General/h")]
+        [Arguments("General.0")]
+        [Arguments("hGeneral0")]
+        [Arguments("hGeneral%")]
+        [Arguments("aaa General%")]
+        [Arguments("h%General")]
+        [Arguments("h@General")]
+        [Arguments("@General")]
+        public async Task RejectsGeneralWhereExcelDoes(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        [Test]
+        public async Task GeneralWithADateOfADateTime()
+        {
+            await Test(new System.DateTime(2024, 7, 25, 13, 45, 30), "h:mm General", "13:45 30.5");
+        }
+    }
+}

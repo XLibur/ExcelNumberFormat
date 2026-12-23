@@ -6,6 +6,7 @@ namespace ExcelNumberFormat
     internal enum DateTokenKind : byte
     {
         Year,
+        ThaiYear,
         Month,
         Minute,
         Day,
@@ -17,6 +18,10 @@ namespace ExcelNumberFormat
         AmPm,
         AmPmShort,
         SubSecond,
+
+        /// <summary>The kinds from here on do not need the date or time of the value.</summary>
+        Elapsed,
+        General,
         DateSeparator,
         Comma,
         Literal,
@@ -28,12 +33,12 @@ namespace ExcelNumberFormat
     /// </summary>
     internal readonly struct DateToken
     {
-        public DateToken(DateTokenKind kind, int digits = 0, string text = null, bool isUpper = false)
+        public DateToken(DateTokenKind kind, int digits = 0, string text = null, int secondsPerUnit = 0)
         {
+            SecondsPerUnit = secondsPerUnit;
             Kind = kind;
             Digits = digits;
             Text = text;
-            IsUpper = isUpper;
         }
 
         public DateTokenKind Kind { get; }
@@ -45,14 +50,14 @@ namespace ExcelNumberFormat
         public int Digits { get; }
 
         /// <summary>
-        /// The text to print for a literal.
+        /// The text to print for a literal, or an "a/p" as it was written.
         /// </summary>
         public string Text { get; }
 
         /// <summary>
-        /// Whether an "a/p" token was written in upper case.
+        /// The length of the hour, minute or second that an elapsed time counts.
         /// </summary>
-        public bool IsUpper { get; }
+        public int SecondsPerUnit { get; }
 
         /// <summary>
         /// Classifies the tokens of a date section. Sets <paramref name="containsAmPm"/> if the section uses a 12 hour clock.
@@ -60,6 +65,7 @@ namespace ExcelNumberFormat
         public static DateToken[] Create(List<string> tokens, out bool containsAmPm)
         {
             containsAmPm = ContainsAmPm(tokens);
+            var isMinute = FindMinutes(tokens);
 
             // An "e-" or "e+" token turns into two date tokens
             var size = tokens.Count;
@@ -71,6 +77,7 @@ namespace ExcelNumberFormat
 
             var result = new DateToken[size];
             var count = 0;
+            DateTokenKind? largestTimeUnit = null;
             for (var i = 0; i < tokens.Count; i++)
             {
                 var token = tokens[i];
@@ -84,11 +91,16 @@ namespace ExcelNumberFormat
                         result[count++] = (new DateToken(DateTokenKind.Year, yearDigits));
                         continue;
 
+                    case 'b':
+                        result[count++] = (new DateToken(DateTokenKind.ThaiYear, token.Length < 3 ? 2 : 4));
+                        continue;
+
                     case 'm':
-                        // If "m" or "mm" is used immediately after the "h" or "hh" code (for hours) or immediately before
-                        // the "ss" code (for seconds), the application shall display minutes instead of the month.
-                        var isMinute = LookBackDatePart(tokens, i - 1, "h") || LookAheadDatePart(tokens, i + 1, "s");
-                        result[count++] = (new DateToken(isMinute ? DateTokenKind.Minute : DateTokenKind.Month, token.Length));
+                        result[count++] = (new DateToken(isMinute[i] ? DateTokenKind.Minute : DateTokenKind.Month, token.Length));
+                        continue;
+
+                    case 'd' when token.Length > 2:
+                        result[count++] = (new DateToken(DateTokenKind.Weekday, token.Length));
                         continue;
 
                     case 'd':
@@ -103,8 +115,14 @@ namespace ExcelNumberFormat
                         result[count++] = (new DateToken(DateTokenKind.Second, token.Length));
                         continue;
 
-                    case 'g':
+                    case 'g' when !Token.IsGeneral(token):
                         result[count++] = (new DateToken(DateTokenKind.Era, token.Length));
+                        continue;
+
+                    case '[':
+                        var elapsedKind = GetTimeKind(token[1]);
+                        result[count++] = (new DateToken(elapsedKind, token.Length - 2));
+                        largestTimeUnit = elapsedKind;
                         continue;
 
                     case 'e' when token[0] == 'e':
@@ -115,7 +133,11 @@ namespace ExcelNumberFormat
                         continue;
                 }
 
-                if (Token.IsWeekday(token))
+                if (Token.IsGeneral(token))
+                {
+                    result[count++] = (new DateToken(DateTokenKind.General));
+                }
+                else if (Token.IsWeekday(token))
                 {
                     result[count++] = (new DateToken(DateTokenKind.Weekday, token.Length));
                 }
@@ -125,7 +147,7 @@ namespace ExcelNumberFormat
                 }
                 else if (string.Equals(token, "a/p", StringComparison.OrdinalIgnoreCase))
                 {
-                    result[count++] = (new DateToken(DateTokenKind.AmPmShort, isUpper: char.IsUpper(token[0])));
+                    result[count++] = (new DateToken(DateTokenKind.AmPmShort, text: token));
                 }
                 else if (Token.IsSubSecond(token))
                 {
@@ -155,35 +177,117 @@ namespace ExcelNumberFormat
             if (count < result.Length)
                 Array.Resize(ref result, count);
 
+            if (largestTimeUnit != null)
+                SetElapsedTime(result, largestTimeUnit.Value);
+
             return result;
         }
 
-        private static bool LookAheadDatePart(List<string> tokens, int fromIndex, string startsWith)
+        /// <summary>
+        /// The brackets of an elapsed time such as [m] apply to the largest unit of time in the section, wherever they are, and to each code for it. So [m] h is the minute and the elapsed hours.
+        /// </summary>
+        private static void SetElapsedTime(DateToken[] tokens, DateTokenKind largestUnit)
         {
-            for (var i = fromIndex; i < tokens.Count; i++)
+            foreach (var token in tokens)
             {
-                var token = tokens[i];
-                if (token.StartsWith(startsWith, StringComparison.OrdinalIgnoreCase))
-                    return true;
-                if (Token.IsDatePart(token))
-                    return false;
+                if (token.Kind == DateTokenKind.Hour || (token.Kind == DateTokenKind.Minute && largestUnit == DateTokenKind.Second))
+                    largestUnit = token.Kind;
             }
 
-            return false;
+            var secondsPerUnit = largestUnit == DateTokenKind.Hour ? 3600 : largestUnit == DateTokenKind.Minute ? 60 : 1;
+            for (var i = 0; i < tokens.Length; i++)
+            {
+                if (tokens[i].Kind == largestUnit)
+                    tokens[i] = new DateToken(DateTokenKind.Elapsed, tokens[i].Digits, secondsPerUnit: secondsPerUnit);
+            }
         }
 
-        private static bool LookBackDatePart(List<string> tokens, int fromIndex, string startsWith)
+        private static DateTokenKind GetTimeKind(char unit)
         {
-            for (var i = fromIndex; i >= 0; i--)
+            switch (char.ToLowerInvariant(unit))
+            {
+                case 'h':
+                    return DateTokenKind.Hour;
+                case 'm':
+                    return DateTokenKind.Minute;
+                default:
+                    return DateTokenKind.Second;
+            }
+        }
+
+        public static bool NeedsDate(DateToken token)
+        {
+            return token.Kind < DateTokenKind.Elapsed;
+        }
+
+        /// <summary>
+        /// Whether the library shows a negative number in the 1900 date system with these codes. Excel shows ##### for all of them.
+        /// </summary>
+        public static bool ShowsNegative(DateToken[] tokens)
+        {
+            if (Array.Exists(tokens, NeedsDate) && Array.Exists(tokens, token => token.Kind == DateTokenKind.ThaiYear || token.Kind == DateTokenKind.General))
+                return false;
+
+            if (Array.Exists(tokens, token => token.Kind == DateTokenKind.Elapsed))
+                return !Array.Exists(tokens, token => NeedsDate(token) && token.Kind != DateTokenKind.Minute && token.Kind != DateTokenKind.Second && token.Kind != DateTokenKind.SubSecond);
+
+            return Array.Exists(tokens, token => token.Kind < DateTokenKind.SubSecond);
+        }
+
+        /// <summary>
+        /// Finds the "m" and "mm" that are a minute, not a month. Excel's rule, found by testing Excel 16: a minute is the first m after an hour,
+        /// the first m after a second if no minute came before, and an m that is the last code before a second, apart from AM/PM.
+        /// The fraction of a second counts as a second. After an elapsed minute such as [m] only an hour makes a minute.
+        /// </summary>
+        public static bool[] FindMinutes(List<string> tokens)
+        {
+            var isMinute = new bool[tokens.Count];
+            var expectsMinute = false;
+            var hasMinute = false;
+            var hasElapsedMinute = false;
+            var lastMonth = -1;
+
+            for (var i = 0; i < tokens.Count; i++)
             {
                 var token = tokens[i];
-                if (token.StartsWith(startsWith, StringComparison.OrdinalIgnoreCase))
-                    return true;
-                if (Token.IsDatePart(token))
-                    return false;
+                var isSubSecond = Token.IsSubSecond(token) || (token == "." && i + 1 < tokens.Count && tokens[i + 1] == "0");
+                if (Token.IsAmPm(token) || (!isSubSecond && !Token.IsDatePart(token)))
+                    continue;
+
+                var isElapsed = Token.IsDurationPart(token);
+                var unit = isSubSecond ? 's' : char.ToLowerInvariant(token[isElapsed ? 1 : 0]);
+                var isMonth = false;
+                if (unit == 'h')
+                {
+                    expectsMinute = true;
+                    hasMinute = false;
+                }
+                else if (unit == 's' && !isElapsed && lastMonth >= 0 && !hasElapsedMinute)
+                {
+                    isMinute[lastMonth] = true;
+                    expectsMinute = false;
+                    hasMinute = true;
+                }
+                else if (unit == 's')
+                {
+                    expectsMinute |= !hasMinute;
+                }
+                else if (unit == 'm' && (isElapsed || (expectsMinute && token.Length < 3)))
+                {
+                    isMinute[i] = !isElapsed;
+                    expectsMinute = false;
+                    hasMinute = true;
+                    hasElapsedMinute |= isElapsed;
+                }
+                else
+                {
+                    isMonth = unit == 'm' && token.Length < 3;
+                }
+
+                lastMonth = isMonth ? i : -1;
             }
 
-            return false;
+            return isMinute;
         }
 
         private static bool ContainsAmPm(List<string> tokens)

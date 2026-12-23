@@ -83,6 +83,32 @@ namespace ExcelNumberFormat
             return c >= 128 && !NonAsciiCodes.Contains(c);
         }
 
+        /// <summary>
+        /// The code letter of a date or time, in lower case, or '\0' if the character is not one. It takes -1 for the end of the format.
+        /// </summary>
+        public static char GetDateCode(int c)
+        {
+            switch (c)
+            {
+                case 'y' or 'Y':
+                    return 'y';
+                case 'm' or 'M':
+                    return 'm';
+                case 'd' or 'D':
+                    return 'd';
+                case 'h' or 'H':
+                    return 'h';
+                case 's' or 'S':
+                    return 's';
+                case 'g' or 'G':
+                    return 'g';
+                case 'b' or 'B':
+                    return 'b';
+                default:
+                    return c < 128 ? '\0' : NonAsciiCodes.GetDateCode((char)c);
+            }
+        }
+
         public static bool IsBareLiteral(string token)
         {
             return token.Length == 1 && BareLiterals.Contains(token[0]);
@@ -134,6 +160,7 @@ namespace ExcelNumberFormat
                 case 'd':
                 case 's':
                 case 'h':
+                case 'b':
                     return true;
                 case 'e':
                     // Era year. "e+" and "e-" are exponents, and an upper case E is not a date code

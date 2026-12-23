@@ -144,6 +144,7 @@ namespace ExcelNumberFormat
             bool hasDateParts = false;
             bool hasDurationParts = false;
             bool hasGeneralPart = false;
+            bool hasRepeatedGeneral = false;
             bool hasTextPart = false;
             Condition condition = null;
             Color color = null;
@@ -163,6 +164,7 @@ namespace ExcelNumberFormat
 
                 // A run of colons prints one, but a color or condition in between ends the run
                 var isRepeatedColon = token == ":" && previous == ":";
+                var isAmPmBefore = previous != null && Token.IsAmPm(previous);
                 var isAfterBracket = previous != null && previous[0] == '[';
                 previous = token;
                 if (isRepeatedColon)
@@ -173,6 +175,13 @@ namespace ExcelNumberFormat
 
                 token = TrimElapsedTime(token);
 
+                // A run of AM/PM and A/P prints one AM/PM
+                if (Token.IsAmPm(token) && isAmPmBefore)
+                {
+                    tokens[tokens.Count - 1] = "AM/PM";
+                    continue;
+                }
+
                 if (Token.IsDatePart(token))
                 {
                     hasDateParts |= true;
@@ -181,6 +190,8 @@ namespace ExcelNumberFormat
                 }
                 else if (Token.IsGeneral(token))
                 {
+                    // Excel accepts one General in a section
+                    hasRepeatedGeneral |= hasGeneralPart;
                     hasGeneralPart |= true;
                     tokens.Add(token);
                 }
@@ -254,17 +265,16 @@ namespace ExcelNumberFormat
                 tokens.Add("General");
             }
 
-            // The section for text has no time to show, so an AM/PM there is only text
-            var hasAmPmText = index == 3 && hasDateParts && !tokens.Exists(IsDatePartOtherThanAmPm);
+            hasDateParts |= HasSubSecondAfterColon(tokens);
+
+            // The section for text has no time to show, so an AM/PM there or next to @ is only text
+            var hasAmPmText = hasDateParts && (index == 3 || hasTextPart) && !tokens.Exists(IsDatePartOtherThanAmPm);
             if (hasAmPmText)
                 hasDateParts = false;
 
-            if (
-                (hasDateParts && (hasGeneralPart || hasTextPart)) ||
-                (hasGeneralPart && (hasDateParts || hasTextPart)) ||
-                (hasTextPart && (hasGeneralPart || hasDateParts)))
+            if (hasRepeatedGeneral || (hasTextPart && (hasGeneralPart || hasDateParts)))
             {
-                // Cannot mix date, general and/or text parts
+                // Cannot mix text with date or general parts
                 syntaxError = true;
                 return null;
             }
@@ -274,7 +284,7 @@ namespace ExcelNumberFormat
             if (hasAmPmAfterNumber)
                 hasDateParts = false;
 
-            if (tokens.Exists(Token.IsBareLiteral) && !AllowsBareLiterals(tokens, hasDateParts))
+            if (!hasDateParts && tokens.Exists(Token.IsBareLiteral) && !AllowsBareLiterals(tokens))
             {
                 syntaxError = true;
                 return null;
@@ -287,13 +297,13 @@ namespace ExcelNumberFormat
             }
 
             if (hasAmPmText)
-                tokens = ReplaceAmPmText(tokens);
+                tokens = ReplaceAmPm(tokens, token => token.Length == 3 ? token.Substring(0, 1) : "AM");
 
             var hasNumberPart = tokens.Exists(Token.IsNumberPart);
             var hasPercent = tokens.Contains("%");
             if (
                 (hasTextPart && (hasNumberPart || hasPercent)) ||
-                (hasGeneralPart && hasNumberPart) ||
+                (hasGeneralPart && !hasDateParts && hasNumberPart) ||
                 (hasDateParts && !DateSection.IsValid(tokens)))
             {
                 // Excel accepts General% and AM/PM%, but no other % or digit next to these parts
@@ -312,19 +322,10 @@ namespace ExcelNumberFormat
             if (hasDateParts)
             {
                 ParseMilliseconds(tokens, out var dateParts);
-                if (hasDurationParts)
-                {
-                    section.Type = SectionType.Duration;
-                    section.GeneralTextDateDurationParts = QuoteLiteralCommas(dateParts, false);
-                }
-                else
-                {
-                    section.Type = SectionType.Date;
-                    section.GeneralTextDateDurationParts = dateParts;
-                    section.DateTokens = DateToken.Create(dateParts, out var dateContainsAmPm);
-                    section.DateContainsAmPm = dateContainsAmPm;
-                }
-
+                section.Type = hasDurationParts ? SectionType.Duration : SectionType.Date;
+                section.GeneralTextDateDurationParts = dateParts;
+                section.DateTokens = DateToken.Create(dateParts, out var dateContainsAmPm);
+                section.DateContainsAmPm = dateContainsAmPm;
                 return section;
             }
 
@@ -355,7 +356,7 @@ namespace ExcelNumberFormat
                 return true;
             }
 
-            tokens = QuoteLiteralCommas(tokens, true);
+            tokens = QuoteLiteralCommas(tokens);
             if (tokens.Exists(Token.IsGeneral))
             {
                 section.Type = SectionType.General;
@@ -387,6 +388,21 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
+        /// Whether the section shows the fraction of a second after a colon, as in ":.0". Excel takes that as a date without any date code.
+        /// </summary>
+        private static bool HasSubSecondAfterColon(List<string> tokens)
+        {
+            var colon = tokens.IndexOf(":");
+            for (var i = colon + 2; colon >= 0 && i < tokens.Count; i++)
+            {
+                if (tokens[i] == "0" && tokens[i - 1] == ".")
+                    return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// Whether the only date parts are AM/PM and a number comes before them, as in "0 AM/PM". After a colon, as in ":.0AM/PM", the digits are those of a second.
         /// </summary>
         private static bool IsNumberWithAmPm(List<string> tokens)
@@ -402,26 +418,6 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Excel shows AM, or the first letter of A/P, for any text and in any locale. It shows AM for two or more in a row.
-        /// </summary>
-        private static List<string> ReplaceAmPmText(List<string> tokens)
-        {
-            var result = new List<string>(tokens.Count);
-            for (var i = 0; i < tokens.Count; i++)
-            {
-                var isAmPm = Token.IsAmPm(tokens[i]);
-                if (isAmPm && i > 0 && Token.IsAmPm(tokens[i - 1]))
-                    result[result.Count - 1] = "\"AM\"";
-                else if (isAmPm)
-                    result.Add(tokens[i].Length == 3 ? "\"" + tokens[i][0] + "\"" : "\"AM\"");
-                else
-                    result.Add(tokens[i]);
-            }
-
-            return result;
-        }
-
-        /// <summary>
         /// Replaces each AM/PM and A/P with a literal.
         /// </summary>
         internal static List<string> ReplaceAmPm(List<string> tokens, Func<string, string> getText)
@@ -430,13 +426,10 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Letters often contain a code by accident. Excel rejects "0 pcs", because the s is a date code next to a number, and "0E+x", because one exponent with a digit on both sides is allowed.
+        /// Letters often contain a code by accident. Excel rejects "0E+x", because it allows only one exponent, with a digit on both sides.
         /// </summary>
-        private static bool AllowsBareLiterals(List<string> tokens, bool hasDateParts)
+        private static bool AllowsBareLiterals(List<string> tokens)
         {
-            if (hasDateParts)
-                return !tokens.Exists(Token.IsPlaceholderOrDigit);
-
             var exponent = tokens.FindIndex(Token.IsExponent);
             if (exponent < 0)
                 return true;
@@ -522,9 +515,8 @@ namespace ExcelNumberFormat
         /// <summary>
         /// Quotes the commas that Excel prints: those that do not come right after a placeholder, a digit or the decimal point.
         /// A run of such commas prints one. The other commas stay, and group the digits, scale the number or do nothing.
-        /// A duration is not a number, and prints all its commas.
         /// </summary>
-        private static List<string> QuoteLiteralCommas(List<string> tokens, bool isNumber)
+        private static List<string> QuoteLiteralCommas(List<string> tokens)
         {
             var result = new List<string>(tokens.Count);
             for (var i = 0; i < tokens.Count; i++)
@@ -535,7 +527,7 @@ namespace ExcelNumberFormat
                     continue;
                 }
 
-                var isPrinted = !isNumber || i == 0 || !Token.IsNumberPart(tokens[i - 1]);
+                var isPrinted = i == 0 || !Token.IsNumberPart(tokens[i - 1]);
                 result.Add(isPrinted ? "\",\"" : ",");
 
                 for (; i + 1 < tokens.Count && tokens[i + 1] == ","; i++)
@@ -630,6 +622,13 @@ namespace ExcelNumberFormat
 
         private static string ReadToken(Tokenizer reader, out bool syntaxError)
         {
+            var dateCode = ReadDateCode(reader);
+            if (dateCode != null)
+            {
+                syntaxError = false;
+                return dateCode;
+            }
+
             var offset = reader.Position;
             if (
                 ReadLiteral(reader) ||
@@ -644,18 +643,6 @@ namespace ExcelNumberFormat
                 // Date
                 reader.ReadString("am/pm", true) ||
                 reader.ReadString("a/p", true) ||
-                reader.ReadOneOrMore('y') ||
-                reader.ReadOneOrMore('Y') ||
-                reader.ReadOneOrMore('m') ||
-                reader.ReadOneOrMore('M') ||
-                reader.ReadOneOrMore('d') ||
-                reader.ReadOneOrMore('D') ||
-                reader.ReadOneOrMore('h') ||
-                reader.ReadOneOrMore('H') ||
-                reader.ReadOneOrMore('s') ||
-                reader.ReadOneOrMore('S') ||
-                reader.ReadOneOrMore('g') ||
-                reader.ReadOneOrMore('G') ||
                 reader.ReadOneOrMore('e') ||
                 ReadWeekday(reader) ||
                 reader.ReadOneOf(Token.BareLiterals) ||
@@ -668,6 +655,40 @@ namespace ExcelNumberFormat
 
             syntaxError = reader.Position < reader.Length;
             return null;
+        }
+
+        /// <summary>
+        /// Reads a run of one date code letter in any case, as in "Yyyy", and returns null if there is none.
+        /// </summary>
+        private static string ReadDateCode(Tokenizer reader)
+        {
+            var code = Token.GetDateCode(reader.Peek());
+            if (code == '\0')
+                return null;
+
+            var isAscii = true;
+            var length = 0;
+            while (Token.GetDateCode(reader.Peek(length)) == code && (code != 'g' || !reader.PeekString("general", length)))
+            {
+                isAscii &= reader.Peek(length) < 128;
+                length++;
+            }
+
+            if (length == 0 || (code == 'b' && IsUnfinishedB(reader, length)))
+                return null;
+
+            var start = reader.Position;
+            reader.Advance(length);
+            return isAscii ? reader.Token(start, length) : new string(code, length);
+        }
+
+        /// <summary>
+        /// Excel looks for the 1 or 2 of a B1 or B2 after a single B, and rejects the format if it ends there. It does not do so for a small b.
+        /// </summary>
+        private static bool IsUnfinishedB(Tokenizer reader, int length)
+        {
+            var last = reader.Peek(length - 1);
+            return last != 'b' && reader.Peek(length) < 0 && (length == 1 || reader.Peek(length - 2) != last);
         }
 
         /// <summary>
@@ -769,14 +790,15 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Removes the spaces that Excel allows in an elapsed time, as in [ h ].
+        /// Removes the spaces that Excel allows in an elapsed time, as in [ h ], and replaces letters that Excel takes for a code, as in [ĥ].
         /// </summary>
         private static string TrimElapsedTime(string token)
         {
             if (token[0] != '[')
                 return token;
 
-            var trimmed = "[" + token.Substring(1, token.Length - 2).Trim(' ') + "]";
+            var letters = Array.ConvertAll(token.Substring(1, token.Length - 2).Trim(' ').ToCharArray(), c => c >= 128 && Token.GetDateCode(c) is var code and not '\0' ? code : c);
+            var trimmed = "[" + new string(letters) + "]";
             return Token.IsDurationPart(trimmed) ? trimmed : token;
         }
 

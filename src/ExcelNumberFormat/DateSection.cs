@@ -18,10 +18,11 @@ namespace ExcelNumberFormat
             var hasElapsedTime = false;
             var subSecondDigits = MaxSubSecondDigits;
             var usedUnits = "";
-            var previous = '\0';
+            var isMinute = DateToken.FindMinutes(tokens);
 
-            foreach (var token in tokens)
+            for (var i = 0; i < tokens.Count; i++)
             {
+                var token = tokens[i];
                 if (token == "0" && subSecondDigits < MaxSubSecondDigits)
                 {
                     subSecondDigits++;
@@ -56,16 +57,10 @@ namespace ExcelNumberFormat
                     if (hasElapsedTime)
                         return false;
                 }
-                else if (unit == 'h' || unit == 's')
+                else if (unit == 'h' || unit == 's' || isMinute[i])
                 {
                     usedUnits += unit;
                 }
-
-                // An m next to an hour or a second is a minute
-                if ((unit == 's' && previous == 'm') || (unit == 'm' && (previous == 'h' || previous == 's')))
-                    usedUnits += 'm';
-
-                previous = unit;
             }
 
             return true;
