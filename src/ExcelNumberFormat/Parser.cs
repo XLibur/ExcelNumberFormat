@@ -821,47 +821,68 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// Reads the number a condition compares with. Excel's rule, found by testing Excel 16: it skips spaces, reads one number and ignores what follows.
-        /// Without a number there, as in [=x], it compares with 0. An exponent without digits, as in [=1e], or a number that is too large is invalid.
+        /// Without a number there, as in [=x], it compares with 0. An exponent without digits, as in [=1e], is invalid.
+        /// It keeps 15 digits and drops the rest. Written as 0.1 to 1 times a power of ten, the number must have a power from -308 to 308, also when it is 0.
         /// </summary>
         private static bool TryReadConditionValue(Tokenizer tokenizer, out double value)
         {
             value = 0;
             tokenizer.ReadOneOrMore(' ');
-            var start = tokenizer.Position;
 
-            ReadSign(tokenizer);
-            var hasDigits = ReadDigits(tokenizer);
-            if (tokenizer.ReadString("."))
-                hasDigits |= ReadDigits(tokenizer);
+            var isNegative = ReadSign(tokenizer);
+            var whole = ReadDigits(tokenizer);
+            var decimals = tokenizer.ReadString(".") ? ReadDigits(tokenizer) : string.Empty;
 
+            var exponent = 0;
             if (tokenizer.ReadString("e", true))
             {
-                ReadSign(tokenizer);
-                if (!ReadDigits(tokenizer))
+                var isNegativeExponent = ReadSign(tokenizer);
+                if (!int.TryParse(ReadDigits(tokenizer), NumberStyles.None, CultureInfo.InvariantCulture, out exponent))
                     return false;
+
+                if (isNegativeExponent)
+                    exponent = -exponent;
             }
 
-            if (!hasDigits)
+            if (whole.Length + decimals.Length == 0)
                 return true;
 
-            var number = tokenizer.Substring(start, tokenizer.Position - start);
-            return double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && double.IsFinite(value);
+            whole = whole.TrimStart('0');
+            var significant = decimals.TrimStart('0');
+            long power = (long)exponent + (whole.Length > 0 ? whole.Length : significant.Length - decimals.Length);
+            if (power < -308 || power > 308)
+                return false;
+
+            var digits = whole.Length > 0 ? whole + decimals : significant;
+            if (digits.Length > SignificantDigits.Count)
+                digits = digits.Substring(0, SignificantDigits.Count);
+
+            value = double.Parse("0." + digits + "0E" + power.ToString(CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
+            if (!double.IsNormal(value))
+                value = 0;
+            else if (isNegative)
+                value = -value;
+
+            return true;
         }
 
-        private static void ReadSign(Tokenizer tokenizer)
+        private static bool ReadSign(Tokenizer tokenizer)
         {
-            if (!tokenizer.ReadString("-"))
+            var isNegative = tokenizer.ReadString("-");
+            if (!isNegative)
                 tokenizer.ReadString("+");
+
+            return isNegative;
         }
 
-        private static bool ReadDigits(Tokenizer tokenizer)
+        private static string ReadDigits(Tokenizer tokenizer)
         {
             var start = tokenizer.Position;
             while (tokenizer.ReadOneOf(Digits))
             {
             }
 
-            return tokenizer.Position > start;
+            return tokenizer.Substring(start, tokenizer.Position - start);
         }
 
         private static bool TryParseColor(string token, out Color color)
@@ -899,9 +920,7 @@ namespace ExcelNumberFormat
                 return false;
 
             tokenizer.ReadOneOrMore(' ');
-            var start = tokenizer.Position;
-            ReadDigits(tokenizer);
-            return int.TryParse(tokenizer.Substring(start, tokenizer.Position - start), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+            return int.TryParse(ReadDigits(tokenizer), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
                 && number >= 1 && number <= 56;
         }
 

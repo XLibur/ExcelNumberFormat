@@ -9,7 +9,7 @@ namespace ExcelNumberFormat
     /// </summary>
     internal readonly struct SignificantDigits
     {
-        private const int Count = 15;
+        public const int Count = 15;
 
         private const int MinTieExponent = 5;
 
