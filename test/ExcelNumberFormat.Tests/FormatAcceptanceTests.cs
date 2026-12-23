@@ -256,6 +256,7 @@ namespace ExcelNumberFormat.Tests
         [Arguments("0;0;0;0E+0")]
         [Arguments("0;0;0;.")]
         [Arguments("0;0;0;%")]
+        [Arguments("0;0;0;1/8")]
         [Arguments("0;0;0;General%")]
         [Arguments("0;0;0;h")]
         [Arguments("0;0;0;[h]")]

@@ -32,6 +32,9 @@ namespace ExcelNumberFormat
                 }
             }
 
+            if (!AreSectionsValid(sections))
+                syntaxError = true;
+
             // Excel shows a number that misses the condition of a lone section as General, as if "[<0]0.00" were "[<0]0.00;General".
             // A General section with a literal, even an empty one such as "", counts too. Only a bare "[<0]General" does not.
             if (sections.Count == 1 && sections[0].Condition != null && !IsBareGeneral(sections[0]) && !Evaluator.IsTextPlaceholderSection(sections[0]))
@@ -41,6 +44,32 @@ namespace ExcelNumberFormat
                 sections[i].HidesSign = HidesSign(sections, i);
 
             return sections;
+        }
+
+        /// <summary>
+        /// Excel's rules, found by testing Excel 16: a format has up to four sections, and one with @ is the last. The fourth is for text and has no part of a number or date.
+        /// Only the first two sections can have a condition, and one with @ cannot.
+        /// </summary>
+        private static bool AreSectionsValid(List<Section> sections)
+        {
+            if (sections.Count > 4 || (sections.Count == 4 && !IsForText(sections[3])))
+                return false;
+
+            for (var i = 0; i < sections.Count; i++)
+            {
+                var isPlaceholder = Evaluator.IsTextPlaceholderSection(sections[i]);
+                if ((isPlaceholder && i < sections.Count - 1) || (sections[i].Condition != null && (isPlaceholder || i > 1)))
+                    return false;
+            }
+
+            return true;
+        }
+
+        private static bool IsForText(Section section)
+        {
+            // Excel takes AM/PM as text here
+            return section.GeneralTextDateDurationParts != null
+                && !section.GeneralTextDateDurationParts.Exists(token => token == "%" || Token.IsDigit19(token) || Token.IsSubSecond(token) || (Token.IsDatePart(token) && !Token.IsAmPm(token)));
         }
 
         /// <summary>
