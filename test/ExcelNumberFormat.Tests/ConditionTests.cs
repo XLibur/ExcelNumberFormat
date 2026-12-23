@@ -105,5 +105,64 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Excel reads one number after the operator, ignores the rest, and compares with 0 without a number. Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(0.5, "[=x]0", "0.5")]
+        [Arguments(-0.5, "[=x]0", "-0.5")]
+        [Arguments(0, "[=x]0", "0")]
+        [Arguments(408, "[=x]0;0.0", "408.0")]
+        [Arguments(0, "[=x]0;0.0", "0")]
+        [Arguments(-0.5, "[>x]0;0.0", "0.5")]
+        [Arguments(0, "[<=x]0;0.0", "0")]
+        [Arguments(-0.5, "[<>]\"y\";\"n\"", "-y")]
+        [Arguments(0, "[=]0;0.0", "0")]
+        [Arguments(-2, "[<]0", "2")]
+        [Arguments(2.4, "[<]0", "2.4")]
+        [Arguments(2.4, "[>-]0", "2")]
+        [Arguments(-2, "[>-]0", "2")]
+        [Arguments(0, "[=.]0", "0")]
+        [Arguments(-2, "[=.]0", "-2")]
+        [Arguments(12, "[>= 1]0;0.0", "12")]
+        [Arguments(-0.5, "[>= 1]0;0.0", "-0.5")]
+        [Arguments(-0.5, "[<x]0", "1")]
+        [Arguments(1, "[= 1]\"y\";\"n\"", "y")]
+        [Arguments(0, "[= 1]\"y\";\"n\"", "n")]
+        [Arguments(-1, "[= -1]\"y\";\"n\"", "y")]
+        [Arguments(0, "[=- 1]\"y\";\"n\"", "y")]
+        [Arguments(-1, "[=- 1]\"y\";\"n\"", "-n")]
+        [Arguments(1, "[=+1]\"y\";\"n\"", "y")]
+        [Arguments(0, "[=+-1]\"y\";\"n\"", "y")]
+        [Arguments(0, "[=x1]\"y\";\"n\"", "y")]
+        [Arguments(1, "[=x1]\"y\";\"n\"", "n")]
+        [Arguments(0, "[=$1]\"y\";\"n\"", "y")]
+        [Arguments(0, "[=.]\"y\";\"n\"", "y")]
+        [Arguments(10, "[=1e1]\"y\";\"n\"", "y")]
+        [Arguments(1, "[=1e1]\"y\";\"n\"", "n")]
+        [Arguments(5, "[=.5e1]\"y\";\"n\"", "y")]
+        [Arguments(10, "[=1e1x]\"y\";\"n\"", "y")]
+        [Arguments(1, "[=1 e1]\"y\";\"n\"", "y")]
+        [Arguments(0, "[=e1]\"y\";\"n\"", "y")]
+        [Arguments(1, "[=1,0]\"y\";\"n\"", "y")]
+        public async Task OperandOfCondition(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel rejects an exponent without digits, and a number that is too large
+        [Test]
+        [Arguments("[=1e]0")]
+        [Arguments("[=1ex]0")]
+        [Arguments("[=1e 1]0")]
+        [Arguments("[=1ee1]0")]
+        [Arguments("[=1e+x]0")]
+        [Arguments("[=e]0")]
+        [Arguments("[=-e]0")]
+        [Arguments("[=1E400]0")]
+        [Arguments("[ =1]0")]
+        public async Task InvalidOperandOfCondition(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
     }
 }
