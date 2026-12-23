@@ -298,5 +298,61 @@ namespace ExcelNumberFormat.Tests
         {
             await Assert.That(new NumberFormat(format).IsValid).IsTrue();
         }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments(1234.5678, "0:", "1235:")]
+        [Arguments(-1234.5678, "0:", "-1235:")]
+        [Arguments(1234.5678, "0.0:", "1234.6:")]
+        [Arguments(1234.5678, "#,##0:", "1,235:")]
+        [Arguments(1234.5678, "0,:", "1:")]
+        [Arguments(1234.5678, "0:,", "1235:,")]
+        [Arguments(1234.5678, "0:.,", "1235:.,")]
+        [Arguments(0.5, "0:%", "50:%")]
+        [Arguments(0.5, "0%:%", "5000%:%")]
+        [Arguments(0.5, "0:/", "1:/")]
+        [Arguments(0.5, "0:\"a\"", "1:a")]
+        [Arguments(0.5, "0:x", "1:x")]
+        [Arguments(0.5, ".:", "1.:")]
+        [Arguments(0.5, "0E+0:", "5E-1:")]
+        [Arguments(0.5, "# ?/?:/", " 1/2:/")]
+        [Arguments(0.5, "0::", "1:")]
+        [Arguments(0.5, "::", ":")]
+        [Arguments(0.5, ":.,", ":.,")]
+        [Arguments(0.5, "\"a\":/", "a:/")]
+        [Arguments(0.5, "General:.", "0.5:.")]
+        [Arguments(0.5, "General:/", "0.5:/")]
+        [Arguments(1234.5678, "0;0;0:", "1235")]
+        [Arguments(0.0, "0;0;0:", "0:")]
+        public async Task ColonAfterNumber(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments(":0")]
+        [Arguments("0:0")]
+        [Arguments("0:#")]
+        [Arguments("0::0")]
+        [Arguments("0:.0")]
+        [Arguments("0:1")]
+        [Arguments("\"a\":0")]
+        [Arguments("0E+:0")]
+        [Arguments("0E+0:0")]
+        [Arguments("0:0E+0")]
+        [Arguments("0:E+")]
+        [Arguments("0:/0")]
+        [Arguments("General/")]
+        [Arguments("@/")]
+        [Arguments("\"a\"/")]
+        [Arguments("/:")]
+        [Arguments("/0")]
+        [Arguments("%/0")]
+        [Arguments("0E+0/0")]
+        public async Task NumbersWithColonOrSlashThatExcelRejects(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
     }
 }
