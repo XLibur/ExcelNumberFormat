@@ -204,6 +204,50 @@ namespace ExcelNumberFormat.Tests
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
         }
 
+        // Checked against Excel 16, which rejects a thousands comma in the numerator or denominator.
+        [Test]
+        [Arguments("#,##0/##")]
+        [Arguments("#,###/#")]
+        [Arguments("0,000/1")]
+        [Arguments("?,?/?")]
+        [Arguments("#,##0/8")]
+        [Arguments("#,,#/#")]
+        [Arguments("#,#,/#")]
+        [Arguments("# #,#/#")]
+        [Arguments("#,##0\"x\"/#")]
+        [Arguments("#,#%/#")]
+        [Arguments("#,8/#")]
+        [Arguments("# #/#,#")]
+        [Arguments("# ?/1,000")]
+        [Arguments("# #/\"x\"#,#")]
+        [Arguments("0;#,#/#")]
+        [Arguments("#[Red],#/#")]
+        public async Task FractionThousandsCommaInNumeratorOrDenominatorIsInvalid(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        // Checked against Excel 16, which accepts a comma that does not group the digits of the numerator or denominator.
+        [Test]
+        [Arguments("#,##0 ?/?")]
+        [Arguments("#,##0, ?/?")]
+        [Arguments("#,/#")]
+        [Arguments(",#/#")]
+        [Arguments("# #,/#")]
+        [Arguments("# #/,#")]
+        [Arguments("#/#,")]
+        [Arguments("#,\"x\"#/#")]
+        [Arguments("#\"x\",#/#")]
+        [Arguments("#%,#/#")]
+        [Arguments("#\\,#/#")]
+        [Arguments("8,8 #/#")]
+        [Arguments("# ?/8 #,#")]
+        [Arguments("# #/# 8,#")]
+        public async Task FractionCommaOutsideNumeratorAndDenominatorDigitsIsValid(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsTrue();
+        }
+
         [Test]
         public async Task TestFractionRoundingCarry()
         {
