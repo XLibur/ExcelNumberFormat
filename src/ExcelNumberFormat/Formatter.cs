@@ -36,12 +36,12 @@ namespace ExcelNumberFormat
 
                 case SectionType.Date:
                 case SectionType.Duration:
-                    // A negative date or time shows its magnitude, and a minus sign where a number would show one.
-                    // The 1900 date system has no negative dates (Excel shows #####), so there a date gets the serial as it is.
-                    if (value.IsNegative && !isDate1904 && !DateToken.ShowsNegative(node.DateTokens))
+                    // The 1900 date system has no negative dates (Excel shows #####)
+                    if (value.IsNegative && value.Kind == FormatValueKind.Number && !isDate1904 && Array.Exists(node.DateTokens, DateToken.NeedsDate))
                         return null;
 
-                    if (value.IsNegative && (isDate1904 || node.Type == SectionType.Duration))
+                    // Elsewhere a negative date or time shows its magnitude, and a minus sign where a number would show one
+                    if (value.IsNegative)
                     {
                         var magnitude = FormatDateOrDuration(value.Negate(), node, culture, isDate1904);
                         return node.HidesSign ? magnitude : "-" + magnitude;

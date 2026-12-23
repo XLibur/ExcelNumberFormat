@@ -221,20 +221,6 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Whether the library shows a negative number in the 1900 date system with these codes. Excel shows ##### for all of them.
-        /// </summary>
-        public static bool ShowsNegative(DateToken[] tokens)
-        {
-            if (Array.Exists(tokens, NeedsDate) && Array.Exists(tokens, token => token.Kind == DateTokenKind.ThaiYear || token.Kind == DateTokenKind.General))
-                return false;
-
-            if (Array.Exists(tokens, token => token.Kind == DateTokenKind.Elapsed))
-                return !Array.Exists(tokens, token => NeedsDate(token) && token.Kind != DateTokenKind.Minute && token.Kind != DateTokenKind.Second && token.Kind != DateTokenKind.SubSecond);
-
-            return Array.Exists(tokens, token => token.Kind < DateTokenKind.SubSecond);
-        }
-
-        /// <summary>
         /// Finds the "m" and "mm" that are a minute, not a month. Excel's rule, found by testing Excel 16: a minute is the first m after an hour,
         /// the first m after a second if no minute came before, and an m that is the last code before a second, apart from AM/PM.
         /// The fraction of a second counts as a second. After an elapsed minute such as [m] only an hour makes a minute.
