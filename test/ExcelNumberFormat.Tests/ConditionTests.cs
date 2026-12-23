@@ -164,5 +164,43 @@ namespace ExcelNumberFormat.Tests
         {
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
         }
+
+        // With a condition in the second section and none in the first, the first section takes only numbers above 0. Excel shows ##### for a zero that misses the condition, the library the plain number. Recorded with Excel 16
+        [Test]
+        [Arguments(0.0, "0.00;[<0]0", "0")]
+        [Arguments(0.0, "\"a\";[<0]0", "0")]
+        [Arguments(0.0, "\"a\";[<=0]", "0")]
+        [Arguments(0.0, "\"a\";[<=0]0.0", "0.0")]
+        [Arguments(0.0, "\"a\";[>-5]\"b\"", "b")]
+        [Arguments(0.0, "\"a\";[=0]\"b\";\"c\"", "b")]
+        [Arguments(0.0, "\"a\";[<0]\"b\";\"c\"", "c")]
+        [Arguments(0.0, "\"a\";[<0]\"b\";@", "0")]
+        [Arguments(0.0, "\"a\";[>=0]\"b\";@", "b")]
+        [Arguments(1.0, "\"a\";[<0]0", "a")]
+        [Arguments(-0.5, "\"a\";[>0]0", "-0.5")]
+        [Arguments(0.0, "\"a\";[Red]", "a")]
+        [Arguments(0.0, "\"a\";\"b\"", "a")]
+        public async Task ZeroGoesToTheConditionOfTheSecondSection(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // After an empty first section Excel shows ##### for a number that meets the condition of the second section, and the library the plain number. Recorded with Excel 16
+        [Test]
+        [Arguments(0.0, ";[<0]", "0")]
+        [Arguments(-0.5, ";[<0]", "-0.5")]
+        [Arguments(408.49, ";[<0]", "")]
+        [Arguments(-0.5, ";[<0]\"x\"", "-0.5")]
+        [Arguments(-0.5, ";[<0]\"x\";0", "-0.5")]
+        [Arguments(0.0, ";[<=0]\"x\"", "0")]
+        [Arguments(0.0, ";[<0]\"x\";\"z\"", "z")]
+        [Arguments(-0.5, ";[>0]\"x\";\"z\"", "-z")]
+        [Arguments(-0.5, "[$-409];[<0]\"x\"", "x")]
+        [Arguments(-0.5, ";[Red]", "0.5")]
+        [Arguments(-0.5, ";\"x\"", "x")]
+        public async Task EmptyFirstSectionBlocksTheConditionOfTheSecond(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
