@@ -29,7 +29,7 @@ namespace ExcelNumberFormat
         public List<string> NumberWithAmPm { get; set; }
 
         /// <summary>
-        /// Locale id from a [$-XXX] token, or 0 if none. 0xF800 and 0xF400 select the system long date and long time.
+        /// Locale id from a [$-XXX] token, or 0 if none.
         /// </summary>
         public int Lcid { get; set; }
 

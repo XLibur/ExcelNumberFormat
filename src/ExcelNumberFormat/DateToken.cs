@@ -19,6 +19,12 @@ namespace ExcelNumberFormat
         AmPmShort,
         SubSecond,
 
+        /// <summary>The whole date in the long date pattern of the culture.</summary>
+        SystemDate,
+
+        /// <summary>The whole time in the long time pattern of the culture.</summary>
+        SystemTime,
+
         /// <summary>The kinds from here on do not need the date or time of the value.</summary>
         Elapsed,
         General,

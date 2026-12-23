@@ -8,6 +8,10 @@ namespace ExcelNumberFormat
 {
     internal static class Parser
     {
+        private const int SystemDateLcid = 0xF800;
+
+        private const int SystemTimeLcid = 0xF400;
+
         public static List<Section> ParseSections(string formatString, out bool syntaxError)
         {
             var tokenizer = new Tokenizer(formatString);
@@ -41,10 +45,46 @@ namespace ExcelNumberFormat
             if (sections.Count == 1 && sections[0].Condition != null && !IsBareGeneral(sections[0]) && !Evaluator.IsTextPlaceholderSection(sections[0]))
                 sections.Add(CreateGeneralSection(1));
 
+            if (sections.Count > 0)
+                sections[0] = ReplaceSystemFormat(sections[0]);
+
             for (var i = 0; i < sections.Count; i++)
                 sections[i].HidesSign = HidesSign(sections, i);
 
             return sections;
+        }
+
+        /// <summary>
+        /// In the first section, [$-F800] shows the long date of the system and [$-F400] its long time, whatever else the section has. Only a section for text stays as it is.
+        /// </summary>
+        private static Section ReplaceSystemFormat(Section section)
+        {
+            DateTokenKind kind;
+            switch (section.Lcid & 0xFFFF)
+            {
+                case SystemDateLcid:
+                    kind = DateTokenKind.SystemDate;
+                    break;
+                case SystemTimeLcid:
+                    kind = DateTokenKind.SystemTime;
+                    break;
+                default:
+                    return section;
+            }
+
+            if (Evaluator.IsTextPlaceholderSection(section))
+                return section;
+
+            return new Section()
+            {
+                Type = SectionType.Date,
+                SectionIndex = section.SectionIndex,
+                Color = section.Color,
+                Condition = section.Condition,
+                Lcid = section.Lcid,
+                GeneralTextDateDurationParts = new List<string>(),
+                DateTokens = new[] { new DateToken(kind) }
+            };
         }
 
         /// <summary>
@@ -962,12 +1002,20 @@ namespace ExcelNumberFormat
         private static bool TryParseLcid(string token, out int lcid)
         {
             // [$symbol-HEX]: hexadecimal locale id after the first dash
-            var dash = token.IndexOf('-');
-            if (dash >= 0 && int.TryParse(token.Substring(dash + 1), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out lcid))
-                return true;
-
             lcid = 0;
-            return false;
+            var dash = token.IndexOf('-');
+            if (dash < 0)
+                return false;
+
+            var locale = token.Substring(dash + 1);
+            if (locale.Equals("x-sysdate", StringComparison.OrdinalIgnoreCase))
+                lcid = SystemDateLcid;
+            else if (locale.Equals("x-systime", StringComparison.OrdinalIgnoreCase))
+                lcid = SystemTimeLcid;
+            else
+                return int.TryParse(locale, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out lcid);
+
+            return true;
         }
 
         private static bool TryParseCurrencySymbol(string token, out string currencySymbol)

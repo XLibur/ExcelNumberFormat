@@ -108,8 +108,7 @@ namespace ExcelNumberFormat
 
         static string FormatDateOrDuration(FormatValue value, Section node, CultureInfo culture, bool isDate1904)
         {
-            var isSystemFormat = node.Type == SectionType.Date && (node.Lcid == 0xF800 || node.Lcid == 0xF400);
-            var digits = isSystemFormat ? 0 : GetFractionDigits(node.GeneralTextDateDurationParts);
+            var digits = GetFractionDigits(node.GeneralTextDateDurationParts);
             var rounded = RoundSeconds(value, digits);
             if (node.Type == SectionType.Duration)
             {
@@ -132,12 +131,6 @@ namespace ExcelNumberFormat
 
             if (!ExcelDateTime.TryConvert(rounded, isDate1904, culture, out var excelDateTime))
                 throw new FormatException("Unexpected date value");
-
-            // System long date/time: the rest of the format is ignored
-            if (node.Lcid == 0xF800)
-                return excelDateTime.ToLongDateString(culture);
-            if (node.Lcid == 0xF400)
-                return excelDateTime.ToString(culture.DateTimeFormat.LongTimePattern, culture);
 
             var days = value.Kind == FormatValueKind.DateTime ? value.DateTime.TimeOfDay.TotalDays : value.Number;
             return FormatDate(excelDateTime, node, culture, days, days, digits);
@@ -412,6 +405,14 @@ namespace ExcelNumberFormat
 
                     case DateTokenKind.SubSecond:
                         AppendSubSeconds(result, date.Millisecond, token.Digits);
+                        break;
+
+                    case DateTokenKind.SystemDate:
+                        result.Append(date.ToLongDateString(culture));
+                        break;
+
+                    case DateTokenKind.SystemTime:
+                        result.Append(date.ToString(culture.DateTimeFormat.LongTimePattern, culture));
                         break;
 
                     case DateTokenKind.Elapsed:
