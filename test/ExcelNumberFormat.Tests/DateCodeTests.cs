@@ -123,5 +123,27 @@ namespace ExcelNumberFormat.Tests
         {
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
         }
+
+        // Excel shows an m as the minute when it is the first one after an hour or a second, or the last code before a second
+        [Test]
+        [Arguments(Morning, "h d m", "11 11 47")]
+        [Arguments(Morning, "h aaa m", "11 Mon 47")]
+        [Arguments(Morning, "s m", "26 47")]
+        [Arguments(Morning, "ss yyyy-mm", "26 1901-47")]
+        [Arguments(Morning, "m .0", "47 .7")]
+        [Arguments(Morning, "d.0 m", "11.7 47")]
+        [Arguments(Morning, "m AM/PM s", "47 AM 26")]
+        [Arguments(Morning, "m d s", "2 11 26")]
+        [Arguments(Morning, "h:mm:ss d/m/yyyy", "11:47:26 11/2/1901")]
+        [Arguments(Morning, "h m s m", "11 47 26 2")]
+        [Arguments(Morning, "h m m s", "11 47 47 26")]
+        [Arguments(Morning, "h m m", "11 47 2")]
+        [Arguments(Morning, "m m:ss", "2 47:26")]
+        [Arguments(Morning, "h m h m", "11 47 11 47")]
+        [Arguments(Morning, "h mmm m", "11 Feb 47")]
+        public async Task MinuteOrMonth(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
