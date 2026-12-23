@@ -232,5 +232,48 @@ namespace ExcelNumberFormat.Tests
         {
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
         }
+
+        [Test]
+        [Arguments(Morning, "baaa", "44Mon")]
+        [Arguments(Morning, "b", "44")]
+        [Arguments(Morning, "bb", "44")]
+        [Arguments(Morning, "bbb", "2444")]
+        [Arguments(Morning, "bbbb", "2444")]
+        [Arguments(45001.70833, "bbbb", "2566")]
+        [Arguments(2958465.9, "bbbb", "10542")]
+        [Arguments(Morning, "Bbb", "2444")]
+        [Arguments(Morning, "B d", "44 11")]
+        [Arguments(Morning, "d/m/bb", "11/2/44")]
+        [Arguments(Morning, "bs", "4426")]
+        [Arguments(Morning, "b-m", "44-2")]
+        [Arguments(Morning, "B;0", "44")]
+        [Arguments(Morning, "ƀƀ", "44")]
+        [Arguments(Morning, "[$-409]b", "01")]
+        [Arguments(Morning, "[$-411]bbbb", "1901")]
+        [Arguments(-1.5, "b", "-1.5")]
+        [Arguments(2958466.0, "b", "2958466")]
+        public async Task YearOfTheThaiCalendar(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments("B")]
+        [Arguments("bB")]
+        [Arguments("dB")]
+        [Arguments("B B")]
+        [Arguments("0b")]
+        [Arguments("b0")]
+        [Arguments("b1")]
+        [Arguments("B2yyyy")]
+        [Arguments("0 lb")]
+        [Arguments("b%")]
+        [Arguments("b@")]
+        [Arguments("/b")]
+        [Arguments("ƀ")]
+        public async Task RejectsBWhereExcelDoes(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
     }
 }
