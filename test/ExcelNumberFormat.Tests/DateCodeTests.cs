@@ -145,5 +145,20 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        [Test]
+        [Arguments(Morning, "[$-411]ddd", "月")]
+        [Arguments(Morning, "[$-411]dddd", "月曜日")]
+        [Arguments(Morning, "[$-407]ddd", "Mo")]
+        [Arguments(Morning, "[$-407]dddd", "Montag")]
+        [Arguments(Morning, "[$-804]ddd", "周一")]
+        [Arguments(Morning, "[$-409]ddd", "Mon")]
+        [Arguments(Morning, "[$-411]ddd;@", "月")]
+        [Arguments(1.0, "[$-411]ddd", "日")]
+        [Arguments(Morning, "ddddd", "Monday")]
+        public async Task WeekdayFollowsLocaleCode(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
