@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 
 namespace ExcelNumberFormat
@@ -53,7 +54,7 @@ namespace ExcelNumberFormat
                 }
             }
 
-            if (numeratorParts == null)
+            if (numeratorParts == null || HasThousandSeparator(Enumerable.Reverse(numeratorParts)) || HasThousandSeparator(denominatorParts))
             {
                 format = null;
                 return false;
@@ -82,6 +83,33 @@ namespace ExcelNumberFormat
             };
 
             return true;
+        }
+
+        /// <summary>
+        /// Excel rejects a comma between the digits next to the slash, as in "#,##0/##". A trailing comma, or one after a literal, is allowed.
+        /// </summary>
+        /// <param name="tokens">The tokens on one side of the slash, from the slash outwards.</param>
+        static bool HasThousandSeparator(IEnumerable<string> tokens)
+        {
+            var hasDigit = false;
+            var hasComma = false;
+            foreach (var token in tokens)
+            {
+                if (Token.IsPlaceholder(token) || Token.IsDigit19(token))
+                {
+                    if (hasComma)
+                        return true;
+                    hasDigit = true;
+                }
+                else if (hasDigit)
+                {
+                    if (token != ",")
+                        return false;
+                    hasComma = true;
+                }
+            }
+
+            return false;
         }
 
         static void GetNumerator(List<string> tokens, out List<string> integerPart, out List<string> integerSuffix, out List<string> numeratorPart)
