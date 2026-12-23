@@ -267,6 +267,7 @@ namespace ExcelNumberFormat.Tests
         [Arguments("0;0;0;@;")]
         [Arguments("0;0;0;@;@")]
         [Arguments("0;0;[=3]0")]
+        [Arguments("0;0;[=3]")]
         [Arguments("0;[=3]0;[=4]0")]
         [Arguments("[>5]@")]
         [Arguments("[>5]@;0")]
@@ -379,8 +380,12 @@ namespace ExcelNumberFormat.Tests
         [Arguments(1.0, "# ?/?AM/PM", "1    AM")]
         [Arguments(0.5, "1/8AM/PM", "1/8PM")]
         [Arguments(0.5, "[$-411]0AM/PM", "1午後")]
+        // A negative number that rounds to zero
+        [Arguments(-0.3, "0AM/PM", "0AM")]
+        [Arguments(-0.75, "0,AM/PM", "0PM")]
         // Excel cannot show these: the cell is #####
         [Arguments(-0.75, "0AM/PM", "-0.75")]
+        [Arguments(-0.3, "0;0AM/PM", "-0.3")]
         [Arguments(-0.75, "0;0AM/PM", "-0.75")]
         [Arguments(2958466.0, "0AM/PM", "2958466")]
         [Arguments(12345678.0, "0AM/PM", "12345678")]
@@ -460,6 +465,7 @@ namespace ExcelNumberFormat.Tests
         [Arguments("AM/PM.")]
         [Arguments("AM/PM/")]
         [Arguments("AM/PMh.0")]
+        [Arguments(":.0.0/AM/PM")]
         [Arguments("y[h]")]
         [Arguments("m[h]")]
         [Arguments("s[m]")]

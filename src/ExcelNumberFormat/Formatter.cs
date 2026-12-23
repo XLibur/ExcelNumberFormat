@@ -74,18 +74,29 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Shows the number, and the AM or PM of the same value as a date. Excel shows a value without a date as #####.
+        /// Shows the number, and the AM or PM of the same value as a date.
+        /// Excel shows ##### for a value without a date, which a negative number is unless it rounds to a zero without a sign.
         /// </summary>
         static string FormatNumberWithAmPm(FormatValue value, Section node, CultureInfo culture, bool isDate1904)
         {
-            if (value.Kind != FormatValueKind.Number || value.IsNegative || !ExcelDateTime.TryConvert(RoundSeconds(value, 0), isDate1904, culture, out var date))
+            if (value.Kind != FormatValueKind.Number || (value.IsNegative && node.HidesSign))
+                return null;
+
+            var magnitude = value.IsNegative ? value.Negate() : value;
+            if (!ExcelDateTime.TryConvert(RoundSeconds(magnitude, 0), isDate1904, culture, out var date))
                 return null;
 
             var tokens = Parser.ReplaceAmPm(node.NumberWithAmPm, token =>
                 FormatDate(date, DateToken.Create(new List<string>() { token }, out _), true, node.Lcid, culture));
             var section = new Section();
             Parser.TryParseNumber(tokens, section);
-            return Format(value, section, culture, isDate1904);
+            var text = Format(magnitude, section, culture, isDate1904);
+            // A section such as 1/8AM/PM is only text to the library, so it cannot tell if Excel rounds the value to zero
+            if (!value.IsNegative || section.Type == SectionType.Text)
+                return text;
+
+            var hasSign = Format(value, section, culture, isDate1904) != text;
+            return hasSign ? null : text;
         }
 
         static string FormatDateOrDuration(FormatValue value, Section node, CultureInfo culture, bool isDate1904)
@@ -125,6 +136,9 @@ namespace ExcelNumberFormat
         static string FormatElapsedTime(double days, List<string> tokens)
         {
             var seconds = Math.Round(days * 86400, MidpointRounding.AwayFromZero);
+            if (!double.IsFinite(seconds))
+                throw new FormatException("Not a duration");
+
             var result = StringBuilderCache.Acquire();
             foreach (var token in tokens)
             {

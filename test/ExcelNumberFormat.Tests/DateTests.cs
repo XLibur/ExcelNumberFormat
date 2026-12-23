@@ -296,6 +296,8 @@ namespace ExcelNumberFormat.Tests
         [Arguments(1234567890123456.0, "[m]", "1777777761777780000")]
         [Arguments(1.23456789012345E+22, "[s]", "1066666657066660000000000000")]
         [Arguments(1E+300, "[h]", "1E+300")]
+        [Arguments(double.NaN, "[h]", "NaN")]
+        [Arguments(double.NegativeInfinity, "[h]", "-Infinity")]
         [Arguments(12345678.0, "[h]:mm", "12345678")]
         public async Task ElapsedTimeWithoutLimit(double value, string format, string expected)
         {

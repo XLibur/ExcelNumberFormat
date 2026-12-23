@@ -48,7 +48,7 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// Excel's rules, found by testing Excel 16: a format has up to four sections, and one with @ is the last. The fourth is for text and has no part of a number or date.
-        /// Only the first two sections can have a condition, and one with @ cannot.
+        /// A section with @ has no condition.
         /// </summary>
         private static bool AreSectionsValid(List<Section> sections)
         {
@@ -57,8 +57,7 @@ namespace ExcelNumberFormat
 
             for (var i = 0; i < sections.Count; i++)
             {
-                var isPlaceholder = Evaluator.IsTextPlaceholderSection(sections[i]);
-                if ((isPlaceholder && i < sections.Count - 1) || (sections[i].Condition != null && (isPlaceholder || i > 1)))
+                if (Evaluator.IsTextPlaceholderSection(sections[i]) && (i < sections.Count - 1 || sections[i].Condition != null))
                     return false;
             }
 
@@ -217,6 +216,13 @@ namespace ExcelNumberFormat
             if (syntaxError)
                 return null;
 
+            // Excel allows a condition only in the first two sections
+            if (condition != null && index > 1)
+            {
+                syntaxError = true;
+                return null;
+            }
+
             if (tokens.Count == 0)
             {
                 // Empty section between separators ("0;;0"), as opposed to the end of the format
@@ -348,13 +354,13 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Whether the only date parts are AM/PM and a number comes before them, as in "0 AM/PM".
+        /// Whether the only date parts are AM/PM and a number comes before them, as in "0 AM/PM". After a colon, as in ":.0AM/PM", the digits are those of a second.
         /// </summary>
         private static bool IsNumberWithAmPm(List<string> tokens)
         {
             return !tokens.Exists(token => Token.IsDatePart(token) && !Token.IsAmPm(token))
                 && tokens.FindIndex(Token.IsNumberPart) is var number and >= 0
-                && number < tokens.FindIndex(Token.IsAmPm);
+                && number < tokens.FindIndex(token => token == ":" || Token.IsAmPm(token));
         }
 
         /// <summary>
