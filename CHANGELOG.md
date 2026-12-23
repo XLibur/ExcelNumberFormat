@@ -14,6 +14,7 @@
 
 ### 🐛 Bug Fixes
 
+- **`m` is the minute wherever Excel shows the minute.** The library took an `m` for the minute only directly after an hour or before a second. Excel also does so with other codes in between, as in `h d m`, after a second, as in `ss yyyy-mm`, and next to the fraction of a second, as in `m.0`. So 408.4912697 with `h d m` was `11 11 2` and is now `11 11 47`. After the minute of `h:mm:ss`, an `m` is still the month ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **The fraction of a second can follow a colon without any date code, and a letter can follow it.** The library rejected `:.0` and `mm:ss.0 x`. Now 408.4912697 shows `:.7` and `47:25.7 x` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **`AM/PM` can stand next to `@`.** The library rejected `@AM/PM`. Now `abc` with it is `abcAM`, and 0.5 is `0.5`, because a lone text section leaves numbers alone ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A run of `AM/PM` prints once, and each letter of `A/P` keeps its case.** 0.5 with `AM/PMAM/PM` was `PMPM` and is now `PM`. With `A/p` the library took the case of the first letter for both, so 0.5 was `P` and is now `p` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).

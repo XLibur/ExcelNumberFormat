@@ -54,6 +54,7 @@ namespace ExcelNumberFormat
         public static DateToken[] Create(List<string> tokens, out bool containsAmPm)
         {
             containsAmPm = ContainsAmPm(tokens);
+            var isMinute = FindMinutes(tokens);
 
             // An "e-" or "e+" token turns into two date tokens
             var size = tokens.Count;
@@ -79,10 +80,7 @@ namespace ExcelNumberFormat
                         continue;
 
                     case 'm':
-                        // If "m" or "mm" is used immediately after the "h" or "hh" code (for hours) or immediately before
-                        // the "ss" code (for seconds), the application shall display minutes instead of the month.
-                        var isMinute = LookBackDatePart(tokens, i - 1, "h") || LookAheadDatePart(tokens, i + 1, "s");
-                        result[count++] = (new DateToken(isMinute ? DateTokenKind.Minute : DateTokenKind.Month, token.Length));
+                        result[count++] = (new DateToken(isMinute[i] ? DateTokenKind.Minute : DateTokenKind.Month, token.Length));
                         continue;
 
                     case 'd':
@@ -160,32 +158,60 @@ namespace ExcelNumberFormat
             return Array.Exists(tokens, token => token.Kind < DateTokenKind.SubSecond);
         }
 
-        private static bool LookAheadDatePart(List<string> tokens, int fromIndex, string startsWith)
+        /// <summary>
+        /// Finds the "m" and "mm" that are a minute, not a month. Excel's rule, found by testing Excel 16: a minute is the first m after an hour,
+        /// the first m after a second if no minute came before, and an m that is the last code before a second, apart from AM/PM.
+        /// The fraction of a second counts as a second. After an elapsed minute such as [m] only an hour makes a minute.
+        /// </summary>
+        public static bool[] FindMinutes(List<string> tokens)
         {
-            for (var i = fromIndex; i < tokens.Count; i++)
+            var isMinute = new bool[tokens.Count];
+            var expectsMinute = false;
+            var hasMinute = false;
+            var hasElapsedMinute = false;
+            var lastMonth = -1;
+
+            for (var i = 0; i < tokens.Count; i++)
             {
                 var token = tokens[i];
-                if (token.StartsWith(startsWith, StringComparison.OrdinalIgnoreCase))
-                    return true;
-                if (Token.IsDatePart(token))
-                    return false;
+                var isSubSecond = Token.IsSubSecond(token) || (token == "." && i + 1 < tokens.Count && tokens[i + 1] == "0");
+                if (Token.IsAmPm(token) || (!isSubSecond && !Token.IsDatePart(token)))
+                    continue;
+
+                var isElapsed = Token.IsDurationPart(token);
+                var unit = isSubSecond ? 's' : char.ToLowerInvariant(token[isElapsed ? 1 : 0]);
+                var isMonth = false;
+                if (unit == 'h')
+                {
+                    expectsMinute = true;
+                    hasMinute = false;
+                }
+                else if (unit == 's' && !isElapsed && lastMonth >= 0 && !hasElapsedMinute)
+                {
+                    isMinute[lastMonth] = true;
+                    expectsMinute = false;
+                    hasMinute = true;
+                }
+                else if (unit == 's')
+                {
+                    expectsMinute |= !hasMinute;
+                }
+                else if (unit == 'm' && (isElapsed || (expectsMinute && token.Length < 3)))
+                {
+                    isMinute[i] = !isElapsed;
+                    expectsMinute = false;
+                    hasMinute = true;
+                    hasElapsedMinute |= isElapsed;
+                }
+                else
+                {
+                    isMonth = unit == 'm' && token.Length < 3;
+                }
+
+                lastMonth = isMonth ? i : -1;
             }
 
-            return false;
-        }
-
-        private static bool LookBackDatePart(List<string> tokens, int fromIndex, string startsWith)
-        {
-            for (var i = fromIndex; i >= 0; i--)
-            {
-                var token = tokens[i];
-                if (token.StartsWith(startsWith, StringComparison.OrdinalIgnoreCase))
-                    return true;
-                if (Token.IsDatePart(token))
-                    return false;
-            }
-
-            return false;
+            return isMinute;
         }
 
         private static bool ContainsAmPm(List<string> tokens)
