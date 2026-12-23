@@ -45,8 +45,7 @@ namespace ExcelNumberFormat
             if (sections.Count == 1 && sections[0].Condition != null && !IsBareGeneral(sections[0]) && !Evaluator.IsTextPlaceholderSection(sections[0]))
                 sections.Add(CreateGeneralSection(1));
 
-            if (sections.Count > 0)
-                sections[0] = ReplaceSystemFormat(sections[0]);
+            ReplaceSystemFormats(sections);
 
             for (var i = 0; i < sections.Count; i++)
                 sections[i].HidesSign = HidesSign(sections, i);
@@ -55,26 +54,29 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// In the first section, [$-F800] shows the long date of the system and [$-F400] its long time, whatever else the section has. Only a section for text stays as it is.
+        /// In the first section, [$-F800] shows the long date of the system and [$-F400] its long time, whatever else the section has.
+        /// A later section with either code then shows the same as the first. Only a section for text stays as it is.
         /// </summary>
-        private static Section ReplaceSystemFormat(Section section)
+        private static void ReplaceSystemFormats(List<Section> sections)
         {
-            DateTokenKind kind;
-            switch (section.Lcid & 0xFFFF)
+            if (sections.Count == 0 || !HasSystemFormat(sections[0]))
+                return;
+
+            var kind = (sections[0].Lcid & 0xFFFF) == SystemDateLcid ? DateTokenKind.SystemDate : DateTokenKind.SystemTime;
+            for (var i = 0; i < sections.Count; i++)
             {
-                case SystemDateLcid:
-                    kind = DateTokenKind.SystemDate;
-                    break;
-                case SystemTimeLcid:
-                    kind = DateTokenKind.SystemTime;
-                    break;
-                default:
-                    return section;
+                if (HasSystemFormat(sections[i]))
+                    sections[i] = CreateSystemSection(sections[i], kind);
             }
+        }
 
-            if (Evaluator.IsTextPlaceholderSection(section))
-                return section;
+        private static bool HasSystemFormat(Section section)
+        {
+            return (section.Lcid & 0xFFFF) is SystemDateLcid or SystemTimeLcid && !Evaluator.IsTextPlaceholderSection(section);
+        }
 
+        private static Section CreateSystemSection(Section section, DateTokenKind kind)
+        {
             return new Section()
             {
                 Type = SectionType.Date,
@@ -1013,7 +1015,7 @@ namespace ExcelNumberFormat
             else if (locale.Equals("x-systime", StringComparison.OrdinalIgnoreCase))
                 lcid = SystemTimeLcid;
             else
-                return int.TryParse(locale, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out lcid);
+                return int.TryParse(locale, NumberStyles.AllowLeadingWhite | NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out lcid);
 
             return true;
         }
