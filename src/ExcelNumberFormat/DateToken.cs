@@ -86,9 +86,8 @@ namespace ExcelNumberFormat
                 switch (first)
                 {
                     case 'y':
-                        // One digit prints as two, and three as four
-                        var yearDigits = token.Length < 2 ? 2 : token.Length == 3 ? 4 : token.Length;
-                        result[count++] = (new DateToken(DateTokenKind.Year, yearDigits));
+                        // One digit prints as two, and three or more as four
+                        result[count++] = (new DateToken(DateTokenKind.Year, token.Length < 3 ? 2 : 4));
                         continue;
 
                     case 'b':
@@ -96,7 +95,7 @@ namespace ExcelNumberFormat
                         continue;
 
                     case 'm':
-                        result[count++] = (new DateToken(isMinute[i] ? DateTokenKind.Minute : DateTokenKind.Month, token.Length));
+                        result[count++] = (new DateToken(isMinute[i] ? DateTokenKind.Minute : DateTokenKind.Month, token.Length > 5 ? 4 : token.Length));
                         continue;
 
                     case 'd' when token.Length > 2:
@@ -108,11 +107,11 @@ namespace ExcelNumberFormat
                         continue;
 
                     case 'h':
-                        result[count++] = (new DateToken(DateTokenKind.Hour, token.Length));
+                        result[count++] = (new DateToken(DateTokenKind.Hour, Math.Min(token.Length, 2)));
                         continue;
 
                     case 's':
-                        result[count++] = (new DateToken(DateTokenKind.Second, token.Length));
+                        result[count++] = (new DateToken(DateTokenKind.Second, Math.Min(token.Length, 2)));
                         continue;
 
                     case 'g' when !Token.IsGeneral(token):
