@@ -10,6 +10,11 @@ namespace ExcelNumberFormat
         private const int JapaneseLcid = 0x411;
 
         /// <summary>
+        /// The Thai calendar counts from 543 BC.
+        /// </summary>
+        private const int ThaiYearOffset = 543;
+
+        /// <summary>
         /// The most characters Excel can show for a number. It shows ##### for a longer text.
         /// </summary>
         private const int MaxTextLength = 255;
@@ -378,6 +383,18 @@ namespace ExcelNumberFormat
                 {
                     case DateTokenKind.Year:
                         AppendPadded(result, token.Digits == 2 ? date.Year % 100 : date.Year, token.Digits);
+                        break;
+
+                    case DateTokenKind.ThaiYear:
+                        // With a locale code Excel shows the year of the usual calendar
+                        var thaiYear = lcid == 0 ? date.Year + ThaiYearOffset : date.Year;
+                        if (token.Digits == 2)
+                        {
+                            // Excel takes the third and fourth digit, also of a year with five digits
+                            thaiYear = (thaiYear > 9999 ? thaiYear / 10 : thaiYear) % 100;
+                        }
+
+                        AppendPadded(result, thaiYear, token.Digits);
                         break;
 
                     case DateTokenKind.Minute:

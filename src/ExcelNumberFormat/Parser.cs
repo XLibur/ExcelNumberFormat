@@ -658,12 +658,21 @@ namespace ExcelNumberFormat
                 length++;
             }
 
-            if (length == 0)
+            if (length == 0 || (code == 'b' && IsUnfinishedB(reader, length)))
                 return null;
 
             var start = reader.Position;
             reader.Advance(length);
             return isAscii ? reader.Token(start, length) : new string(code, length);
+        }
+
+        /// <summary>
+        /// Excel looks for the 1 or 2 of a B1 or B2 after a single B, and rejects the format if it ends there. It does not do so for a small b.
+        /// </summary>
+        private static bool IsUnfinishedB(Tokenizer reader, int length)
+        {
+            var last = reader.Peek(length - 1);
+            return last != 'b' && reader.Peek(length) < 0 && (length == 1 || reader.Peek(length - 2) != last);
         }
 
         /// <summary>

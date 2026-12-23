@@ -241,6 +241,7 @@ namespace ExcelNumberFormat.Tests
         [Arguments(Morning, "bbbb", "2444")]
         [Arguments(45001.70833, "bbbb", "2566")]
         [Arguments(2958465.9, "bbbb", "10542")]
+        [Arguments(2958465.9, "bb", "54")]
         [Arguments(Morning, "Bbb", "2444")]
         [Arguments(Morning, "B d", "44 11")]
         [Arguments(Morning, "d/m/bb", "11/2/44")]

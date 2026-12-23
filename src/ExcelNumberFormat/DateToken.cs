@@ -6,6 +6,7 @@ namespace ExcelNumberFormat
     internal enum DateTokenKind : byte
     {
         Year,
+        ThaiYear,
         Month,
         Minute,
         Day,
@@ -77,6 +78,10 @@ namespace ExcelNumberFormat
                         // One digit prints as two, and three as four
                         var yearDigits = token.Length < 2 ? 2 : token.Length == 3 ? 4 : token.Length;
                         result[count++] = (new DateToken(DateTokenKind.Year, yearDigits));
+                        continue;
+
+                    case 'b':
+                        result[count++] = (new DateToken(DateTokenKind.ThaiYear, token.Length < 3 ? 2 : 4));
                         continue;
 
                     case 'm':
@@ -159,7 +164,7 @@ namespace ExcelNumberFormat
         /// </summary>
         public static bool ShowsNegative(DateToken[] tokens)
         {
-            return Array.Exists(tokens, token => token.Kind < DateTokenKind.SubSecond);
+            return Array.Exists(tokens, token => token.Kind < DateTokenKind.SubSecond) && !Array.Exists(tokens, token => token.Kind == DateTokenKind.ThaiYear);
         }
 
         /// <summary>

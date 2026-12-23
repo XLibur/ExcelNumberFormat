@@ -102,6 +102,8 @@ namespace ExcelNumberFormat
                     return 's';
                 case 'g' or 'G':
                     return 'g';
+                case 'b' or 'B':
+                    return 'b';
                 default:
                     return c < 128 ? '\0' : NonAsciiCodes.GetDateCode((char)c);
             }
@@ -158,6 +160,7 @@ namespace ExcelNumberFormat
                 case 'd':
                 case 's':
                 case 'h':
+                case 'b':
                     return true;
                 case 'e':
                     // Era year. "e+" and "e-" are exponents, and an upper case E is not a date code

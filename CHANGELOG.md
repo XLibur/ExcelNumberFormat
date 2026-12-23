@@ -14,6 +14,7 @@
 
 ### 🐛 Bug Fixes
 
+- **`b` is the year of the Thai calendar.** The library rejected it, so 408.49 with `baaa` was the plain number. Now it is `44Mon`, and `bbbb` shows `2444`. With a locale code such as `[$-409]`, Excel shows the usual year. `B1` and `B2`, which select a calendar, are still invalid ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A letter such as `ý`, `ḿ` or `đ` is a date code, as in Excel.** Excel reads 208 letters outside ASCII as Y, M, D, H, S or G, and the library rejected them. 408.49 with `ý` is now `01`. A run of one code in both cases is one code, so `yY` is `01` and was `0101` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **The system long date shows the weekday and day of Excel in January and February 1900.** With `[$-F800]`, 1 was `Monday, 1 January 1900` and 0 was the same day. Now they are `Sunday, 1 January 1900` and `Saturday, 0 January 1900`, and 60 is February 29 ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **`ddd` and `dddd` follow a locale code.** The library always took the names of the culture, so 408 with `[$-411]ddd` was `Mon`. Now it is `月`, `Mo` with `[$-407]ddd` and `周一` with `[$-804]ddd`. The names are those of .NET, which for some languages differ from the names of Windows that Excel shows ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).

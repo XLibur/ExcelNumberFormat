@@ -57,6 +57,9 @@ namespace ExcelNumberFormat
             ('g', SearchValues.Create(
                 "\u011C\u011D\u011E\u011F\u0120\u0121\u0122\u0123\u0193\u0194\u01E4\u01E5\u01E6\u01E7\u01F4\u01F5\u0260\u0261\u0263\u0264" +
                 "\u02E0\u1D33\u1D4D\u1D77\u1D83\u1DA2\u1DDA\u1E20\u1E21\u210A\u2141\u24A2\u24BC\u24D6\uA77E\uA77F\uA7A0\uA7A1")),
+            ('b', SearchValues.Create(
+                "\u0180\u0181\u0182\u0183\u0184\u0185\u0243\u0253\u1D2E\u1D2F\u1D47\u1D6C\u1D80\u1E02\u1E03\u1E04\u1E05\u1E06\u1E07\u212C" +
+                "\u249D\u24B7\u24D1")),
         };
 
         public static bool Contains(char c) => Characters.Contains(c);
