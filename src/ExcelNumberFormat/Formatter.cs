@@ -821,7 +821,7 @@ namespace ExcelNumberFormat
             {
                 // Excel shows one digit of the constant as written for each digit of the denominator it used.
                 // A ? before the slash pads the unused digits with spaces; without one, extra denominator digits follow.
-                var constantString = format.Fraction.DenominatorConstant.ToString(CultureInfo.InvariantCulture);
+                var constantString = string.Concat(format.Fraction.Denominator);
                 var shown = Math.Min(denominatorString.Length, constantString.Length);
                 fraction.Append(constantString, 0, shown);
                 if ((format.Fraction.IntegerPart?.Contains("?") ?? false) || format.Fraction.Numerator.Contains("?"))
