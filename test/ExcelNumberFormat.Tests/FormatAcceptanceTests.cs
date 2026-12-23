@@ -66,6 +66,21 @@ namespace ExcelNumberFormat.Tests
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
         }
 
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(408.4912697209919, "#./#,#", "23284./57")]
+        [Arguments(408.4912697209919, "#./#,,#", "23284./57")]
+        [Arguments(-2.71, "# ?./?,?", "-2 22./31")]
+        [Arguments(-2.71, "#./?,?,?", "-271./100")]
+        [Arguments(0.3, "#./1,2", "4./12")]
+        [Arguments(1.3, "# ?./1,0,0 \"x\"", "1 30./100 x")]
+        [Arguments(0.3, "#./0,8", "2./0")]
+        [Arguments(1.3, "# 0.8/#,#", "1 3.8/10")]
+        public async Task CommaInDenominatorAfterDecimalPoint(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
         // Recorded with Excel 16
         [Test]
         [Arguments("[Red][Red]0", false)]
