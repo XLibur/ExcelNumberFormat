@@ -14,6 +14,8 @@
 
 ### 🐛 Bug Fixes
 
+- **A locale code such as `[$-407]` selects the language of `mmm`, `mmmm` and `mmmmm`.** It selected only the names of the weekdays, so `[$-407]mmmm` showed `February` and is now `Februar` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
+- **`[$-1]` and `[$-2]` select no language.** `[$-1]dddd` showed the weekday in Arabic and is now `Monday`, and `[$-1]h A/P` shows `A` or `P` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **`[$-F800]` and `[$-F400]` show the long date and the long time for any format in the first section.** They did so only for a format with a date code, so 408 with `[$-F800]0` was `408` and is now the long date. The spellings `[$-x-sysdate]` and `[$-x-systime]` do the same. In another section Excel ignores these codes, and so does the library now ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A date code that is too long shows its longest form.** The library padded it with zeros, so 408.49 with `hhh` was `011` and is now `11`. The same goes for `ssss` and `yyyyy`, and `mmmmmm` is the full name of the month, as `mmmm` is. An elapsed time such as `[hhh]` still shows a digit for each letter ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **The era codes `g` to `ggg` show nothing without the Japanese locale.** The library showed the era of the culture, so 408 with `g yyyy` was `AD 1901` and is now ` 1901`. With `[$-411]` they still show the Japanese era ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).

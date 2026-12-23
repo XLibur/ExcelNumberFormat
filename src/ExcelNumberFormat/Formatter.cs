@@ -342,15 +342,15 @@ namespace ExcelNumberFormat
                     case DateTokenKind.Month:
                         if (token.Digits == 3)
                         {
-                            result.Append(culture.DateTimeFormat.AbbreviatedMonthNames[date.Month - 1]);
+                            result.Append(GetDateTimeFormat(lcid, culture).AbbreviatedMonthNames[date.Month - 1]);
                         }
                         else if (token.Digits == 4)
                         {
-                            result.Append(culture.DateTimeFormat.MonthNames[date.Month - 1]);
+                            result.Append(GetDateTimeFormat(lcid, culture).MonthNames[date.Month - 1]);
                         }
                         else if (token.Digits == 5)
                         {
-                            result.Append(culture.DateTimeFormat.MonthNames[date.Month - 1][0]);
+                            result.Append(GetDateTimeFormat(lcid, culture).MonthNames[date.Month - 1][0]);
                         }
                         else
                         {
@@ -396,7 +396,7 @@ namespace ExcelNumberFormat
                         break;
 
                     case DateTokenKind.AmPmShort:
-                        if (lcid != 0)
+                        if (LocaleCode.SelectsLanguage(lcid))
                             result.Append(GetAmPmDesignator(date.Hour, lcid, culture));
                         else
                             result.Append(token.Text[date.Hour < 12 ? 0 : 2]);
@@ -441,39 +441,30 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Appends the weekday of "ddd", "dddd", "aaa" or "aaaa" in the language of a [$-XXX] code, or of the culture if the format has none.
+        /// The date texts of the locale in a [$-XXX] code, or of the culture if the format has none.
+        /// </summary>
+        private static DateTimeFormatInfo GetDateTimeFormat(int lcid, CultureInfo culture)
+        {
+            return LocaleCode.GetDateTimeFormat(lcid) ?? culture.DateTimeFormat;
+        }
+
+        /// <summary>
+        /// Appends the weekday of "ddd", "dddd", "aaa" or "aaaa".
         /// </summary>
         private static void AppendWeekday(StringBuilder result, DayOfWeek dayOfWeek, int digits, int lcid, CultureInfo culture)
         {
-            var names = ((lcid != 0 ? GetLcidCulture(lcid) : null) ?? culture).DateTimeFormat;
+            var names = GetDateTimeFormat(lcid, culture);
             result.Append(digits == 3 ? names.GetAbbreviatedDayName(dayOfWeek) : names.GetDayName(dayOfWeek));
         }
 
         /// <summary>
-        /// The AM or PM designator of the locale in a [$-XXX] code, or of the culture if the format has none.
+        /// The AM or PM designator, which is AM or PM if the locale has none.
         /// </summary>
         private static string GetAmPmDesignator(int hour, int lcid, CultureInfo culture)
         {
-            var format = (lcid != 0 ? GetLcidCulture(lcid) : null) ?? culture;
-            var designator = hour < 12 ? format.DateTimeFormat.AMDesignator : format.DateTimeFormat.PMDesignator;
+            var format = GetDateTimeFormat(lcid, culture);
+            var designator = hour < 12 ? format.AMDesignator : format.PMDesignator;
             return string.IsNullOrEmpty(designator) ? (hour < 12 ? "AM" : "PM") : designator;
-        }
-
-        private static CultureInfo GetLcidCulture(int lcid)
-        {
-            // The language is in the low 16 bits, the rest selects calendar and numeral systems
-            var language = lcid & 0xFFFF;
-            if (language == 0)
-                return null;
-
-            try
-            {
-                return CultureInfo.GetCultureInfo(language);
-            }
-            catch (CultureNotFoundException)
-            {
-                return null;
-            }
         }
 
         private static readonly long[] PowersOfTen = { 1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000, 1000000000 };

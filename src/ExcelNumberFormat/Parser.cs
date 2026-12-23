@@ -8,9 +8,9 @@ namespace ExcelNumberFormat
 {
     internal static class Parser
     {
-        private const int SystemDateLcid = 0xF800;
+        public const int SystemDateLcid = 0xF800;
 
-        private const int SystemTimeLcid = 0xF400;
+        public const int SystemTimeLcid = 0xF400;
 
         public static List<Section> ParseSections(string formatString, out bool syntaxError)
         {
