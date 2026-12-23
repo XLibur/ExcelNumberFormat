@@ -90,6 +90,14 @@ namespace ExcelNumberFormat
             return IsPlaceholder(token) || IsDigit19(token);
         }
 
+        /// <summary>
+        /// A placeholder, an unquoted digit 1 to 9 or a decimal point. Excel lays out a number for each of these, and takes a comma right after one as part of the number.
+        /// </summary>
+        public static bool IsNumberPart(string token)
+        {
+            return IsPlaceholderOrDigit(token) || token == ".";
+        }
+
         public static bool IsPlaceholder(string token)
         {
             return token == "0" || token == "#" || token == "?";

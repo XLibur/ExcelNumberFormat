@@ -183,6 +183,12 @@ namespace ExcelNumberFormat
                 return null;
             }
 
+            if (!hasDateParts && tokens.Contains("/") && !FractionSection.IsValid(tokens))
+            {
+                syntaxError = true;
+                return null;
+            }
+
             SectionType type;
             FractionSection fraction = null;
             ExponentialSection exponential = null;
