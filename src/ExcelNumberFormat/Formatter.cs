@@ -508,7 +508,11 @@ namespace ExcelNumberFormat
 
             if (beforeDecimal != null)
             {
-                FormatThousands(thousandsString, thousandSeparator, false, beforeDecimal, culture, result);
+                // Without a placeholder, as in the format "1", there is no place for the digits
+                if (beforeDecimal.Exists(Token.IsPlaceholder))
+                    FormatThousands(thousandsString, thousandSeparator, false, beforeDecimal, culture, result);
+                else
+                    result.Append(GetLiterals(beforeDecimal));
             }
 
             if (decimalSeparator) { 
@@ -662,39 +666,53 @@ namespace ExcelNumberFormat
             // the "E" symbol that corresponds to the number of places that 
             // the decimal point was moved. 
 
-            var baseDigits = 0;
-            if (format.Exponential.BeforeDecimal != null)
-            {
-                baseDigits = GetDigitCount(format.Exponential.BeforeDecimal);
-            }
+            var node = format.Exponential;
+            var baseDigits = node.BeforeDecimal != null ? GetDigitCount(node.BeforeDecimal) : 0;
+            var decimals = node.AfterDecimal != null ? GetDigitCount(node.AfterDecimal) : 0;
+            if (node.ThousandSeparator)
+                baseDigits = Math.Max(baseDigits, 4);
+
+            // How far one step of the exponent moves the decimal point
+            var step = Math.Max(baseDigits, 1);
 
             var exponent = 0;
-            var mantissa = "0";
-            var step = Math.Max(baseDigits, 1);
-            var afterDecimalDigits = format.Exponential.AfterDecimal != null ? GetDigitCount(format.Exponential.AfterDecimal) : 0;
-
-            // Zero has no exponent to find
-            if (value != 0)
+            string mantissa;
+            var beforeDecimal = node.BeforeDecimal;
+            if (value == 0)
+            {
+                // Zero fills the whole mantissa: ##0.0E+0 shows 000.0E+0
+                mantissa = new string('0', step);
+                beforeDecimal = beforeDecimal?.ConvertAll(token => Token.IsPlaceholder(token) ? "0" : token);
+            }
+            else
             {
                 var digits = SignificantDigits.FromDouble(value);
-                exponent = (int)Math.Floor(digits.Exponent / (double)step) * step;
-                mantissa = digits.Scale(-exponent).ToFixed(afterDecimalDigits);
+
+                // Without a placeholder before the decimal point the mantissa is under 1
+                exponent = baseDigits == 0 ? digits.Exponent + 1 : (int)Math.Floor(digits.Exponent / (double)step) * step;
+                mantissa = digits.Scale(-exponent).ToFixed(decimals);
 
                 // Rounding the mantissa can carry it out of its range, 9.999 with 0.00E+00 becomes 10.00.
                 // Move to the next exponent, as Excel does: 1.00E+01.
-                if (GetWholeDigitCount(mantissa) > step)
+                if (GetWholeDigitCount(mantissa) > baseDigits)
                 {
                     exponent += step;
-                    mantissa = digits.Scale(-exponent).ToFixed(afterDecimalDigits);
+                    mantissa = digits.Scale(-exponent).ToFixed(decimals);
+                }
+                else if (baseDigits == 0 && decimals == 0)
+                {
+                    // Excel's exponent for a mantissa without any digits that rounds to 0
+                    exponent = 1;
                 }
             }
 
             var result = StringBuilderCache.Acquire();
-            FormatNumber(mantissa, value < 0, format.Exponential.BeforeDecimal, format.Exponential.DecimalSeparator, format.Exponential.AfterDecimal, false, culture, result);
+            FormatNumber(mantissa, value < 0, beforeDecimal, node.DecimalSeparator, node.AfterDecimal, node.ThousandSeparator, culture, result);
 
-            result.Append(format.Exponential.ExponentialToken[0]);
+            result.Append(node.ExponentialToken[0]);
+            result.Append(GetLiterals(node.PowerPrefix));
 
-            if (format.Exponential.ExponentialToken[1] == '+' && exponent >= 0)
+            if (node.ExponentialToken[1] == '+' && exponent >= 0)
             {
                 result.Append("+");
             }
@@ -703,7 +721,17 @@ namespace ExcelNumberFormat
                 result.Append("-");
             }
 
-            FormatThousands(Math.Abs(exponent).ToString(CultureInfo.InvariantCulture), false, false, format.Exponential.Power, culture, result);
+            if (node.Power.Exists(Token.IsPlaceholder))
+                FormatThousands(Math.Abs(exponent).ToString(CultureInfo.InvariantCulture), node.ThousandSeparator, true, node.Power, culture, result);
+            else
+                result.Append(GetLiterals(node.Power));
+
+            if (node.PowerAfterDecimal != null)
+            {
+                result.Append(culture.NumberFormat.NumberDecimalSeparator);
+                FormatDecimals("", node.PowerAfterDecimal, result);
+            }
+
             return StringBuilderCache.GetStringAndRelease(result);
         }
 

@@ -23,11 +23,11 @@ namespace ExcelNumberFormat
             {
                 format = new DecimalSection()
                 {
-                    BeforeDecimal = beforeDecimal,
+                    BeforeDecimal = decimalSeparator ? Parser.AddImpliedPlaceholder(beforeDecimal) : beforeDecimal,
                     DecimalSeparator = decimalSeparator,
                     AfterDecimal = afterDecimal,
-                    PowerOfTen = 2 * Parser.GetPercentCount(tokens) - 3 * GetTrailingCommaCount(tokens),
-                    ThousandSeparator = beforeDecimal != null && Parser.HasThousandSeparator(beforeDecimal)
+                    PowerOfTen = 2 * Parser.GetPercentCount(tokens) - 3 * GetScalingCommaCount(tokens),
+                    ThousandSeparator = Parser.HasThousandSeparator(beforeDecimal)
                 };
 
                 return true;
@@ -37,15 +37,29 @@ namespace ExcelNumberFormat
             return false;
         }
 
-        static int GetTrailingCommaCount(List<string> tokens)
+        /// <summary>
+        /// Counts the commas that divide by 1000: those after the last placeholder, digit or decimal point of the section,
+        /// and those right before a decimal point if no literal comes between them and that last one.
+        /// So 0,.0 scales, but 0,.0"a"0 does not.
+        /// </summary>
+        static int GetScalingCommaCount(List<string> tokens)
         {
-            // Each comma right after the last placeholder or digit divides the result by 1000
-            var last = tokens.FindLastIndex(Token.IsPlaceholderOrDigit);
+            var last = tokens.FindLastIndex(Token.IsNumberPart);
             var end = last + 1;
-            while (last >= 0 && end < tokens.Count && tokens[end] == ",")
+            while (end < tokens.Count && tokens[end] == ",")
                 end++;
 
-            return end - last - 1;
+            var count = end - last - 1;
+            for (var i = last; i > 0 && (tokens[i] == "," || Token.IsNumberPart(tokens[i])); i--)
+            {
+                if (tokens[i] != ".")
+                    continue;
+
+                for (; tokens[i - 1] == ","; i--)
+                    count++;
+            }
+
+            return count;
         }
     }
 }

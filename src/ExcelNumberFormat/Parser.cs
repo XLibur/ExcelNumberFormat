@@ -191,6 +191,8 @@ namespace ExcelNumberFormat
             DateToken[] dateTokens = null;
             var dateContainsAmPm = false;
 
+            var hasNumberPart = tokens.Exists(Token.IsNumberPart);
+
             if (hasDateParts)
             {
                 if (hasDurationParts)
@@ -204,36 +206,44 @@ namespace ExcelNumberFormat
 
                 ParseMilliseconds(tokens, out generalTextDateDuration);
 
+                if (type == SectionType.Duration)
+                    generalTextDateDuration = QuoteLiteralCommas(generalTextDateDuration);
+
                 if (type == SectionType.Date)
                     dateTokens = DateToken.Create(generalTextDateDuration, out dateContainsAmPm);
             }
-            else if (hasGeneralPart)
-            {
-                type = SectionType.General;
-                generalTextDateDuration = tokens;
-            }
-            else if (hasTextPart || !hasPlaceholders)
-            {
-                type = SectionType.Text;
-                generalTextDateDuration = tokens;
-            }
-            else if (FractionSection.TryParse(tokens, out fraction))
+            else if (hasPlaceholders && FractionSection.TryParse(tokens, out fraction))
             {
                 type = SectionType.Fraction;
             }
-            else if (ExponentialSection.TryParse(tokens, out exponential))
-            {
-                type = SectionType.Exponential;
-            }
-            else if (DecimalSection.TryParse(tokens, out number))
-            {
-                type = SectionType.Number;
-            }
             else
             {
-                // Unable to parse format string
-                syntaxError = true;
-                return null;
+                tokens = QuoteLiteralCommas(tokens);
+
+                if (hasGeneralPart)
+                {
+                    type = SectionType.General;
+                    generalTextDateDuration = tokens;
+                }
+                else if (hasNumberPart && ExponentialSection.TryParse(tokens, out exponential))
+                {
+                    type = SectionType.Exponential;
+                }
+                else if (hasNumberPart && DecimalSection.TryParse(tokens, out number))
+                {
+                    type = SectionType.Number;
+                }
+                else if (!hasPlaceholders && !tokens.Exists(Token.IsExponent))
+                {
+                    type = SectionType.Text;
+                    generalTextDateDuration = tokens;
+                }
+                else
+                {
+                    // Unable to parse format string
+                    syntaxError = true;
+                    return null;
+                }
             }
 
             return new Section()
@@ -323,6 +333,42 @@ namespace ExcelNumberFormat
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Quotes the commas that Excel prints: those that do not come right after a placeholder, a digit or the decimal point.
+        /// A run of such commas prints one. The other commas stay, and group the digits, scale the number or do nothing.
+        /// </summary>
+        private static List<string> QuoteLiteralCommas(List<string> tokens)
+        {
+            var result = new List<string>(tokens.Count);
+            for (var i = 0; i < tokens.Count; i++)
+            {
+                if (tokens[i] != ",")
+                {
+                    result.Add(tokens[i]);
+                    continue;
+                }
+
+                var isPrinted = i == 0 || !Token.IsNumberPart(tokens[i - 1]);
+                result.Add(isPrinted ? "\",\"" : ",");
+
+                for (; i + 1 < tokens.Count && tokens[i + 1] == ","; i++)
+                {
+                    if (!isPrinted)
+                        result.Add(",");
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Excel puts the digits of a whole part without placeholders right before the decimal point, as if there were a # there.
+        /// </summary>
+        internal static List<string> AddImpliedPlaceholder(List<string> beforeDecimal)
+        {
+            return beforeDecimal.Exists(Token.IsPlaceholder) ? beforeDecimal : new List<string>(beforeDecimal) { "#" };
         }
 
         /// <summary>
