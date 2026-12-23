@@ -630,5 +630,17 @@ namespace ExcelNumberFormat.Tests
         {
             await Assert.That(new NumberFormat(format).IsValid).IsTrue();
         }
+
+        // Recorded with Excel 16. A lowercase e is the year, but an uppercase E with a sign is an exponent.
+        [Test]
+        [Arguments("E+y", false)]
+        [Arguments("hE+", false)]
+        [Arguments("E+aaa", false)]
+        [Arguments("AAAx:E+", false)]
+        [Arguments("aaa e+", true)]
+        public async Task ExponentInDate(string format, bool isValid)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
     }
 }
