@@ -845,8 +845,7 @@ namespace ExcelNumberFormat
             }
 
             // Don't hide fraction if at least one zero in the numerator format
-            var numeratorZeros = GetZeroCount(format.Fraction.Numerator);
-            var hideFraction = (format.Fraction.IntegerPart != null && numerator == 0 && numeratorZeros == 0);
+            var hideFraction = (format.Fraction.IntegerPart != null && numerator == 0 && !format.Fraction.HasZeroInNumerator);
 
             var result = StringBuilderCache.Acquire();
 
@@ -866,9 +865,16 @@ namespace ExcelNumberFormat
                 FormatThousands(SignificantDigits.FromDouble(whole).ToWhole(), format.Fraction.ThousandSeparator, significantZero, format.Fraction.IntegerPart, culture, result);
 
                 // After an integer part that shows no 0, Excel keeps the literals if the last integer placeholder is 0. It blanks them if that is ? or the numerator starts with ?, and drops them otherwise.
+                // It cannot show the value then if it added the numerator's placeholder. With a numerator of only digits, it keeps the literals.
                 integerSuffix = GetLiterals(format.Fraction.IntegerSuffix);
-                if (!significantZero && integral == 0 && lastPlaceholder != "0")
+                if (!significantZero && integral == 0 && lastPlaceholder != "0" && firstNumeratorPlaceholder != null)
                 {
+                    if (format.Fraction.AfterImpliedNumerator != null)
+                    {
+                        StringBuilderCache.GetStringAndRelease(result);
+                        return null;
+                    }
+
                     var blank = lastPlaceholder == "?" || firstNumeratorPlaceholder == "?";
                     integerSuffix = blank ? new string(' ', integerSuffix.Length) : string.Empty;
                 }
@@ -879,7 +885,12 @@ namespace ExcelNumberFormat
 
             var fraction = new StringBuilder();
 
-            FormatThousands(numeratorString, false, true, format.Fraction.Numerator, culture, fraction);
+            if (format.Fraction.Numerator.Exists(Token.IsPlaceholder))
+                FormatThousands(numeratorString, false, true, format.Fraction.Numerator, culture, fraction);
+            else
+                fraction.Append(GetLiterals(format.Fraction.Numerator));
+
+            FormatFractionSuffix(format.Fraction.AfterImpliedNumerator, new DenominatorSuffixWriter(string.Empty, 0, 0, false), fraction);
 
             fraction.Append("/");
 
@@ -891,25 +902,28 @@ namespace ExcelNumberFormat
             if (format.Fraction.DenominatorConstant != 0)
             {
                 // Excel shows one digit of the constant as written for each digit of the denominator it used.
-                // A ? that ends the integer part or is in the numerator pads the unused digits with spaces; without one, extra denominator digits follow.
+                // A ? that ends the integer part or is in the numerator pads the unused digits with spaces. Without one, extra denominator digits follow, unless there is a decimal point before the slash.
                 var constantString = string.Concat(format.Fraction.Denominator);
                 var shown = Math.Min(denominatorString.Length, constantString.Length);
                 fraction.Append(constantString, 0, shown);
-                if (format.Fraction.IntegerPart?.FindLast(Token.IsPlaceholder) == "?" || format.Fraction.Numerator.Contains("?"))
-                {
+                var padded = format.Fraction.IntegerPart?.FindLast(Token.IsPlaceholder) == "?" || format.Fraction.HasSpaceInNumerator;
+                if (padded)
                     fraction.Append(' ', constantString.Length - shown);
-                    suffixWriter = new DenominatorSuffixWriter(denominatorString.Substring(shown), constantString.Length - shown, 0);
+
+                if (padded || format.Fraction.HasDecimalPoint)
+                {
+                    suffixWriter = new DenominatorSuffixWriter(denominatorString.Substring(shown), constantString.Length - shown, 0, format.Fraction.HasDecimalPoint);
                 }
                 else
                 {
                     fraction.Append(denominatorString, shown, denominatorString.Length - shown);
-                    suffixWriter = new DenominatorSuffixWriter(string.Empty, 0, 0);
+                    suffixWriter = new DenominatorSuffixWriter(string.Empty, 0, 0, false);
                 }
             }
             else
             {
                 FormatDenominator(denominatorString, format.Fraction.Denominator, fraction, out var blanks, out var zeros);
-                suffixWriter = new DenominatorSuffixWriter(string.Empty, blanks, zeros);
+                suffixWriter = new DenominatorSuffixWriter(string.Empty, blanks, zeros, false);
             }
 
             var suffixStart = fraction.Length;
@@ -944,7 +958,7 @@ namespace ExcelNumberFormat
             var firstBlank = fraction.Denominator.IndexOf("?");
 
             // Excel blanks a hidden fraction and the literals before it when a ? ends the integer part, is in the numerator or starts the denominator
-            if (fraction.IntegerPart.FindLast(Token.IsPlaceholder) == "?" || fraction.Numerator.Contains("?") || firstBlank == 0)
+            if (fraction.IntegerPart.FindLast(Token.IsPlaceholder) == "?" || fraction.HasSpaceInNumerator || firstBlank == 0)
                 return literalsLength + length;
 
             // Otherwise it blanks from the first ? on. Before that ?, the denominator 1 printed only a zero for each 0.

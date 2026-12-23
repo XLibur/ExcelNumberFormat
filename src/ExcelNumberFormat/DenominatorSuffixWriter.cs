@@ -27,8 +27,10 @@ namespace ExcelNumberFormat
         /// <param name="digits">The digits of the denominator that a constant had no room for</param>
         /// <param name="unused">The number of constant digits, or of ?, that the denominator did not use</param>
         /// <param name="zeros">The number of ? in the denominator that printed a zero</param>
-        public DenominatorSuffixWriter(string digits, int unused, int zeros)
+        /// <param name="afterPoint">Whether there is a decimal point before the slash</param>
+        public DenominatorSuffixWriter(string digits, int unused, int zeros, bool afterPoint)
         {
+            this.afterPoint = afterPoint;
             this.digits = digits;
             this.unused = unused;
             balance = digits.Length + zeros;
@@ -85,7 +87,7 @@ namespace ExcelNumberFormat
             var firstQuestionMark = tokens.IndexOf("?");
             var end = tokens.GetRange(0, firstQuestionMark < 0 ? tokens.Count : firstQuestionMark).FindLastIndex(Token.IsPlaceholder) + 1;
             var dropped = new StringBuilder();
-            new DenominatorSuffixWriter(string.Empty, 0, 0).Format(tokens.GetRange(0, end), dropped);
+            new DenominatorSuffixWriter(string.Empty, 0, 0, false).Format(tokens.GetRange(0, end), dropped);
             return dropped.Length;
         }
 
@@ -126,6 +128,11 @@ namespace ExcelNumberFormat
             else if (afterPoint)
             {
                 balance += balance < 0 ? 1 : -1;
+                if (nextDigit < digits.Length)
+                {
+                    result.Append(digits[nextDigit++]);
+                    return;
+                }
             }
             else
             {

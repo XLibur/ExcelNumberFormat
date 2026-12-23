@@ -240,7 +240,7 @@ namespace ExcelNumberFormat
                 if (type == SectionType.Date)
                     dateTokens = DateToken.Create(generalTextDateDuration, out dateContainsAmPm);
             }
-            else if (hasPlaceholders && FractionSection.TryParse(tokens, out fraction))
+            else if (tokens.Contains("/") && FractionSection.TryParse(tokens, out fraction))
             {
                 type = SectionType.Fraction;
             }

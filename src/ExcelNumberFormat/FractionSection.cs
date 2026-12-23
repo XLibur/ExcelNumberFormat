@@ -22,6 +22,27 @@ namespace ExcelNumberFormat
 
         public List<string> Numerator { get; set; }
 
+        /// <summary>
+        /// The rest of the numerator, from the decimal point on, if the format has no placeholder for the numerator before that point, as in "./8".
+        /// <see cref="Numerator"/> ends with a 0 for it then. Otherwise this is null.
+        /// </summary>
+        public List<string> AfterImpliedNumerator { get; set; }
+
+        /// <summary>
+        /// Whether there is a decimal point before the slash. A digit of the denominator that a constant has no room for is then a decimal of the text after it.
+        /// </summary>
+        public bool HasDecimalPoint { get; set; }
+
+        /// <summary>
+        /// Whether the format has a 0 in the numerator, which keeps a zero fraction visible.
+        /// </summary>
+        public bool HasZeroInNumerator { get; set; }
+
+        /// <summary>
+        /// Whether the format has a ? in the numerator, which pads the unused digits and a hidden fraction with spaces.
+        /// </summary>
+        public bool HasSpaceInNumerator { get; set; }
+
         public List<string> DenominatorPrefix { get; set; }
 
         public List<string> Denominator { get; set; }
@@ -71,8 +92,6 @@ namespace ExcelNumberFormat
             PrintCommasAfterLiterals(numeratorParts, "");
             PrintCommasAfterLiterals(denominatorParts, "/");
 
-            GetNumerator(numeratorParts, out var integerPart, out var integerSuffix, out var numeratorPart);
-
             if (!TryGetDenominator(denominatorParts, out var denominatorPrefix, out var denominatorPart, out var denominatorConstant, out var denominatorValue, out var denominatorSuffix, out var fractionSuffix))
             {
                 format = null;
@@ -81,10 +100,6 @@ namespace ExcelNumberFormat
 
             format = new FractionSection()
             {
-                IntegerPart = integerPart,
-                IntegerSuffix = integerSuffix,
-                ThousandSeparator = integerPart != null && Parser.HasThousandSeparator(integerPart),
-                Numerator = numeratorPart,
                 DenominatorPrefix = denominatorPrefix,
                 Denominator = denominatorPart,
                 DenominatorConstant = denominatorConstant,
@@ -94,6 +109,7 @@ namespace ExcelNumberFormat
                 Scale = GetScale(tokens)
             };
 
+            GetNumerator(numeratorParts, format);
             return true;
         }
 
@@ -206,52 +222,45 @@ namespace ExcelNumberFormat
             }
         }
 
-        static void GetNumerator(List<string> tokens, out List<string> integerPart, out List<string> integerSuffix, out List<string> numeratorPart)
+        /// <summary>
+        /// Splits the tokens before the slash. The numerator is in the last run of digits and placeholders, and starts at its first placeholder.
+        /// A run of only digits 1 to 9, as in "# 1/?", prints instead of the numerator.
+        /// Excel's rule, found by testing Excel 16: a numerator always ends at the first decimal point. If there is no placeholder for it there, Excel adds one,
+        /// and any placeholders after the point have no digits to show.
+        /// </summary>
+        static void GetNumerator(List<string> tokens, FractionSection format)
         {
-            var hasPlaceholder = false;
-            var hasSpace = false;
-            var hasIntegerPart = false;
-            var numeratorIndex = -1;
-            var integerEndIndex = -1;
-            var index = tokens.Count - 1;
-            while (index >= 0)
-            {
-                var token = tokens[index];
-                if (Token.IsPlaceholder(token))
-                {
-                    hasPlaceholder = true;
+            var end = tokens.FindLastIndex(Token.IsNumberPart);
+            var start = tokens.FindLastIndex(end, token => !Token.IsNumberPart(token) && token != ",") + 1;
+            var firstPlaceholder = tokens.FindIndex(start, Token.IsPlaceholder);
+            var point = tokens.IndexOf(".");
+            format.HasDecimalPoint = point >= 0;
+            var isImplied = point >= 0 && (firstPlaceholder < 0 || firstPlaceholder > point);
+            if (isImplied)
+                start = point;
+            else if (firstPlaceholder >= 0)
+                start = firstPlaceholder;
 
-                    if (hasSpace)
-                    {
-                        hasIntegerPart = true;
-                        integerEndIndex = index + 1;
-                        break;
-                    }
-                }
-                else
-                {
-                    if (hasPlaceholder && !hasSpace)
-                    {
-                        // First time we get here marks the end of the integer part
-                        hasSpace = true;
-                        numeratorIndex = index + 1;
-                    }
-                }
-                index--;
+            var integerEnd = tokens.GetRange(0, start).FindLastIndex(Token.IsPlaceholder) + 1;
+            if (integerEnd > 0)
+            {
+                format.IntegerPart = tokens.GetRange(0, integerEnd);
+                format.IntegerSuffix = tokens.GetRange(integerEnd, start - integerEnd);
+                format.ThousandSeparator = Parser.HasThousandSeparator(format.IntegerPart);
+                tokens = tokens.GetRange(start, tokens.Count - start);
             }
 
-            if (hasIntegerPart)
+            format.HasZeroInNumerator = tokens.Contains("0");
+            format.HasSpaceInNumerator = tokens.Contains("?");
+            if (isImplied)
             {
-                integerPart = tokens.GetRange(0, integerEndIndex);
-                integerSuffix = tokens.GetRange(integerEndIndex, numeratorIndex - integerEndIndex);
-                numeratorPart = tokens.GetRange(numeratorIndex, tokens.Count - numeratorIndex);
+                point = tokens.IndexOf(".");
+                format.AfterImpliedNumerator = tokens.GetRange(point, tokens.Count - point);
+                tokens = tokens.GetRange(0, point);
+                tokens.Add("0");
             }
-            else
-            {
-                integerPart = null;
-                integerSuffix = null;
-                numeratorPart = tokens;
-            }
+
+            format.Numerator = tokens;
         }
 
         static bool TryGetDenominator(List<string> tokens, out List<string> denominatorPrefix, out List<string> denominatorPart, out int denominatorConstant, out uint denominatorValue, out List<string> denominatorSuffix, out List<string> fractionSuffix)
