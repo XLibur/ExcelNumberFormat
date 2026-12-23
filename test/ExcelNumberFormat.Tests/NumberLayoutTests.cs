@@ -247,5 +247,78 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // A color or a condition also ends a run of commas. Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(408, "0:,[Red],", "408:,,")]
+        [Arguments(408, "0:,,[Red],,", "408:,,")]
+        [Arguments(408, "0:,[Red],[DBNum1],", "408:,,,")]
+        [Arguments(408, "0:,[>1],", "408:,,")]
+        [Arguments(408, "0x,[Red],", "408x,,")]
+        [Arguments(408, "x,[Red],0", "x,,408")]
+        [Arguments(408, ",[Red],0", ",,408")]
+        [Arguments(408, "General,[Red],", "408,,")]
+        [Arguments(408, "0%,[Red],", "40800%,,")]
+        [Arguments(408, "0E+0x,[Red],", "4E+2x,,")]
+        [Arguments(408, "#/#x,[Red],", "408/1x,,")]
+        [Arguments(408, "0:.,[Red],", "408:.,,")]
+        [Arguments(408, "yyyy,[Red],", "1901,,")]
+        [Arguments(408, "[h],[Red],", "9792,,")]
+        [Arguments(408, "0AM/PM,[Red],", "408AM,,")]
+        [Arguments(408, "0,[Red],", "0")]
+        [Arguments(408, "0:[Red],,", "408:,")]
+        [Arguments(408, "s.0,[Red],", "0.0,,")]
+        [Arguments(1234567.891, "# #x,[Red],#/#", "123456 7x,,8/9")]
+        public async Task RepeatedComma(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments("abc", "@,[Red],", "abc,,")]
+        public async Task RepeatedCommaAfterText(string value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // A fill character has no text, as in Excel's TEXT function. Expected values were recorded with TEXT in Excel 16
+        [Test]
+        [Arguments(408.25, "0*x", "408")]
+        [Arguments(-5, "0*x", "-5")]
+        [Arguments(-5, "*x0", "-5")]
+        [Arguments(408.25, "0* ", "408")]
+        [Arguments(408.25, "0** ", "408 ")]
+        [Arguments(408.25, "0*xx", "408x")]
+        [Arguments(408.25, "*x", "")]
+        [Arguments(408.25, "0*;", "408")]
+        [Arguments(408.25, "0*x.0", "408.3")]
+        [Arguments(1234567, "#,*x##0", "1234567")]
+        [Arguments(408.25, "0x,*y,", "408x,,")]
+        [Arguments(408.25, "0:*x:", "408::")]
+        [Arguments(408.25, "General*x", "408.25")]
+        [Arguments(408.25, "yyyy* mm", "190102")]
+        [Arguments(408.25, "[h]*x", "9798")]
+        [Arguments(408.25, "0*xAM/PM", "408AM")]
+        [Arguments(408.25, "0.0*xE+0", "4.1E+2")]
+        [Arguments(408.25, "#*x?/?", "4081/4")]
+        [Arguments(-5, "#*x?/?", "-5   ")]
+        [Arguments(408.25, "_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \"-\"??_);_(@_)", " 408.25 ")]
+        [Arguments(-5, "_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \"-\"??_);_(@_)", " (5.00)")]
+        [Arguments(0, "_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \"-\"??_);_(@_)", " -   ")]
+        [Arguments(1234567, "_-\\$* #,##0.0_ ;_-\\$* \\-#,##0.0\\ ;_-\\$* \"-\"?_ ;_-@_ ", " $1,234,567.0 ")]
+        public async Task FillCharacter(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Expected values were recorded with TEXT in Excel 16
+        [Test]
+        [Arguments("abc", "*x@*y", "abc")]
+        [Arguments("abc", "0;-0;*x;*x@", "abc")]
+        public async Task FillCharacterAroundText(string value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }

@@ -984,5 +984,57 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // A later number replaces the constant, and the numerator for it must also fit in 16 bits. Excel shows ##### otherwise, the library the plain number. Recorded with Excel 16
+        [Test]
+        [Arguments(1234.5678, "#/12 \"q\"50", "1234.5678")]
+        [Arguments(-1234.5678, "#/12 \"q\"50", "-1234.5678")]
+        [Arguments(408.4912697, "#/12 \"q\"50", "20425/12 q50")]
+        [Arguments(655.34, "?/12 50", "32767/12 50")]
+        [Arguments(655.35, "?/12 50", "655.35")]
+        [Arguments(655.34, "?/12 05", "3277/1  05")]
+        [Arguments(32767, "?/12 05", "32767")]
+        [Arguments(327.67, "?/12 0 100", "32767/12 00 100")]
+        [Arguments(327.68, "?/12 0 100", "327.68")]
+        [Arguments(32767, "?/12 0 1", "32767/1  0 1")]
+        [Arguments(32768, "?/12 0 1", "32768")]
+        [Arguments(32768, "?/1 0", "32768/1 0")]
+        [Arguments(1234.5678, "./12 50", "1234.5678")]
+        public async Task NumeratorOver16BitsWithReplacedConstant(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // With a decimal point before the slash, the denominator starts at its first placeholder, as decimals do. Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(0, "./0#x#", "0./1x0")]
+        [Arguments(0.5, "./0#x#", "1./2x0")]
+        [Arguments(0.04, "./0#x#", "1./25x")]
+        [Arguments(3, "# #./? #", "3      ")]
+        [Arguments(0.5, "# #./? #", "1./2 ")]
+        [Arguments(0.5, "./0#", "1./2")]
+        [Arguments(3, "./#0", "3./10")]
+        [Arguments(3, "./00", "3./10")]
+        [Arguments(0.3, "./00", "3./10")]
+        [Arguments(3, "./#?", "3./1 ")]
+        [Arguments(0.5, "./#?#", "1./2 0")]
+        [Arguments(0.5, "./00#", "1./200")]
+        [Arguments(0.04, "./00#", "1./25")]
+        [Arguments(0.5, "./??", "1./2 ")]
+        [Arguments(0.5, "./0#x?", "1./2x0")]
+        [Arguments(0.04, "./00x#", "1./25x")]
+        [Arguments(0.5, "./00x#", "1./20x0")]
+        [Arguments(0.5, "./#x#", "1./2x")]
+        [Arguments(0.5, "./#x#?", "1./2x0")]
+        [Arguments(0.5, "./??#x?", "1./2 0x ")]
+        [Arguments(0.3, "./#?x??", "3./10x  ")]
+        [Arguments(0.123, "./##0#x00?", "123./1000x000")]
+        [Arguments(0.3, "./##0#x00?", "3./1000x000")]
+        [Arguments(3, "# #./#?", "3 ")]
+        [Arguments(-0.04, "# #./#?", "-1./25")]
+        public async Task DenominatorAfterDecimalPoint(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }

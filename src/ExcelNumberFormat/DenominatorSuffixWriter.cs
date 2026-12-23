@@ -24,6 +24,12 @@ namespace ExcelNumberFormat
 
         private bool afterPoint;
 
+        private readonly bool hasPointBeforeSlash;
+
+        // With a decimal point before the slash, the zeros that a 0 printed without a digit to show. Each one makes a later # or ? print a zero.
+        // With the point after the slash instead, Excel makes up for at most one, which the balance tracks.
+        private int extraZeros;
+
         /// <param name="digits">The digits of the denominator that a constant had no room for</param>
         /// <param name="unused">The number of constant digits, or of ?, that the denominator did not use</param>
         /// <param name="zeros">The number of ? in the denominator that printed a zero</param>
@@ -31,6 +37,7 @@ namespace ExcelNumberFormat
         public DenominatorSuffixWriter(string digits, int unused, int zeros, bool afterPoint)
         {
             this.afterPoint = afterPoint;
+            hasPointBeforeSlash = afterPoint;
             this.digits = digits;
             this.unused = unused;
             balance = digits.Length + zeros;
@@ -57,7 +64,7 @@ namespace ExcelNumberFormat
 
                 if (token == "?" || (token == "#" && afterPoint))
                 {
-                    if (balance == unused)
+                    if (balance == unused && extraZeros == 0)
                         blankToken = token;
                     else if (blankToken != token)
                         blankToken = null;
@@ -115,6 +122,11 @@ namespace ExcelNumberFormat
                 balance--;
                 result.Append(digits[nextDigit++]);
             }
+            else if (extraZeros > 0)
+            {
+                extraZeros--;
+                result.Append('0');
+            }
             else
             {
                 balance++;
@@ -131,6 +143,10 @@ namespace ExcelNumberFormat
                 unused--;
                 if (!afterPoint)
                     balance--;
+            }
+            else if (hasPointBeforeSlash && balance == 0)
+            {
+                extraZeros++;
             }
             else if (afterPoint)
             {

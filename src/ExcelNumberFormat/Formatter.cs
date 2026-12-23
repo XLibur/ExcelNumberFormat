@@ -893,8 +893,7 @@ namespace ExcelNumberFormat
                 var rr = Math.Round(ScaleUpByEpsilon(value) * denominator, MidpointRounding.AwayFromZero);
 
                 // Excel keeps this numerator in 16 bits too, before any carry, and shows ##### when it does not fit. The library shows the plain value.
-                // A placeholder after the constant, as in "?/1 0", makes Excel approximate instead, which has no such limit.
-                if (rr > short.MaxValue && format.Fraction.DenominatorSuffix == null)
+                if (rr > short.MaxValue)
                     return null;
 
                 // Without an integer part the fraction stays improper (7/4). With one, a carry (3/3) goes to the integer part.
@@ -1010,6 +1009,11 @@ namespace ExcelNumberFormat
                     suffixWriter = new DenominatorSuffixWriter(string.Empty, 0, 0, false);
                 }
             }
+            else if (format.Fraction.HasDecimalPoint)
+            {
+                FormatDenominatorAfterPoint(denominatorString, format.Fraction.Denominator, fraction, out var unused);
+                suffixWriter = new DenominatorSuffixWriter(string.Empty, unused, 0, true);
+            }
             else
             {
                 FormatDenominator(denominatorString, format.Fraction.Denominator, fraction, out var blanks, out var zeros);
@@ -1059,11 +1063,21 @@ namespace ExcelNumberFormat
             if (fraction.IntegerPart.FindLast(Token.IsPlaceholder) == "?" || fraction.HasSpaceInNumerator || firstBlank == 0)
                 return literalsLength + length;
 
-            // Otherwise it blanks from the first ? on. Before that ?, the denominator 1 printed only a zero for each 0.
+            // Otherwise it blanks from the first ? on. Before that ?, the denominator 1 printed only a zero for each 0, or its own digits after a decimal point.
             if (firstBlank > 0)
-                return length - denominatorStart - GetZeroCount(fraction.Denominator.GetRange(0, firstBlank));
+            {
+                var beforeBlank = fraction.Denominator.GetRange(0, firstBlank);
+                return length - denominatorStart - (fraction.HasDecimalPoint ? GetLengthAfterPoint(beforeBlank) : GetZeroCount(beforeBlank));
+            }
 
             return length - hiddenEnd;
+        }
+
+        static int GetLengthAfterPoint(List<string> placeholders)
+        {
+            var text = new StringBuilder();
+            FormatDenominatorAfterPoint("1", placeholders, text, out _);
+            return text.Length;
         }
 
         static int FormatFractionSuffix(List<string> tokens, DenominatorSuffixWriter suffixWriter, StringBuilder result)
@@ -1191,6 +1205,49 @@ namespace ExcelNumberFormat
             }
         }
 
+        /// <summary>
+        /// Prints a denominator when there is a decimal point before the slash. Its digits start at the first placeholder then, as decimals do.
+        /// Excel's rule for the placeholders left over, found by testing Excel 16: a 0 prints a zero, and a # or ? prints nothing or a space.
+        /// But a # or ? after a different placeholder without a digit makes up for that one with a zero: 1 with 00# is 100, with #?# it is "1 0".
+        /// </summary>
+        /// <param name="digits">The digits of the denominator</param>
+        /// <param name="placeholders">The placeholders of the denominator</param>
+        /// <param name="result">Receives the text</param>
+        /// <param name="unused">The number of placeholders without a digit that nothing made up for</param>
+        static void FormatDenominatorAfterPoint(string digits, List<string> placeholders, StringBuilder result, out int unused)
+        {
+            result.Append(digits);
+
+            // Above 0 for zeros, below 0 for blanks
+            var balance = 0;
+            string blankToken = null;
+            for (var i = digits.Length; i < placeholders.Count; i++)
+            {
+                var token = placeholders[i];
+                if (token == "0")
+                {
+                    result.Append('0');
+                    balance++;
+                    blankToken = null;
+                }
+                else if (balance == 0 || blankToken == token)
+                {
+                    if (token == "?")
+                        result.Append(' ');
+                    balance--;
+                    blankToken = token;
+                }
+                else
+                {
+                    result.Append('0');
+                    balance -= Math.Sign(balance);
+                    blankToken = null;
+                }
+            }
+
+            unused = Math.Abs(balance);
+        }
+
         static void FormatPlaceholder(string token, char c, bool significant, StringBuilder result)
         {
             if (token == "0")
@@ -1254,7 +1311,7 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// The text a literal token prints: commas are skipped, quotes and escapes are removed.
+        /// The text a literal token prints: commas are skipped, fill characters too, and quotes and escapes are removed.
         /// </summary>
         internal static string GetLiteral(string token)
         {
@@ -1263,9 +1320,14 @@ namespace ExcelNumberFormat
                 return string.Empty; // skip commas
             }
 
-            if (token.Length == 2 && (token[0] == '*' || token[0] == '\\'))
+            // A * repeats the next character to fill the width of a cell. Text has no width, and Excel's TEXT function leaves the character out.
+            if (token.Length == 2 && token[0] == '*')
             {
-                // TODO: * = repeat to fill cell
+                return string.Empty;
+            }
+
+            if (token.Length == 2 && token[0] == '\\')
+            {
                 return token[1].ToString();
             }
 
