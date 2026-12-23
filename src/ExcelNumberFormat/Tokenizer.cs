@@ -145,6 +145,15 @@ namespace ExcelNumberFormat
             return true;
         }
 
+        /// <summary>
+        /// Whether a string starts at an offset from the current position, in any case.
+        /// </summary>
+        public bool PeekString(string s, int offset)
+        {
+            var start = formatStringPosition + offset;
+            return string.Compare(formatString, start, s, 0, s.Length, StringComparison.OrdinalIgnoreCase) == 0;
+        }
+
         public bool ReadEnclosed(char open, char close)
         {
             if (Peek() == open)

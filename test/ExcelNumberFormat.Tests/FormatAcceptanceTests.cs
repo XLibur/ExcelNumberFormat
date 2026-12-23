@@ -189,6 +189,143 @@ namespace ExcelNumberFormat.Tests
 
         // Recorded with Excel 16
         [Test]
+        [Arguments("#/#*", false)]
+        [Arguments("0*", false)]
+        [Arguments("0_", false)]
+        [Arguments("0\\", false)]
+        [Arguments("*", false)]
+        [Arguments("\"a\"*", false)]
+        [Arguments("@*", false)]
+        [Arguments("h*", false)]
+        [Arguments("General*", false)]
+        [Arguments("0E+0*", false)]
+        [Arguments("0;0_", false)]
+        [Arguments("[Red]*", false)]
+        [Arguments("0**", true)]
+        [Arguments("0\\\\", true)]
+        [Arguments("0*_", true)]
+        [Arguments("#/#*;", true)]
+        [Arguments("0*;0", true)]
+        public async Task EscapeWithoutCharacter(string format, bool isValid)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
+
+        // Recorded with an Australian Excel 16, which spells these as [Colour5]. A file always has [Color5]
+        [Test]
+        [Arguments("[Color5][Color6]0", false)]
+        [Arguments("[Color5][Red]0", false)]
+        [Arguments("[Red][Color5]0", false)]
+        [Arguments("[Color5][Color6]h", false)]
+        [Arguments("0[Color5]0[Color6]", false)]
+        [Arguments("[Color0]0", false)]
+        [Arguments("[Color57]0", false)]
+        [Arguments("[Color100]0", false)]
+        [Arguments("[Color 99999999999]0", false)]
+        [Arguments("[Color]0", false)]
+        [Arguments("[Color-1]0", false)]
+        [Arguments("[Color57]h", false)]
+        [Arguments("[Color5]0", true)]
+        [Arguments("[color5]0", true)]
+        [Arguments("[Color 5]0", true)]
+        [Arguments("[Color01]0", true)]
+        [Arguments("[Color56]0", true)]
+        [Arguments("[Color5x]0", true)]
+        [Arguments("[Color5]0;[Color6]-0", true)]
+        [Arguments("[Color5][>5]0", true)]
+        public async Task NumberedColors(string format, bool isValid)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
+
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(408.4912697209919, "0°", "408°")]
+        [Arguments(-1.3, "0.0°C", "-1.3°C")]
+        [Arguments(408.4912697209919, "#/#中", "817/2中")]
+        [Arguments(408.4912697209919, "0E+0°", "4E+2°")]
+        [Arguments(408.4912697209919, "0E+°0", "4E°+2")]
+        [Arguments(408.4912697209919, "0.0°0", "408.4°9")]
+        [Arguments(408.4912697209919, "#,##0°,", "408°,")]
+        [Arguments(-1.3, "°", "-°")]
+        [Arguments(-1.3, "General°", "-1.3°")]
+        [Arguments(408.4912697209919, "h°mm", "11°47")]
+        [Arguments(408.4912697209919, "mm:ss.0秒", "47:25.7秒")]
+        [Arguments(408.4912697209919, "[h]時mm分", "9803時47分")]
+        [Arguments(408.4912697209919, "yyyy年m月d日", "1901年2月11日")]
+        [Arguments(408.4912697209919, "AM/PM°", "AM°")]
+        [Arguments(408.4912697209919, "0ß", "408ß")]
+        [Arguments(408.4912697209919, "0å", "408å")]
+        [Arguments(408.4912697209919, "0😀", "408😀")]
+        [Arguments(408.4912697209919, "0１", "408１")]
+        [Arguments(408.4912697209919, "0Ｄ", "408Ｄ")]
+        [Arguments(408.4912697209919, "0．0", "40．8")]
+        [Arguments(408.4912697209919, "0％", "408％")]
+        [Arguments(408.4912697209919, "￥0", "￥408")]
+        [Arguments(408.4912697209919, "0ſ", "408ſ")]
+        [Arguments(408.4912697209919, "hſ", "11ſ")]
+        [Arguments(408.4912697209919, "0ﬁ", "408ﬁ")]
+        [Arguments(408.4912697209919, "#°#/8", "408°4/8")]
+        [Arguments(408.4912697209919, "#/8°0", "2150944277/8265582°0")]
+        [Arguments(408.4912697209919, "# ?/12°5", "408 2/1 °5")]
+        [Arguments(-1.3, "中;文", "文")]
+        public async Task NonAsciiLiterals(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel takes these for a code letter, a digit or a separator. Recorded with Excel 16
+        [Test]
+        [Arguments("0é", false)]
+        [Arguments("é", false)]
+        [Arguments("È", false)]
+        [Arguments("ñ", false)]
+        [Arguments("Ñ", false)]
+        [Arguments("ℕ", false)]
+        [Arguments("ⓔ", false)]
+        [Arguments("ḇ", false)]
+        [Arguments("ɘ", false)]
+        [Arguments("yyyy年0", false)]
+        [Arguments("0\\é", true)]
+        [Arguments("0\"é\"", true)]
+        [Arguments("\"é\"0", true)]
+        public async Task NonAsciiCodes(string format, bool isValid)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments("aaa0", false)]
+        [Arguments("aaa%", false)]
+        [Arguments("aaa @", false)]
+        [Arguments("aaa:0", false)]
+        [Arguments("aaaE", false)]
+        [Arguments("aaa", true)]
+        public async Task WeekdayNextToNumber(string format, bool isValid)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments(":0", false)]
+        [Arguments(":0/", false)]
+        [Arguments(":/:0", false)]
+        [Arguments("0:E+/", false)]
+        [Arguments("0/:", false)]
+        [Arguments("0:/@", false)]
+        [Arguments("0:/h", false)]
+        [Arguments("0:General", false)]
+        [Arguments("0:/", true)]
+        [Arguments("0:/;@", true)]
+        public async Task NumberAfterColon(string format, bool isValid)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
+
+        // Recorded with Excel 16
+        [Test]
         [Arguments("[$-409][$-409]0")]
         [Arguments("[$-409]0[$-809]")]
         [Arguments("[$a]0[$b]")]
@@ -492,6 +629,18 @@ namespace ExcelNumberFormat.Tests
         public async Task DatesThatExcelAccepts(string format)
         {
             await Assert.That(new NumberFormat(format).IsValid).IsTrue();
+        }
+
+        // Recorded with Excel 16. A lowercase e is the year, but an uppercase E with a sign is an exponent.
+        [Test]
+        [Arguments("E+y", false)]
+        [Arguments("hE+", false)]
+        [Arguments("E+aaa", false)]
+        [Arguments("AAAx:E+", false)]
+        [Arguments("aaa e+", true)]
+        public async Task ExponentInDate(string format, bool isValid)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
         }
     }
 }

@@ -10,7 +10,7 @@ namespace ExcelNumberFormat
         private const int JapaneseLcid = 0x411;
 
         /// <summary>
-        /// The most characters Excel shows for a number. A longer text is ##### in the cell.
+        /// The most characters Excel can show for a number. It shows ##### for a longer text.
         /// </summary>
         private const int MaxTextLength = 255;
 
@@ -109,7 +109,7 @@ namespace ExcelNumberFormat
             if (node.Type == SectionType.Duration)
             {
                 var timeSpan = value.Kind == FormatValueKind.TimeSpan ? value.TimeSpan : DaysToTimeSpan(value.Number, digits);
-                return FormatTimeSpan(timeSpan, node.GeneralTextDateDurationParts, culture);
+                return FormatTimeSpan(timeSpan, node, culture, isDate1904);
             }
 
             if (!ExcelDateTime.TryConvert(value, isDate1904, culture, out var excelDateTime))
@@ -301,8 +301,13 @@ namespace ExcelNumberFormat
             return StringBuilderCache.GetStringAndRelease(result);
         }
 
-        private static string FormatTimeSpan(TimeSpan timeSpan, List<string> tokens, CultureInfo culture)
+        private static string FormatTimeSpan(TimeSpan timeSpan, Section node, CultureInfo culture, bool isDate1904)
         {
+            var tokens = node.GeneralTextDateDurationParts;
+
+            // Day 0 is a Saturday, or a Friday in the 1904 date system
+            var dayOfWeek = (DayOfWeek)((timeSpan.Days + (isDate1904 ? 5 : 6)) % 7);
+
             // NOTE/TODO: assumes there is exactly one [hh], [mm] or [ss] using the integer part of TimeSpan.TotalXXX when formatting.
             // The timeSpan input is then truncated to the remainder fraction, which is used to format mm and/or ss.
             var result = StringBuilderCache.Acquire();
@@ -344,6 +349,10 @@ namespace ExcelNumberFormat
                 }
                 else if (Token.IsSubSecond(token)) {
                     AppendSubSeconds(result, timeSpan.Milliseconds, token.Length - 1);
+                }
+                else if (Token.IsWeekday(token))
+                {
+                    AppendWeekday(result, dayOfWeek, token.Length, node.Lcid, culture);
                 }
                 else
                 {
@@ -407,6 +416,10 @@ namespace ExcelNumberFormat
                             AppendPadded(result, date.Day, token.Digits);
                         }
 
+                        break;
+
+                    case DateTokenKind.Weekday:
+                        AppendWeekday(result, date.DayOfWeek, token.Digits, lcid, culture);
                         break;
 
                     case DateTokenKind.Hour:
@@ -478,6 +491,15 @@ namespace ExcelNumberFormat
             }
 
             return StringBuilderCache.GetStringAndRelease(result);
+        }
+
+        /// <summary>
+        /// Appends the weekday of "aaa" or "aaaa". Unlike the names of ddd and dddd here, it follows the locale in a [$-XXX] code, as in Japanese dates.
+        /// </summary>
+        private static void AppendWeekday(StringBuilder result, DayOfWeek dayOfWeek, int digits, int lcid, CultureInfo culture)
+        {
+            var names = ((lcid != 0 ? GetLcidCulture(lcid) : null) ?? culture).DateTimeFormat;
+            result.Append(digits == 3 ? names.GetAbbreviatedDayName(dayOfWeek) : names.GetDayName(dayOfWeek));
         }
 
         /// <summary>
@@ -562,7 +584,8 @@ namespace ExcelNumberFormat
 
             var result = StringBuilderCache.Acquire();
             FormatNumber(valueString, sign, format.BeforeDecimal, format.DecimalSeparator, format.AfterDecimal, format.ThousandSeparator, culture, result);
-            return StringBuilderCache.GetStringAndRelease(result);
+            var text = StringBuilderCache.GetStringAndRelease(result);
+            return text.Length > MaxTextLength ? null : text;
         }
 
         /// <summary>
@@ -912,8 +935,7 @@ namespace ExcelNumberFormat
             }
 
             // Don't hide fraction if at least one zero in the numerator format
-            var numeratorZeros = GetZeroCount(format.Fraction.Numerator);
-            var hideFraction = (format.Fraction.IntegerPart != null && numerator == 0 && numeratorZeros == 0);
+            var hideFraction = (format.Fraction.IntegerPart != null && numerator == 0 && !format.Fraction.HasZeroInNumerator);
 
             var result = StringBuilderCache.Acquire();
 
@@ -933,9 +955,16 @@ namespace ExcelNumberFormat
                 FormatThousands(SignificantDigits.FromDouble(whole).ToWhole(), format.Fraction.ThousandSeparator, significantZero, format.Fraction.IntegerPart, culture, result);
 
                 // After an integer part that shows no 0, Excel keeps the literals if the last integer placeholder is 0. It blanks them if that is ? or the numerator starts with ?, and drops them otherwise.
+                // It cannot show the value then if it added the numerator's placeholder. With a numerator of only digits, it keeps the literals.
                 integerSuffix = GetLiterals(format.Fraction.IntegerSuffix);
-                if (!significantZero && integral == 0 && lastPlaceholder != "0")
+                if (!significantZero && integral == 0 && lastPlaceholder != "0" && firstNumeratorPlaceholder != null)
                 {
+                    if (format.Fraction.AfterImpliedNumerator != null)
+                    {
+                        StringBuilderCache.GetStringAndRelease(result);
+                        return null;
+                    }
+
                     var blank = lastPlaceholder == "?" || firstNumeratorPlaceholder == "?";
                     integerSuffix = blank ? new string(' ', integerSuffix.Length) : string.Empty;
                 }
@@ -946,7 +975,12 @@ namespace ExcelNumberFormat
 
             var fraction = new StringBuilder();
 
-            FormatThousands(numeratorString, false, true, format.Fraction.Numerator, culture, fraction);
+            if (format.Fraction.Numerator.Exists(Token.IsPlaceholder))
+                FormatThousands(numeratorString, false, true, format.Fraction.Numerator, culture, fraction);
+            else
+                fraction.Append(GetLiterals(format.Fraction.Numerator));
+
+            FormatFractionSuffix(format.Fraction.AfterImpliedNumerator, new DenominatorSuffixWriter(string.Empty, 0, 0, false), fraction);
 
             fraction.Append("/");
 
@@ -955,44 +989,55 @@ namespace ExcelNumberFormat
 
             var denominatorStart = fraction.Length;
             DenominatorSuffixWriter suffixWriter;
+            var padded = format.Fraction.IntegerPart?.FindLast(Token.IsPlaceholder) == "?" || format.Fraction.HasSpaceInNumerator;
             if (format.Fraction.DenominatorConstant != 0)
             {
                 // Excel shows one digit of the constant as written for each digit of the denominator it used.
-                // A ? that ends the integer part or is in the numerator pads the unused digits with spaces; without one, extra denominator digits follow.
+                // A ? that ends the integer part or is in the numerator pads the unused digits with spaces. Without one, extra denominator digits follow, unless there is a decimal point before the slash.
                 var constantString = string.Concat(format.Fraction.Denominator);
                 var shown = Math.Min(denominatorString.Length, constantString.Length);
                 fraction.Append(constantString, 0, shown);
-                if (format.Fraction.IntegerPart?.FindLast(Token.IsPlaceholder) == "?" || format.Fraction.Numerator.Contains("?"))
-                {
+                if (padded)
                     fraction.Append(' ', constantString.Length - shown);
-                    suffixWriter = new DenominatorSuffixWriter(denominatorString.Substring(shown), constantString.Length - shown, 0);
+
+                if (padded || format.Fraction.HasDecimalPoint)
+                {
+                    suffixWriter = new DenominatorSuffixWriter(denominatorString.Substring(shown), constantString.Length - shown, 0, format.Fraction.HasDecimalPoint);
                 }
                 else
                 {
                     fraction.Append(denominatorString, shown, denominatorString.Length - shown);
-                    suffixWriter = new DenominatorSuffixWriter(string.Empty, 0, 0);
+                    suffixWriter = new DenominatorSuffixWriter(string.Empty, 0, 0, false);
                 }
             }
             else
             {
                 FormatDenominator(denominatorString, format.Fraction.Denominator, fraction, out var blanks, out var zeros);
-                suffixWriter = new DenominatorSuffixWriter(string.Empty, blanks, zeros);
+                suffixWriter = new DenominatorSuffixWriter(string.Empty, blanks, zeros, false);
             }
 
-            var suffixStart = fraction.Length;
-            FormatFractionSuffix(format.Fraction.DenominatorSuffix, suffixWriter, fraction);
+            var hiddenEnd = FormatFractionSuffix(format.Fraction.DenominatorSuffix, suffixWriter, fraction);
 
             // Excel cannot show more than 255 characters, and counts a hidden fraction in full
             var fullLength = result.Length + integerSuffix.Length + fraction.Length;
 
             if (hideFraction)
-                result.Append(' ', GetHiddenWidth(format.Fraction, integerSuffix.Length, fraction.Length, denominatorStart, suffixStart));
+                result.Append(' ', GetHiddenWidth(format.Fraction, integerSuffix.Length, fraction.Length, denominatorStart, hiddenEnd));
             else
                 result.Append(integerSuffix).Append(fraction);
 
             var fractionSuffixStart = result.Length;
-            FormatFractionSuffix(format.Fraction.FractionSuffix, suffixWriter, result);
+            hiddenEnd = FormatFractionSuffix(format.Fraction.FractionSuffix, suffixWriter, result);
             fullLength += result.Length - fractionSuffixStart;
+
+            if (hideFraction)
+            {
+                // Without a ? to pad it, a hidden fraction leaves no spaces
+                var hiddenLength = hiddenEnd - fractionSuffixStart;
+                result.Remove(fractionSuffixStart, hiddenLength);
+                if (padded)
+                    result.Insert(fractionSuffixStart, " ", hiddenLength);
+            }
 
             var text = StringBuilderCache.GetStringAndRelease(result);
             return fullLength > MaxTextLength ? null : text;
@@ -1005,29 +1050,25 @@ namespace ExcelNumberFormat
         /// <param name="literalsLength">The length of the literals before the fraction</param>
         /// <param name="length">The length of the fraction as it would print, up to the last placeholder of the section</param>
         /// <param name="denominatorStart">Where the denominator starts in the fraction</param>
-        /// <param name="suffixStart">Where the denominator suffix starts in the fraction</param>
-        static int GetHiddenWidth(FractionSection fraction, int literalsLength, int length, int denominatorStart, int suffixStart)
+        /// <param name="hiddenEnd">Where the text ends that the fraction drops when no ? pads it</param>
+        static int GetHiddenWidth(FractionSection fraction, int literalsLength, int length, int denominatorStart, int hiddenEnd)
         {
             var firstBlank = fraction.Denominator.IndexOf("?");
 
             // Excel blanks a hidden fraction and the literals before it when a ? ends the integer part, is in the numerator or starts the denominator
-            if (fraction.IntegerPart.FindLast(Token.IsPlaceholder) == "?" || fraction.Numerator.Contains("?") || firstBlank == 0)
+            if (fraction.IntegerPart.FindLast(Token.IsPlaceholder) == "?" || fraction.HasSpaceInNumerator || firstBlank == 0)
                 return literalsLength + length;
 
             // Otherwise it blanks from the first ? on. Before that ?, the denominator 1 printed only a zero for each 0.
             if (firstBlank > 0)
                 return length - denominatorStart - GetZeroCount(fraction.Denominator.GetRange(0, firstBlank));
 
-            if (fraction.DenominatorSuffix == null)
-                return 0;
-
-            return length - suffixStart - DenominatorSuffixWriter.GetDroppedLength(fraction.DenominatorSuffix);
+            return length - hiddenEnd;
         }
 
-        static void FormatFractionSuffix(List<string> tokens, DenominatorSuffixWriter suffixWriter, StringBuilder result)
+        static int FormatFractionSuffix(List<string> tokens, DenominatorSuffixWriter suffixWriter, StringBuilder result)
         {
-            if (tokens != null)
-                suffixWriter.Format(tokens, result);
+            return tokens == null ? result.Length : suffixWriter.Format(tokens, result);
         }
 
         /// <summary>

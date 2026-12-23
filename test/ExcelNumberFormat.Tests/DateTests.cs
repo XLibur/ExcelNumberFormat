@@ -280,6 +280,70 @@ namespace ExcelNumberFormat.Tests
             await Test(30000.5, "[s]", "2592043200");
         }
 
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(408.4912697209919, "aaa", "Mon")]
+        [Arguments(408.4912697209919, "aaaa", "Monday")]
+        [Arguments(408.4912697209919, "aaaaaaaa", "Monday")]
+        [Arguments(45001.7, "AAA", "Thu")]
+        [Arguments(45001.7, "AAAA", "Thursday")]
+        [Arguments(0, "aaa", "Sat")]
+        [Arguments(1, "aaa", "Sun")]
+        [Arguments(7.5, "aaaa", "Saturday")]
+        [Arguments(408.4912697209919, "aaaA", "MonA")]
+        [Arguments(408.4912697209919, "aaaAA", "MonAA")]
+        [Arguments(408.4912697209919, "aaaAAA", "Monday")]
+        [Arguments(408.4912697209919, "aaaaAAA", "Monday")]
+        [Arguments(408.4912697209919, "aaa\"\"aaa", "MonMon")]
+        [Arguments(408.4912697209919, "aa", "aa")]
+        [Arguments(408.4912697209919, "aAa", "aAa")]
+        [Arguments(1234.5678, "aaam/pm", "aaPM")]
+        [Arguments(1234.5678, "aaaam/pm", "MonPM")]
+        [Arguments(1234.5678, "aaa/p", "aap")]
+        [Arguments(1234.5678, "aaaa/p", "Monp")]
+        [Arguments(1234.5678, "aaaA/P", "MonP")]
+        [Arguments(1234.5678, "aaaaAM/PM", "MondayPM")]
+        [Arguments(45001.7, "yyyy/m/d(aaa)", "2023/3/16(Thu)")]
+        [Arguments(408.4912697209919, "xaaa", "xMon")]
+        [Arguments(408.4912697209919, "aaax", "Monx")]
+        [Arguments(408.4912697209919, "aaa,,d", "Mon,11")]
+        [Arguments(408.4912697209919, "ss.0 aaa", "25.7 Mon")]
+        [Arguments(408.4912697209919, "aaa.00", "Mon.70")]
+        [Arguments(45001.7, "m aaa s", "3 Thu 0")]
+        [Arguments(408.4912697209919, "[$-411]aaa", "月")]
+        [Arguments(45001.7, "[$-411]aaaa", "木曜日")]
+        [Arguments(45001.7, "[$-407]aaaa", "Donnerstag")]
+        [Arguments(45001.7, "[$-412]aaa", "목")]
+        public async Task WeekdayOfA(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(408.4912697209919, "[h]:mm aaa", "9803:47 Mon")]
+        [Arguments(0, "[h] aaaa", "0 Saturday")]
+        [Arguments(60, "[h] aaaa", "1440 Wednesday")]
+        [Arguments(45001.7, "[mm] aaa", "64802448 Thu")]
+        [Arguments(7, "[s] aaa", "604800 Sat")]
+        [Arguments(408.4912697209919, "[$-411][h] aaaa", "9803 月曜日")]
+        public async Task WeekdayOfAInDuration(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Expected values were recorded with Excel 16, in a workbook with the 1904 date system
+        [Test]
+        [Arguments(0, "yyyy aaa", "1904 Fri")]
+        [Arguments(0, "[h] aaa", "0 Fri")]
+        [Arguments(1.5, "[h] aaaa", "36 Saturday")]
+        [Arguments(408.25, "aaaa", "Sunday")]
+        [Arguments(408.25, "[h]:mm aaa", "9798:00 Sun")]
+        public async Task WeekdayOfAIn1904(double value, string format, string expected)
+        {
+            await Test(value, format, expected, isDate1904: true);
+        }
+
         // Recorded with Excel 16. An elapsed time alone has no upper limit, and shows 15 significant digits.
         [Test]
         [Arguments(12345678.0, "[h]\\%", "296296272%")]

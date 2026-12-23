@@ -7,6 +7,7 @@ namespace ExcelNumberFormat
     {
         /// <summary>
         /// Excel prints these characters as they are, without quotes or an escape. The letters B, D, E, G, H, M, N, S and Y are not here because they are codes.
+        /// The letter A is one only in a run of three or more, which the tokenizer reads first.
         /// </summary>
         public static readonly SearchValues<char> BareLiterals = SearchValues.Create("'<=>]^`|~ACFIJKLOPQRTUVWXZacfijklopqrtuvwxz");
 
@@ -70,8 +71,16 @@ namespace ExcelNumberFormat
                 case ' ':
                     return true;
                 default:
-                    return IsBareLiteral(token);
+                    return IsBareLiteral(token) || IsNonAsciiLiteral(token[0]);
             }
+        }
+
+        /// <summary>
+        /// Excel prints most characters outside ASCII without quotes, such as ° and 中.
+        /// </summary>
+        public static bool IsNonAsciiLiteral(char c)
+        {
+            return c >= 128 && !NonAsciiCodes.Contains(c);
         }
 
         public static bool IsBareLiteral(string token)
@@ -132,7 +141,7 @@ namespace ExcelNumberFormat
                 case 'g':
                     return !IsGeneral(token);
                 case 'a':
-                    return IsAmPm(token);
+                    return IsAmPm(token) || IsWeekday(token);
                 case '[':
                     return IsDurationPart(token);
                 default:
@@ -144,6 +153,14 @@ namespace ExcelNumberFormat
         {
             return string.Equals(token, "am/pm", StringComparison.OrdinalIgnoreCase) ||
                    string.Equals(token, "a/p", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// The weekday, as in "aaa" or "AAAA". The tokenizer reads fewer than three A as literals.
+        /// </summary>
+        public static bool IsWeekday(string token)
+        {
+            return token.Length >= 3 && (token[0] == 'a' || token[0] == 'A') && token[1] == token[0];
         }
 
         public static bool IsDurationPart(string token)

@@ -152,7 +152,7 @@ namespace ExcelNumberFormat
                     break;
                 }
 
-                // Excel prints a run of colons as one
+                // A run of colons prints one, but a color or condition in between ends the run
                 var isRepeatedColon = token == ":" && previous == ":";
                 previous = token;
                 if (isRepeatedColon)
@@ -319,7 +319,7 @@ namespace ExcelNumberFormat
         internal static bool TryParseNumber(List<string> tokens, Section section)
         {
             var hasPlaceholders = tokens.Exists(Token.IsPlaceholder);
-            if (hasPlaceholders && FractionSection.TryParse(tokens, out var fraction))
+            if (tokens.Contains("/") && FractionSection.TryParse(tokens, out var fraction))
             {
                 section.Type = SectionType.Fraction;
                 section.Fraction = fraction;
@@ -495,7 +495,7 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// After a colon or an AM/PM, Excel takes a . or / as text, and rejects a digit or an exponent.
+        /// After a colon or an AM/PM, Excel takes a . or / or , as text, and rejects a digit or an exponent. A run of commas prints one.
         /// A % still scales the number.
         /// </summary>
         private static bool TryQuoteAfterNumber(List<string> tokens, out List<string> result)
@@ -512,7 +512,10 @@ namespace ExcelNumberFormat
                 if (Token.IsPlaceholderOrDigit(token) || Token.IsExponent(token))
                     return false;
 
-                result.Add(token == ":" || token == "." || token == "/" ? "\"" + token + "\"" : token);
+                if (token == "," && tokens[i - 1] == ",")
+                    continue;
+
+                result.Add(token == ":" || token == "." || token == "/" || token == "," ? "\"" + token + "\"" : token);
             }
 
             return true;
@@ -600,7 +603,9 @@ namespace ExcelNumberFormat
                 reader.ReadOneOrMore('g') ||
                 reader.ReadOneOrMore('G') ||
                 reader.ReadOneOrMore('e') ||
-                (!IsWeekday(reader) && reader.ReadOneOf(Token.BareLiterals)))
+                ReadWeekday(reader) ||
+                reader.ReadOneOf(Token.BareLiterals) ||
+                ReadNonAsciiLiteral(reader))
             {
                 syntaxError = false;
                 var length = reader.Position - offset;
@@ -612,17 +617,49 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Excel reads three or more A in one case as the weekday, which the library does not support. Other runs, such as "aa" and "aAa", are literals.
+        /// Excel reads three or more A in one case as the weekday. Other runs, such as "aa" and "aAa", are literals.
+        /// Two weekdays in a row, as in "aaaAAA", are one.
         /// </summary>
-        private static bool IsWeekday(Tokenizer reader)
+        private static bool ReadWeekday(Tokenizer reader)
+        {
+            var start = reader.Position;
+            int length;
+            while ((length = GetWeekdayLength(reader)) >= 3)
+                reader.Advance(length);
+
+            return reader.Position > start;
+        }
+
+        /// <summary>
+        /// The number of A in a row, less the one that starts an "am/pm" or "a/p".
+        /// </summary>
+        private static int GetWeekdayLength(Tokenizer reader)
         {
             var c = reader.Peek();
-            return (c == 'a' || c == 'A') && reader.Peek(1) == c && reader.Peek(2) == c;
+            if (c != 'a' && c != 'A')
+                return 0;
+
+            var length = 1;
+            while (reader.Peek(length) == c)
+                length++;
+
+            return reader.PeekString("am/pm", length - 1) || reader.PeekString("a/p", length - 1) ? length - 1 : length;
+        }
+
+        private static bool ReadNonAsciiLiteral(Tokenizer reader)
+        {
+            var c = reader.Peek();
+            if (c < 0 || !Token.IsNonAsciiLiteral((char)c))
+                return false;
+
+            reader.Advance();
+            return true;
         }
 
         private static bool ReadLiteral(Tokenizer reader)
         {
-            if (reader.Peek() == '\\' || reader.Peek() == '*' || reader.Peek() == '_')
+            // Excel rejects an escape at the end of the format, with no character after it
+            if ((reader.Peek() == '\\' || reader.Peek() == '*' || reader.Peek() == '_') && reader.Peek(1) >= 0)
             {
                 reader.Advance(2);
                 return true;
@@ -746,6 +783,7 @@ namespace ExcelNumberFormat
 
         private static bool TryParseColor(string token, out Color color)
         {
+            // As Excel does, ignore any text after the color
             var tokenizer = new Tokenizer(token);
             if (
                 tokenizer.ReadString("black", true) ||
@@ -756,7 +794,7 @@ namespace ExcelNumberFormat
                 tokenizer.ReadString("red", true) ||
                 tokenizer.ReadString("white", true) ||
                 tokenizer.ReadString("yellow", true) ||
-                ReadColorNumber(tokenizer))
+                ReadNumberedColor(tokenizer))
             {
                 color = new Color()
                 {
@@ -770,17 +808,14 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Color1 to Color56. This is the spelling in the file format. An English (Australia) Excel 16 takes only "Colour".
+        /// Reads [Color1] to [Color56], the spelling in the file format. An English (Australia) Excel 16 takes only "Colour". Excel allows spaces and zeros before the number.
         /// </summary>
-        private static bool ReadColorNumber(Tokenizer tokenizer)
+        private static bool ReadNumberedColor(Tokenizer tokenizer)
         {
             if (!tokenizer.ReadString("color", true) && !tokenizer.ReadString("colour", true))
                 return false;
 
-            while (tokenizer.ReadString(" "))
-            {
-            }
-
+            tokenizer.ReadOneOrMore(' ');
             var start = tokenizer.Position;
             while (tokenizer.ReadOneOf(Digits))
             {

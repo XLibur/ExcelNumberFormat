@@ -1,4 +1,5 @@
-﻿using System.Threading.Tasks;
+﻿using System.Globalization;
+using System.Threading.Tasks;
 using static ExcelNumberFormat.Tests.FormatHelper;
 
 namespace ExcelNumberFormat.Tests
@@ -170,6 +171,79 @@ namespace ExcelNumberFormat.Tests
         [Arguments(1234.5678, "0,0E+0\"a\"000", "1,235E+0,a000")]
         [Arguments(1234.5678, "0.0E+00,0", "1.2E+003")]
         public async Task ExponentialPower(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(408.4912697209919, "0:/", "408:/")]
+        [Arguments(-1.3, "0:/", "-1:/")]
+        [Arguments(408.4912697209919, "0:", "408:")]
+        [Arguments(408.4912697209919, "0::/", "408:/")]
+        [Arguments(408.4912697209919, "0::x::", "408:x:")]
+        [Arguments(408.4912697209919, "0:/:", "408:/:")]
+        [Arguments(408.4912697209919, "0:x/x", "408:x/x")]
+        [Arguments(408.4912697209919, "0:%/", "40849:%/")]
+        [Arguments(1234.5678, "0,:/", "1:/")]
+        [Arguments(408.4912697209919, "0:./", "408:./")]
+        [Arguments(408.4912697209919, "0:..", "408:..")]
+        [Arguments(408.4912697209919, "0:,,/", "408:,/")]
+        [Arguments(408.4912697209919, "0:,.,", "408:,.,")]
+        [Arguments(408.4912697209919, "0:.,", "408:.,")]
+        [Arguments(1234.5678, "0.0:/", "1234.6:/")]
+        [Arguments(1234.5678, ".0:/", "1234.6:/")]
+        [Arguments(1234.5678, "#,##0.00 :/", "1,234.57 :/")]
+        [Arguments(408.4912697209919, "0:\"0\"/", "408:0/")]
+        [Arguments(408.4912697209919, "0:[Red]/", "408:/")]
+        [Arguments(408.4912697209919, "0E+0:/", "4E+2:/")]
+        [Arguments(-1.3, "0:/;0:-/", "1:-/")]
+        [Arguments(408.4912697209919, "#/#::", "817/2:")]
+        [Arguments(408.4912697209919, "#/#:.,/", "817/2:.,/")]
+        [Arguments(0.3, "?/8:%/", "240/8:%/")]
+        [Arguments(408.4912697209919, "General::", "408.4912697:")]
+        [Arguments(408.4912697209919, ":::/", ":/")]
+        [Arguments(408.4912697209919, "x::", "x:")]
+        public async Task TextAfterColon(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel cannot show more than 255 characters, and the library shows the plain number then. The limits were recorded with Excel 16
+        [Test]
+        [Arguments(1E+254, "0", 255)]
+        [Arguments(-1E+253, "0", 255)]
+        [Arguments(1E+249, "0.0000", 255)]
+        [Arguments(1E+251, "0%", 255)]
+        [Arguments(1E+257, "0,", 255)]
+        [Arguments(1E+191, "#,##0", 255)]
+        [Arguments(1E+253, "0_x", 255)]
+        [Arguments(1E+255, "0", 6)]
+        [Arguments(-1E+254, "0", 7)]
+        [Arguments(1E+249, "0.00000", 6)]
+        [Arguments(1E+252, "0%", 6)]
+        [Arguments(1E+258, "0,", 6)]
+        [Arguments(1E+192, "#,##0", 6)]
+        [Arguments(1E+254, "0_x", 6)]
+        [Arguments(1E+300, "0;0;0", 6)]
+        public async Task NumberOver255Characters(double value, string format, int length)
+        {
+            var text = Format(value, format, CultureInfo.InvariantCulture);
+            await Assert.That(text.Length).IsEqualTo(length);
+            if (length < 255)
+                await Assert.That(text).IsEqualTo(value.ToString("R", CultureInfo.InvariantCulture));
+        }
+
+        // A color or a condition ends a run of colons. Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(408.4912697209919, "h::mm", "11:47")]
+        [Arguments(408.4912697209919, "h:[Red]:mm", "11::47")]
+        [Arguments(408.4912697209919, "[h]::mm", "9803:47")]
+        [Arguments(408.4912697209919, "0:[Red]:", "408::")]
+        [Arguments(408.4912697209919, "0::[>1]:", "408::")]
+        [Arguments(408.4912697209919, "#/#:[Red]:/", "817/2::/")]
+        [Arguments(408.4912697209919, "0[Red]:::", "408:")]
+        public async Task RepeatedColon(double value, string format, string expected)
         {
             await Test(value, format, expected);
         }
