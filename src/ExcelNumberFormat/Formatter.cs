@@ -17,7 +17,7 @@ namespace ExcelNumberFormat
         /// <summary>
         /// The most characters Excel can show for a number. It shows ##### for a longer text.
         /// </summary>
-        private const int MaxTextLength = 255;
+        public const int MaxTextLength = 255;
 
         private const double SecondsPerDay = 86400;
 
@@ -62,15 +62,12 @@ namespace ExcelNumberFormat
                         return value.IsNegative && !node.HidesSign ? "-" + literal : literal;
                     }
 
-                    if (!value.IsNegative)
-                        return FormatGeneralText(value.ToString(culture), node.GeneralTextDateDurationParts);
-
                     // The minus sign goes before the whole section, its literals included: -5 with "a"General is -a5
-                    var general = FormatGeneralText(value.Negate().ToString(culture), node.GeneralTextDateDurationParts);
-                    if (node.HidesSign)
-                        return general;
-                    var sign = value.Kind == FormatValueKind.TimeSpan ? "-" : NumberFormatInfo.GetInstance(culture).NegativeSign;
-                    return sign + general;
+                    var general = FormatGeneralText(GetGeneralText(value.IsNegative ? value.Negate() : value, node, culture), node.GeneralTextDateDurationParts);
+                    if (value.IsNegative && !node.HidesSign)
+                        general = (value.Kind == FormatValueKind.TimeSpan ? "-" : NumberFormatInfo.GetInstance(culture).NegativeSign) + general;
+
+                    return value.Kind == FormatValueKind.Number && general.Length > MaxTextLength ? null : general;
 
                 case SectionType.Exponential:
                     return FormatExponential(ToDoubleHidingSign(value, node, culture), node, culture);
@@ -144,6 +141,16 @@ namespace ExcelNumberFormat
 
             var days = value.Kind == FormatValueKind.DateTime ? value.DateTime.TimeOfDay.TotalDays : value.Number;
             return FormatDate(excelDateTime, node, culture, days, days, digits);
+        }
+
+        static string GetGeneralText(FormatValue value, Section node, CultureInfo culture)
+        {
+            return value.Kind == FormatValueKind.Number ? FormatGeneralNumber(value.Number, node, culture) : value.ToString(culture);
+        }
+
+        static string FormatGeneralNumber(double value, Section node, CultureInfo culture)
+        {
+            return node.HasNumeralShape ? GeneralNumber.FormatLong(value, culture) : GeneralNumber.Format(value, culture);
         }
 
         static FormatValue ToDays(FormatValue value)
@@ -424,7 +431,7 @@ namespace ExcelNumberFormat
                         break;
 
                     case DateTokenKind.General:
-                        result.Append(GeneralNumber.Format(date != null ? GetRestOfDate(days, fractionDigits) : days, culture));
+                        result.Append(FormatGeneralNumber(date != null ? GetRestOfDate(days, fractionDigits) : days, node, culture));
                         break;
 
                     case DateTokenKind.DateSeparator:

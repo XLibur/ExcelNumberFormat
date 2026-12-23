@@ -33,6 +33,11 @@ namespace ExcelNumberFormat
         /// </summary>
         public int Lcid { get; set; }
 
+        /// <summary>
+        /// Whether the section has a numeral shape such as [DBNum1]. General then shows up to 15 digits and no exponent. The digits themselves stay 0 to 9.
+        /// </summary>
+        public bool HasNumeralShape { get; set; }
+
         public List<string> GeneralTextDateDurationParts { get; set; }
 
         /// <summary>

@@ -292,10 +292,6 @@ namespace ExcelNumberFormat
                 if (bracketKinds == BracketKinds.None)
                     return endedWithSeparator ? CreateEmptySection(index) : null;
 
-                // A lone numeral shape such as [DBNum1] leaves the number as it is, because Excel then shows up to 15 digits and no exponent
-                if (index == 0 && !endedWithSeparator && (bracketKinds & BracketKinds.NumeralShape) != 0)
-                    return null;
-
                 // A section of only a color, condition or the like, as in "[Red];0", shows the value as General
                 tokens.Add("General");
             }
@@ -354,7 +350,8 @@ namespace ExcelNumberFormat
                 SectionIndex = index,
                 Color = color,
                 Condition = condition,
-                Lcid = lcid
+                Lcid = lcid,
+                HasNumeralShape = (bracketKinds & BracketKinds.NumeralShape) != 0
             };
 
             if (hasDateParts)

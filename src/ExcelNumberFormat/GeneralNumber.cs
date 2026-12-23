@@ -43,9 +43,32 @@ namespace ExcelNumberFormat
             }
 
             var (sd, se) = Round(digits, exponent, scientificDigits);
-            var mantissa = sd.Length > 1 ? sd.Substring(0, 1) + info.NumberDecimalSeparator + sd.Substring(1) : sd;
-            var exponentSign = se < 0 ? info.NegativeSign : info.PositiveSign;
-            return sign + mantissa + "E" + exponentSign + Math.Abs(se).ToString("00", CultureInfo.InvariantCulture);
+            return sign + Scientific(Fixed(sd, 0), se, info);
+        }
+
+        /// <summary>
+        /// A number as General shows it with a numeral shape such as [DBNum1]: 15 significant digits, with an exponent only if the text gets too long without one.
+        /// </summary>
+        public static string FormatLong(double value, CultureInfo culture)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value))
+                return Format(value, culture);
+
+            var info = NumberFormatInfo.GetInstance(culture);
+            var number = SignificantDigits.FromDouble(value);
+            var text = number.ToShortest();
+            if (text.Length > Formatter.MaxTextLength)
+                text = Scientific(number.Scale(-number.Exponent).ToShortest(), number.Exponent, info);
+            else
+                text = text.Replace(".", info.NumberDecimalSeparator);
+
+            return value < 0 ? info.NegativeSign + text : text;
+        }
+
+        private static string Scientific(string mantissa, int exponent, NumberFormatInfo info)
+        {
+            var sign = exponent < 0 ? info.NegativeSign : info.PositiveSign;
+            return mantissa.Replace(".", info.NumberDecimalSeparator) + "E" + sign + Math.Abs(exponent).ToString("00", CultureInfo.InvariantCulture);
         }
 
         /// <summary>

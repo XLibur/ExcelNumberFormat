@@ -77,6 +77,14 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
+        /// Prints all digits up to the last one that is not 0, without an exponent.
+        /// </summary>
+        public string ToShortest()
+        {
+            return ToFixed(Math.Max(0, digits.AsSpan().TrimEnd('0').Length - 1 - Exponent));
+        }
+
+        /// <summary>
         /// Prints the part before the decimal point, without rounding.
         /// </summary>
         public string ToWhole()
