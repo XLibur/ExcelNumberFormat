@@ -330,7 +330,12 @@ namespace ExcelNumberFormat
         /// </summary>
         internal static double GetPercentMultiplier(List<string> tokens)
         {
-            return Math.Pow(100, tokens.FindAll(token => token == "%").Count);
+            return Math.Pow(100, GetPercentCount(tokens));
+        }
+
+        internal static int GetPercentCount(List<string> tokens)
+        {
+            return tokens.FindAll(token => token == "%").Count;
         }
 
         private static void ParseMilliseconds(List<string> tokens, out List<string> result)

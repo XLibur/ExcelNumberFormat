@@ -6,9 +6,10 @@ namespace ExcelNumberFormat
     {
         public bool ThousandSeparator { get; set; }
 
-        public double ThousandDivisor { get; set; }
-
-        public double PercentMultiplier { get; set; }
+        /// <summary>
+        /// The power of ten that the % and comma tokens scale the value by.
+        /// </summary>
+        public int PowerOfTen { get; set; }
 
         public List<string> BeforeDecimal { get; set; }
 
@@ -20,15 +21,12 @@ namespace ExcelNumberFormat
         {
             if (Parser.ParseNumberTokens(tokens, 0, out var beforeDecimal, out var decimalSeparator, out var afterDecimal) == tokens.Count)
             {
-                var divisor = GetTrailingCommasDivisor(tokens);
-
                 format = new DecimalSection()
                 {
                     BeforeDecimal = beforeDecimal,
                     DecimalSeparator = decimalSeparator,
                     AfterDecimal = afterDecimal,
-                    PercentMultiplier = Parser.GetPercentMultiplier(tokens),
-                    ThousandDivisor = divisor,
+                    PowerOfTen = 2 * Parser.GetPercentCount(tokens) - 3 * GetTrailingCommaCount(tokens),
                     ThousandSeparator = beforeDecimal != null && Parser.HasThousandSeparator(beforeDecimal)
                 };
 
@@ -39,14 +37,15 @@ namespace ExcelNumberFormat
             return false;
         }
 
-        static double GetTrailingCommasDivisor(List<string> tokens)
+        static int GetTrailingCommaCount(List<string> tokens)
         {
             // Each comma right after the last placeholder or digit divides the result by 1000
-            var divisor = 1.0;
-            for (var i = tokens.FindLastIndex(Token.IsPlaceholderOrDigit) + 1; i > 0 && i < tokens.Count && tokens[i] == ","; i++)
-                divisor *= 1000.0;
+            var last = tokens.FindLastIndex(Token.IsPlaceholderOrDigit);
+            var end = last + 1;
+            while (last >= 0 && end < tokens.Count && tokens[end] == ",")
+                end++;
 
-            return divisor;
+            return end - last - 1;
         }
     }
 }
