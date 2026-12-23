@@ -1,0 +1,175 @@
+﻿using System.Threading.Tasks;
+using static ExcelNumberFormat.Tests.FormatHelper;
+
+namespace ExcelNumberFormat.Tests
+{
+    public class NumberLayoutTests
+    {
+        // Recorded with Excel 16. A comma that does not come right after a placeholder, a digit or the decimal point is printed, once for a run of them.
+        [Test]
+        [Arguments(100, "0%,", "10000%,")]
+        [Arguments(1234.5678, "0\"a\",", "1235a,")]
+        [Arguments(1234.5678, "0\"a\",,", "1235a,")]
+        [Arguments(1234567, "#\"a\",##0", "1234a,567")]
+        [Arguments(5, "?\"a\",???", " a,  5")]
+        [Arguments(1234.5678, "?\"a\",?\"b\",???", " a,1b,235")]
+        [Arguments(5, "?,\"a\",???", " a,  5")]
+        [Arguments(1234.5678, ",???", ",1235")]
+        [Arguments(1234.5678, ",,0", ",1235")]
+        [Arguments(1234567, ",#,##0", ",1,234,567")]
+        [Arguments(-1234567.891, ",0", "-,1234568")]
+        [Arguments(1234.5678, ",\"a\"0", ",a1235")]
+        [Arguments(1234.5678, "0-,.0", "1234-,.6")]
+        [Arguments(1234.5678, "?[$-409],???", "1,235")]
+        [Arguments(5, "?[$-409],???", " ,  5")]
+        [Arguments(1234.5678, "0[$€-409],", "1235€,")]
+        [Arguments(1234567, "0.0\"a\",0", "1234567.0a,0")]
+        [Arguments(1234.5678, "1\"a\",0", "1a,1235")]
+        [Arguments(5, ",", ",")]
+        [Arguments(-12, "\"a\",,", "-a,")]
+        [Arguments(1234.5678, "\"a\",\"b\"", "a,b")]
+        [Arguments(1234.5678, "General,", "1234.5678,")]
+        [Arguments(-0.3, "General,\"a\"", "-0.3,a")]
+        [Arguments(1234.5678, "\"a\",General", "a,1234.5678")]
+        [Arguments(1234.5678, "[h],", "29629,")]
+        [Arguments(9.96, "[h]\"a\",", "239a,")]
+        [Arguments(1234.5678, "#,##0_),", "1,235 ,")]
+        [Arguments(-0.3, "#,##0_);(#,##0),", "(0),")]
+        public async Task CommaAfterALiteralIsPrinted(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Recorded with Excel 16. A comma scales right before the decimal point, unless a literal and more digits follow, and after the last digit or decimal point.
+        [Test]
+        [Arguments(1234.5678, "????,.0", "   1.2")]
+        [Arguments(1234567, "0,.0", "1234.6")]
+        [Arguments(1234567, "#,##0,.0", "1,234.6")]
+        [Arguments(1234567, "0,,.0", "1.2")]
+        [Arguments(1234567, "0,.0,", "1.2")]
+        [Arguments(1234.5678, ".,", "1.")]
+        [Arguments(1234567, "0.,,", "1.")]
+        [Arguments(1234.5678, "0\"a\".,", "1a.")]
+        [Arguments(1234.5678, "0,.\"a\"", "1.a")]
+        [Arguments(1234.5678, "0,.0,0", "1.23")]
+        [Arguments(1234.5678, "0.0,.0", "1.2.3")]
+        [Arguments(1234.5678, "0,\"a\".", "1235a.")]
+        [Arguments(1234.5678, "0,\"a\".0", "1234a.6")]
+        [Arguments(1234.5678, "0,.0\"a\"0", "1234.5a7")]
+        [Arguments(1234.5678, "0,.%0", "123456.%8")]
+        [Arguments(1234.5678, "0,.\"a\"0", "1234.a6")]
+        [Arguments(1234.5678, "0,,.0\"a\"0,", "1.2a3")]
+        [Arguments(1234.5678, "0.,0", "1234.6")]
+        [Arguments(1234.5678, "0.0,0", "1234.57")]
+        [Arguments(1234567, "0,\"a\"0", "123456a7")]
+        public async Task CommaScales(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Recorded with Excel 16. The digits of a whole part without placeholders go right before the decimal point.
+        [Test]
+        [Arguments(0.5, ".%", "50.%")]
+        [Arguments(5, ".", "5.")]
+        [Arguments(0, ".", ".")]
+        [Arguments(0.05, ".", ".")]
+        [Arguments(-1234567.891, ".", "-1234568.")]
+        [Arguments(0.05, ".0", ".1")]
+        [Arguments(0, ".0", ".0")]
+        [Arguments(0, ".#", ".")]
+        [Arguments(0, ".?", ". ")]
+        [Arguments(1234.5678, ".0#", "1234.57")]
+        [Arguments(5, "\"a\".", "a5.")]
+        [Arguments(0.5, "\"a\".0", "a.5")]
+        [Arguments(0, "%.0", "%.0")]
+        [Arguments(5, "1.", "15.")]
+        [Arguments(0.5, "1.0", "1.5")]
+        [Arguments(5, ".1", "5.1")]
+        [Arguments(1234.5678, "1,.0", "11.2")]
+        [Arguments(1234.5678, "..", "1235..")]
+        public async Task LeadingDecimalPoint(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Recorded with Excel 16. A format with digits 1 to 9 but no placeholder is a number too, so one that rounds to zero has no sign.
+        [Test]
+        [Arguments(1234.5678, "1", "1")]
+        [Arguments(-0.3, "1", "1")]
+        [Arguments(-0.3, "1%", "-1%")]
+        [Arguments(-12, "1", "-1")]
+        [Arguments(-12, "1,", "1")]
+        [Arguments(-0.3, "\"a\"", "-a")]
+        [Arguments(0.5, "1/2", "1/2")]
+        public async Task DigitsWithoutPlaceholder(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments(0, "##0.0E+0", "000.0E+0")]
+        [Arguments(0, "???.0E+0", "000.0E+0")]
+        [Arguments(0, "#E+0", "0E+0")]
+        [Arguments(0, "##\"a\"0.0E+0", "00a0.0E+0")]
+        [Arguments(0, "?,???E+00", "0,000E+00")]
+        [Arguments(5, "?,???E+00", "    5E+00")]
+        [Arguments(0.5, "?,???E+00", "5,000E-04")]
+        [Arguments(1234.5678, "#,##0.0E+0", "1,234.6E+0")]
+        [Arguments(0.5, "0,0E+0", "5,000E-4")]
+        [Arguments(0, "0,0E+0", "0,000E+0")]
+        [Arguments(1234567.891, "0000,000E+0", "1,234,568E+0")]
+        [Arguments(5, "0\"a\",000E+0", "0a,005E+0")]
+        [Arguments(1234.5678, "0\"a\",E+0", "1a,E+3")]
+        [Arguments(5, ",0E+0", ",5E+0")]
+        [Arguments(1234.5678, ".0E+0", ".1E+4")]
+        [Arguments(0, ".0E+0", ".0E+0")]
+        [Arguments(0.0099996, ".0E+0", ".1E-1")]
+        [Arguments(0.0099996, ".00E+0", ".10E-1")]
+        [Arguments(1234.5678, ".E+0", ".E+1")]
+        [Arguments(0.5, ".E+0", ".E+1")]
+        [Arguments(0, ".E+0", ".E+0")]
+        [Arguments(9.96, ".E+0", ".E+2")]
+        [Arguments(0.00098, ".E+00", ".E-02")]
+        [Arguments(1234.5678, "1.0E+0", "1.1E+4")]
+        [Arguments(1234.5678, "12E+0", "12E+1")]
+        [Arguments(9.96, "0.0E+0\"a\"", "1.0E+1a")]
+        public async Task ExponentialMantissa(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Recorded with Excel 16. The sign of the exponent goes right before its first digit, and the exponent has no decimals.
+        [Test]
+        [Arguments(1234.5678, "0E+\"a\"0", "1Ea+3")]
+        [Arguments(0.5, "0.0E+%0", "5.0E%-1")]
+        [Arguments(0.5, "0E+%0", "5E%-1")]
+        [Arguments(1234.5678, "0E+(0)", "1E(+3)")]
+        [Arguments(1234.5678, "0E+-0", "1E-+3")]
+        [Arguments(0.5, "0E-\"a\"0", "5Ea-1")]
+        [Arguments(1234.5678, "0E-\"a\"0", "1Ea3")]
+        [Arguments(1234.5678, "0E+\"a\"0\"b\"0", "1Ea+0b3")]
+        [Arguments(0, "0E+??", "0E+ 0")]
+        [Arguments(0, "0E+##", "0E+0")]
+        [Arguments(5, "0.0E+?", "5.0E+0")]
+        [Arguments(1234.5678, "0E+1", "1E+1")]
+        [Arguments(0.5, "0E+12", "5E-12")]
+        [Arguments(1234.5678, "0E+\"a\"1", "1Ea+1")]
+        [Arguments(0, "0E+#1", "0E+01")]
+        [Arguments(1234.5678, "0.0E+0.0", "1.2E+3.0")]
+        [Arguments(0.5, "0E+0.00", "5E-1.00")]
+        [Arguments(1234.5678, "0E+?.?", "1E+3. ")]
+        [Arguments(1234.5678, "0E+.", "1E+3.")]
+        [Arguments(1234.5678, "0E+1.", "1E+13.")]
+        [Arguments(1234.5678, "0E+0\"a\",", "1E+3a,")]
+        [Arguments(1234.5678, "0E+0\"a\",0", "1E+0a,3")]
+        [Arguments(1234.5678, "0E+,0", "1E,+3")]
+        [Arguments(1234.5678, "0E+0,\"a\"0", "1E+0a3")]
+        [Arguments(1234.5678, "0,0E+0\"a\"000", "1,235E+0,a000")]
+        [Arguments(1234.5678, "0.0E+00,0", "1.2E+003")]
+        public async Task ExponentialPower(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+    }
+}
