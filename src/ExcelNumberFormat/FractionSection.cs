@@ -105,20 +105,7 @@ namespace ExcelNumberFormat
         /// </summary>
         public static bool IsValid(List<string> tokens)
         {
-            // Everything from a colon on is literal text, unless a digit or an exponent follows
-            var colon = tokens.IndexOf(":");
-            if (colon >= 0)
-            {
-                if (tokens.FindIndex(colon, token => Token.IsPlaceholderOrDigit(token) || Token.IsExponent(token)) >= 0)
-                    return false;
-
-                tokens = tokens.GetRange(0, colon);
-            }
-
             var slash = tokens.IndexOf("/");
-            if (slash < 0)
-                return true;
-
             if (tokens.LastIndexOf("/") != slash || tokens.Exists(Token.IsExponent))
                 return false;
 

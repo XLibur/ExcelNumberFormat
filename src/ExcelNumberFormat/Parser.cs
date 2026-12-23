@@ -195,7 +195,7 @@ namespace ExcelNumberFormat
                 return null;
             }
 
-            if (!hasDateParts && tokens.Contains("/") && !FractionSection.IsValid(tokens))
+            if (!hasDateParts && (!TryQuoteAfterColon(tokens) || (tokens.Contains("/") && !FractionSection.IsValid(tokens))))
             {
                 syntaxError = true;
                 return null;
@@ -356,6 +356,34 @@ namespace ExcelNumberFormat
             }
 
             return index;
+        }
+
+        /// <summary>
+        /// Outside a date, Excel prints everything from a colon on, so quote the tokens that have a meaning before it. A run of colons prints one.
+        /// Only a % still scales the number. Excel rejects a digit, a placeholder or an exponent after a colon.
+        /// </summary>
+        private static bool TryQuoteAfterColon(List<string> tokens)
+        {
+            var colon = tokens.IndexOf(":");
+            if (colon < 0)
+                return true;
+
+            if (tokens.FindIndex(colon, token => Token.IsPlaceholderOrDigit(token) || Token.IsExponent(token)) >= 0)
+                return false;
+
+            var previous = "";
+            for (var i = colon; i < tokens.Count; i++)
+            {
+                var token = tokens[i];
+                if (token == previous && (token == ":" || token == ","))
+                    tokens.RemoveAt(i--);
+                else if (token == ":" || token == "/" || token == "." || token == ",")
+                    tokens[i] = "\"" + token + "\"";
+
+                previous = token;
+            }
+
+            return true;
         }
 
         /// <summary>
