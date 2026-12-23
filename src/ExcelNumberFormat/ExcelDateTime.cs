@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Globalization;
+using System.Text;
 
 namespace ExcelNumberFormat
 {
@@ -106,6 +107,63 @@ namespace ExcelNumberFormat
         public string ToString(string numberFormat, CultureInfo culture)
         {
             return AdjustedDateTime.ToString(numberFormat, culture);
+        }
+
+        /// <summary>
+        /// The date in the long date pattern of the culture. Before March 1900 .NET has another weekday than Excel, and for January 0 and February 29 another day.
+        /// </summary>
+        public string ToLongDateString(CultureInfo culture)
+        {
+            var pattern = culture.DateTimeFormat.LongDatePattern;
+            if (AdjustDaysPost == 0 && DayOfWeek == AdjustedDateTime.DayOfWeek)
+                return AdjustedDateTime.ToString(pattern, culture);
+
+            var result = new StringBuilder();
+            var quote = '\0';
+            for (var i = 0; i < pattern.Length; i++)
+            {
+                var c = pattern[i];
+                if (c == '\\' && i + 1 < pattern.Length)
+                {
+                    result.Append(c).Append(pattern[++i]);
+                    continue;
+                }
+
+                if (quote == '\0' && c == 'd')
+                {
+                    var length = 1;
+                    while (i + 1 < pattern.Length && pattern[i + 1] == 'd')
+                    {
+                        length++;
+                        i++;
+                    }
+
+                    // A d that is right stays, because .NET picks the form of the month name by it
+                    if (length < 3 && AdjustDaysPost == 0)
+                    {
+                        result.Append('d', length);
+                        continue;
+                    }
+
+                    var text = length == 1 ? Day.ToString(CultureInfo.InvariantCulture)
+                        : length == 2 ? Day.ToString("00", CultureInfo.InvariantCulture)
+                        : length == 3 ? culture.DateTimeFormat.GetAbbreviatedDayName(DayOfWeek)
+                        : culture.DateTimeFormat.GetDayName(DayOfWeek);
+                    foreach (var letter in text)
+                        result.Append('\\').Append(letter);
+
+                    continue;
+                }
+
+                if (quote == '\0' && (c == '\'' || c == '"'))
+                    quote = c;
+                else if (c == quote)
+                    quote = '\0';
+
+                result.Append(c);
+            }
+
+            return AdjustedDateTime.ToString(result.ToString(), culture);
         }
 
         public static bool TryConvert(FormatValue value, bool isDate1904, CultureInfo culture, out ExcelDateTime result)

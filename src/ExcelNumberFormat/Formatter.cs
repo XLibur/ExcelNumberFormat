@@ -107,7 +107,8 @@ namespace ExcelNumberFormat
             if (node.Type == SectionType.Duration && value.Kind == FormatValueKind.Number && IsElapsedTimeAlone(node.GeneralTextDateDurationParts))
                 return FormatElapsedTime(value.Number, node.GeneralTextDateDurationParts);
 
-            var digits = GetFractionDigits(node.GeneralTextDateDurationParts);
+            var isSystemFormat = node.Type == SectionType.Date && (node.Lcid == 0xF800 || node.Lcid == 0xF400);
+            var digits = isSystemFormat ? 0 : GetFractionDigits(node.GeneralTextDateDurationParts);
             value = RoundSeconds(value, digits);
             if (node.Type == SectionType.Duration)
             {
@@ -120,7 +121,7 @@ namespace ExcelNumberFormat
 
             // System long date/time: the rest of the format is ignored
             if (node.Lcid == 0xF800)
-                return excelDateTime.ToString(culture.DateTimeFormat.LongDatePattern, culture);
+                return excelDateTime.ToLongDateString(culture);
             if (node.Lcid == 0xF400)
                 return excelDateTime.ToString(culture.DateTimeFormat.LongTimePattern, culture);
 
