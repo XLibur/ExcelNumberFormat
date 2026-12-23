@@ -75,11 +75,11 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// Shows the number, and the AM or PM of the same value as a date.
-        /// Excel shows ##### for a value without a date, which a negative number is unless it rounds to a zero without a sign.
+        /// Excel shows ##### for a value without a date. In the 1900 date system that is any negative number, unless it rounds to a zero without a sign.
         /// </summary>
         static string FormatNumberWithAmPm(FormatValue value, Section node, CultureInfo culture, bool isDate1904)
         {
-            if (value.Kind != FormatValueKind.Number || (value.IsNegative && node.HidesSign))
+            if (value.Kind != FormatValueKind.Number || (value.IsNegative && node.HidesSign && !isDate1904))
                 return null;
 
             var magnitude = value.IsNegative ? value.Negate() : value;
@@ -88,15 +88,15 @@ namespace ExcelNumberFormat
 
             var tokens = Parser.ReplaceAmPm(node.NumberWithAmPm, token =>
                 FormatDate(date, DateToken.Create(new List<string>() { token }, out _), true, node.Lcid, culture));
-            var section = new Section();
+            var section = new Section() { HidesSign = node.HidesSign };
             Parser.TryParseNumber(tokens, section);
-            var text = Format(magnitude, section, culture, isDate1904);
-            // A section such as 1/8AM/PM is only text to the library, so it cannot tell if Excel rounds the value to zero
-            if (!value.IsNegative || section.Type == SectionType.Text)
+            var text = Format(value, section, culture, isDate1904);
+            if (!value.IsNegative || isDate1904)
                 return text;
 
-            var hasSign = Format(value, section, culture, isDate1904) != text;
-            return hasSign ? null : text;
+            // A section such as 1/8AM/PM is only text to the library, so it cannot tell if Excel rounds the value to zero
+            var unsigned = Format(magnitude, section, culture, isDate1904);
+            return text == unsigned || section.Type == SectionType.Text ? unsigned : null;
         }
 
         static string FormatDateOrDuration(FormatValue value, Section node, CultureInfo culture, bool isDate1904)

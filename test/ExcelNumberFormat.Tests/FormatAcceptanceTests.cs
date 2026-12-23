@@ -245,6 +245,8 @@ namespace ExcelNumberFormat.Tests
         [Test]
         [Arguments("@;0")]
         [Arguments("@;")]
+        [Arguments("@;[Red]")]
+        [Arguments("0;0;0;\"a\";[Red]")]
         [Arguments("@;@")]
         [Arguments("\"a\"@;\"b\"")]
         [Arguments("0;@;0")]
@@ -289,6 +291,7 @@ namespace ExcelNumberFormat.Tests
         [Arguments("0;0;0;General")]
         [Arguments("0;0;0;AM/PM")]
         [Arguments("0;0;0;[Red]")]
+        [Arguments("0;[Red]")]
         [Arguments("0;0;0;,")]
         [Arguments("0;0;0;:")]
         [Arguments("0;0;0;")]
@@ -392,6 +395,19 @@ namespace ExcelNumberFormat.Tests
         public async Task AmPmAfterNumber(double value, string format, string expected)
         {
             await Test(value, format, expected);
+        }
+
+        // Recorded with Excel 16 in a workbook with the 1904 date system
+        [Test]
+        [Arguments(-0.3, "0AM/PM", "0AM")]
+        [Arguments(-0.75, "0AM/PM", "-1PM")]
+        [Arguments(-1.25, "0;0AM/PM", "1AM")]
+        [Arguments(-0.5, "# ?/?AM/PM", "- 1/2PM")]
+        [Arguments(-0.75, "1/8AM/PM", "-1/8PM")]
+        [Arguments(2957003.5, "0AM/PM", "2957004PM")]
+        public async Task AmPmAfterNumberInDate1904(double value, string format, string expected)
+        {
+            await Test(value, format, expected, isDate1904: true);
         }
 
         // Recorded with Excel 16
