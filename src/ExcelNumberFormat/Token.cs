@@ -76,6 +76,14 @@ namespace ExcelNumberFormat
                 token == ".";
         }
 
+        /// <summary>
+        /// Excel takes an unquoted digit 1 to 9 as a placeholder when it decides what a comma does.
+        /// </summary>
+        public static bool IsPlaceholderOrDigit(string token)
+        {
+            return IsPlaceholder(token) || IsDigit19(token);
+        }
+
         public static bool IsPlaceholder(string token)
         {
             return token == "0" || token == "#" || token == "?";

@@ -374,7 +374,7 @@ namespace ExcelNumberFormat.Tests
             await Test(value, format, expected);
         }
 
-        // Expected values were recorded with Excel 16. Only a comma directly between two placeholders before the decimal point groups the digits.
+        // Expected values were recorded with Excel 16. A comma groups the digits only directly between two placeholders before the decimal point, and scales only after the last one.
         [Test]
         [Arguments(5, "?,\"a\"???", " a  5")]
         [Arguments(1234, "?,\"a\"???", "1a234")]
@@ -382,7 +382,11 @@ namespace ExcelNumberFormat.Tests
         [Arguments(5, "?, ???", "    5")]
         [Arguments(5, "????.0,0", "   5.00")]
         [Arguments(1234, "????.0,0", "1234.00")]
-        public async Task CommaThatDoesNotGroupDigits(double value, string format, string expected)
+        [Arguments(1234567, "#,##0,1", "1,234,5671")]
+        [Arguments(1234567, "0, 5", "1234567 5")]
+        [Arguments(1234567, "0.0 1,", "1234.6 1")]
+        [Arguments(1234567, "0,5,", "1,2355")]
+        public async Task CommaRole(double value, string format, string expected)
         {
             await Test(value, format, expected);
         }

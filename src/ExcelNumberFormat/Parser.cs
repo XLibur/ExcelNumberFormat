@@ -305,7 +305,7 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// Commas group the digits only when they are directly between two placeholders before the decimal point.
-        /// Next to a literal, as in ?,"a"???, they do not. Excel takes a digit 1 to 9 as a placeholder here, as in ?,1???.
+        /// Next to a literal, as in ?,"a"???, they do not.
         /// </summary>
         internal static bool HasThousandSeparator(List<string> beforeDecimal)
         {
@@ -315,7 +315,7 @@ namespace ExcelNumberFormat
                 if (beforeDecimal[i] == ",")
                     continue;
 
-                var isDigit = Token.IsPlaceholder(beforeDecimal[i]) || Token.IsDigit19(beforeDecimal[i]);
+                var isDigit = Token.IsPlaceholderOrDigit(beforeDecimal[i]);
                 if (isDigit && afterDigit && beforeDecimal[i - 1] == ",")
                     return true;
 

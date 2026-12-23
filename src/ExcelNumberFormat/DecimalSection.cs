@@ -54,9 +54,9 @@ namespace ExcelNumberFormat
 
         static double GetTrailingCommasDivisor(List<string> tokens)
         {
-            // Each comma right after the last digit placeholder divides the result by 1000
+            // Each comma right after the last placeholder or digit divides the result by 1000
             var divisor = 1.0;
-            for (var i = tokens.FindLastIndex(Token.IsPlaceholder) + 1; i > 0 && i < tokens.Count && tokens[i] == ","; i++)
+            for (var i = tokens.FindLastIndex(Token.IsPlaceholderOrDigit) + 1; i > 0 && i < tokens.Count && tokens[i] == ","; i++)
                 divisor *= 1000.0;
 
             return divisor;
