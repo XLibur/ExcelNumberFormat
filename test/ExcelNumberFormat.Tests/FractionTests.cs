@@ -944,5 +944,32 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // The denominator is the sum of the digits, 17 for 12.5, and its last digit goes before the decimal point. A hidden fraction blanks all up to there. Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(0, "# ?/1 12.5", "0        .5")]
+        [Arguments(408.4912697209919, "# ?/1 12.5", "408 8/1 127.5")]
+        [Arguments(0, "# ?/1 12.55", "0        .55")]
+        [Arguments(0, "# ?/8 5.5x", "0       .5x")]
+        [Arguments(0, "# ?/8 x12.5", "0         .5")]
+        [Arguments(0, "# ?/8 12..5", "0        ..5")]
+        [Arguments(0, "# ?/8 99.9", "0         .9")]
+        [Arguments(0.3, "# ?/8 5.5%", "30       .5%")]
+        [Arguments(0, "# ?/1 2 5.5", "0         .5")]
+        [Arguments(0, "? #/8 12.5", "0        .5")]
+        [Arguments(0, "? 1/8 12.5", "0        .5")]
+        [Arguments(0, "# ??/8 12.5", "0         .5")]
+        [Arguments(0, "# ?./8 12.5", "0         .5")]
+        [Arguments(0, "# ?/8 5.5:.", "0       .5:.")]
+        [Arguments(0, "# ?/1 1.5", "0     1.5")]
+        [Arguments(0, "# ?/12 12.5", "0      12.5")]
+        [Arguments(0, "# ?/8 12x.5", "0     12x.5")]
+        [Arguments(0, "0 #/8 12.5", "0 12.5")]
+        [Arguments(3, "# #./8 12.5", "3.5")]
+        [Arguments(0, "0 1./8 12.5", "0.5")]
+        public async Task HiddenFractionBeforeDecimalPoint(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
