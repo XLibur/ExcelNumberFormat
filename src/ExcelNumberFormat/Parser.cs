@@ -539,7 +539,8 @@ namespace ExcelNumberFormat
 
         private static bool ReadLiteral(Tokenizer reader)
         {
-            if (reader.Peek() == '\\' || reader.Peek() == '*' || reader.Peek() == '_')
+            // Excel rejects an escape at the end of the format, with no character after it
+            if ((reader.Peek() == '\\' || reader.Peek() == '*' || reader.Peek() == '_') && reader.Peek(1) >= 0)
             {
                 reader.Advance(2);
                 return true;
