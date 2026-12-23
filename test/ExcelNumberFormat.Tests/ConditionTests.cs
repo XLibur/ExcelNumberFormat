@@ -75,5 +75,35 @@ namespace ExcelNumberFormat.Tests
             await Test(3, "[>5]0;@", "3");
             await Test(3, "[>5]0.00;@", "3");
         }
+
+        // A section of only a color or a condition shows the number as General. With a locale code it is empty. Expected values were recorded with Excel 16
+        [Test]
+        [Arguments(0.5, "[Red];0", "0.5")]
+        [Arguments(-0.5, "[Red];0", "1")]
+        [Arguments(0, "[Red];0", "0")]
+        [Arguments(408.4912697, "[Red];", "408.4912697")]
+        [Arguments(-1234.5678, "[Red];", "")]
+        [Arguments(-1234.5678, ";[Red]", "1234.5678")]
+        [Arguments(0.5, ";[Red]", "")]
+        [Arguments(-0.5, "1x0# ;[Red]", "0.5")]
+        [Arguments(-0.5, "0;[Red]", "0.5")]
+        [Arguments(0, ";;[Red]", "0")]
+        [Arguments(-0.5, "[<0];0", "0.5")]
+        [Arguments(0.5, "[<0];0", "1")]
+        [Arguments(-0.5, "[>1];0", "-1")]
+        [Arguments(408.4912697, "[>1];0", "408.4912697")]
+        [Arguments(0, "[>5];[<0]", "0")]
+        [Arguments(-0.5, "[>5];[<0]", "0.5")]
+        [Arguments(-0.5, "[Red];@", "-0.5")]
+        [Arguments(0.5, "[DBNum1];0", "0.5")]
+        [Arguments(-0.5, "h;[Red]", "0.5")]
+        [Arguments(0.5, "[$-409];0", "")]
+        [Arguments(0.5, "[Red][$-409];0", "")]
+        [Arguments(123456789012.345, "[Red]", "1.23457E+11")]
+        [Arguments(123456789012.345, "[DBNum1]", "123456789012.345")]
+        public async Task SectionOfOnlyBrackets(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
