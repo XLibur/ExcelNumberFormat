@@ -186,5 +186,29 @@ namespace ExcelNumberFormat.Tests
         {
             await Assert.That(new NumberFormat(format).IsValid).IsTrue();
         }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments("#/#*", false)]
+        [Arguments("0*", false)]
+        [Arguments("0_", false)]
+        [Arguments("0\\", false)]
+        [Arguments("*", false)]
+        [Arguments("\"a\"*", false)]
+        [Arguments("@*", false)]
+        [Arguments("h*", false)]
+        [Arguments("General*", false)]
+        [Arguments("0E+0*", false)]
+        [Arguments("0;0_", false)]
+        [Arguments("[Red]*", false)]
+        [Arguments("0**", true)]
+        [Arguments("0\\\\", true)]
+        [Arguments("0*_", true)]
+        [Arguments("#/#*;", true)]
+        [Arguments("0*;0", true)]
+        public async Task EscapeWithoutCharacter(string format, bool isValid)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
     }
 }
