@@ -331,5 +331,17 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Expected values were recorded with Excel 16, in a workbook with the 1904 date system
+        [Test]
+        [Arguments(0, "yyyy aaa", "1904 Fri")]
+        [Arguments(0, "[h] aaa", "0 Fri")]
+        [Arguments(1.5, "[h] aaaa", "36 Saturday")]
+        [Arguments(408.25, "aaaa", "Sunday")]
+        [Arguments(408.25, "[h]:mm aaa", "9798:00 Sun")]
+        public async Task WeekdayOfAIn1904(double value, string format, string expected)
+        {
+            await Test(value, format, expected, isDate1904: true);
+        }
     }
 }
