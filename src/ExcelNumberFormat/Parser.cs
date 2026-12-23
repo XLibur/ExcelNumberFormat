@@ -298,19 +298,10 @@ namespace ExcelNumberFormat
             if (hasDateParts)
             {
                 ParseMilliseconds(tokens, out var dateParts);
-                if (hasDurationParts)
-                {
-                    section.Type = SectionType.Duration;
-                    section.GeneralTextDateDurationParts = QuoteLiteralCommas(dateParts, false);
-                }
-                else
-                {
-                    section.Type = SectionType.Date;
-                    section.GeneralTextDateDurationParts = dateParts;
-                    section.DateTokens = DateToken.Create(dateParts, out var dateContainsAmPm);
-                    section.DateContainsAmPm = dateContainsAmPm;
-                }
-
+                section.Type = hasDurationParts ? SectionType.Duration : SectionType.Date;
+                section.GeneralTextDateDurationParts = dateParts;
+                section.DateTokens = DateToken.Create(dateParts, out var dateContainsAmPm);
+                section.DateContainsAmPm = dateContainsAmPm;
                 return section;
             }
 
@@ -344,7 +335,7 @@ namespace ExcelNumberFormat
                 return true;
             }
 
-            tokens = QuoteLiteralCommas(tokens, true);
+            tokens = QuoteLiteralCommas(tokens);
             if (tokens.Exists(Token.IsGeneral))
             {
                 section.Type = SectionType.General;
@@ -498,9 +489,8 @@ namespace ExcelNumberFormat
         /// <summary>
         /// Quotes the commas that Excel prints: those that do not come right after a placeholder, a digit or the decimal point.
         /// A run of such commas prints one. The other commas stay, and group the digits, scale the number or do nothing.
-        /// A duration is not a number, and prints all its commas.
         /// </summary>
-        private static List<string> QuoteLiteralCommas(List<string> tokens, bool isNumber)
+        private static List<string> QuoteLiteralCommas(List<string> tokens)
         {
             var result = new List<string>(tokens.Count);
             for (var i = 0; i < tokens.Count; i++)
@@ -511,7 +501,7 @@ namespace ExcelNumberFormat
                     continue;
                 }
 
-                var isPrinted = !isNumber || i == 0 || !Token.IsNumberPart(tokens[i - 1]);
+                var isPrinted = i == 0 || !Token.IsNumberPart(tokens[i - 1]);
                 result.Add(isPrinted ? "\",\"" : ",");
 
                 for (; i + 1 < tokens.Count && tokens[i + 1] == ","; i++)

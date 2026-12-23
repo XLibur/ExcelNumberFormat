@@ -36,7 +36,7 @@ namespace ExcelNumberFormat
         public List<string> GeneralTextDateDurationParts { get; set; }
 
         /// <summary>
-        /// The classified tokens of a date section.
+        /// The classified tokens of a date or duration section.
         /// </summary>
         public DateToken[] DateTokens { get; set; }
 

@@ -347,6 +347,7 @@ namespace ExcelNumberFormat.Tests
         [Arguments(-1.5, "[h]h", "-3636")]
         [Arguments(2957003.9, "[h]:mm", "70968093:36")]
         [Arguments(2957004.0, "[h]:mm", "2957004")]
+        [Arguments(-2957004.0, "[h]:mm", "-2957004")]
         [Arguments(2957004.0, "[h]", "70968096")]
         public async Task ElapsedTimeWithADateIn1904(double value, string format, string expected)
         {

@@ -18,6 +18,9 @@ namespace ExcelNumberFormat
         AmPm,
         AmPmShort,
         SubSecond,
+
+        /// <summary>The kinds from here on do not need the date or time of the value.</summary>
+        Elapsed,
         DateSeparator,
         Comma,
         Literal,
@@ -29,8 +32,9 @@ namespace ExcelNumberFormat
     /// </summary>
     internal readonly struct DateToken
     {
-        public DateToken(DateTokenKind kind, int digits = 0, string text = null)
+        public DateToken(DateTokenKind kind, int digits = 0, string text = null, int secondsPerUnit = 0)
         {
+            SecondsPerUnit = secondsPerUnit;
             Kind = kind;
             Digits = digits;
             Text = text;
@@ -50,6 +54,11 @@ namespace ExcelNumberFormat
         public string Text { get; }
 
         /// <summary>
+        /// The length of the hour, minute or second that an elapsed time counts.
+        /// </summary>
+        public int SecondsPerUnit { get; }
+
+        /// <summary>
         /// Classifies the tokens of a date section. Sets <paramref name="containsAmPm"/> if the section uses a 12 hour clock.
         /// </summary>
         public static DateToken[] Create(List<string> tokens, out bool containsAmPm)
@@ -67,6 +76,7 @@ namespace ExcelNumberFormat
 
             var result = new DateToken[size];
             var count = 0;
+            DateTokenKind? largestTimeUnit = null;
             for (var i = 0; i < tokens.Count; i++)
             {
                 var token = tokens[i];
@@ -106,6 +116,12 @@ namespace ExcelNumberFormat
 
                     case 'g':
                         result[count++] = (new DateToken(DateTokenKind.Era, token.Length));
+                        continue;
+
+                    case '[':
+                        var elapsedKind = GetTimeKind(token[1]);
+                        result[count++] = (new DateToken(elapsedKind, token.Length - 2));
+                        largestTimeUnit = elapsedKind;
                         continue;
 
                     case 'e' when token[0] == 'e':
@@ -156,7 +172,47 @@ namespace ExcelNumberFormat
             if (count < result.Length)
                 Array.Resize(ref result, count);
 
+            if (largestTimeUnit != null)
+                SetElapsedTime(result, largestTimeUnit.Value);
+
             return result;
+        }
+
+        /// <summary>
+        /// The brackets of an elapsed time such as [m] apply to the largest unit of time in the section, wherever they are, and to each code for it. So [m] h is the minute and the elapsed hours.
+        /// </summary>
+        private static void SetElapsedTime(DateToken[] tokens, DateTokenKind largestUnit)
+        {
+            foreach (var token in tokens)
+            {
+                if (token.Kind == DateTokenKind.Hour || (token.Kind == DateTokenKind.Minute && largestUnit == DateTokenKind.Second))
+                    largestUnit = token.Kind;
+            }
+
+            var secondsPerUnit = largestUnit == DateTokenKind.Hour ? 3600 : largestUnit == DateTokenKind.Minute ? 60 : 1;
+            for (var i = 0; i < tokens.Length; i++)
+            {
+                if (tokens[i].Kind == largestUnit)
+                    tokens[i] = new DateToken(DateTokenKind.Elapsed, tokens[i].Digits, secondsPerUnit: secondsPerUnit);
+            }
+        }
+
+        private static DateTokenKind GetTimeKind(char unit)
+        {
+            switch (char.ToLowerInvariant(unit))
+            {
+                case 'h':
+                    return DateTokenKind.Hour;
+                case 'm':
+                    return DateTokenKind.Minute;
+                default:
+                    return DateTokenKind.Second;
+            }
+        }
+
+        public static bool NeedsDate(DateToken token)
+        {
+            return token.Kind < DateTokenKind.Elapsed;
         }
 
         /// <summary>
@@ -164,6 +220,9 @@ namespace ExcelNumberFormat
         /// </summary>
         public static bool ShowsNegative(DateToken[] tokens)
         {
+            if (Array.Exists(tokens, token => token.Kind == DateTokenKind.Elapsed))
+                return !Array.Exists(tokens, token => NeedsDate(token) && token.Kind != DateTokenKind.Minute && token.Kind != DateTokenKind.Second && token.Kind != DateTokenKind.SubSecond);
+
             return Array.Exists(tokens, token => token.Kind < DateTokenKind.SubSecond) && !Array.Exists(tokens, token => token.Kind == DateTokenKind.ThaiYear);
         }
 
