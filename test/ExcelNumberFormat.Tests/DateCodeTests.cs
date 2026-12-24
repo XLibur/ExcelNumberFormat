@@ -556,6 +556,48 @@ namespace ExcelNumberFormat.Tests
             await Assert.That(Format(value, format, culture)).IsEqualTo(expected);
         }
 
+        // Excel has its own names of months and weekdays and its own AM and PM for each locale it knows. Recorded with Excel 16
+        [Test]
+        [Arguments(408.49, "[$-419]aaa", "Пн")]
+        [Arguments(408.49, "[$-419]aaaa", "понедельник")]
+        [Arguments(408.49, "[$-419]d mmmm", "11 Февраль")]
+        [Arguments(408.6, "[$-419]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "фев|Февраль|Пн|понедельник|2 PM")]
+        [Arguments(408.6, "[$-42B]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "Փտվ|Փետրվար|Երկ|Երկուշաբթի|2 PM")]
+        [Arguments(408.6, "[$-1809]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "Feb|February|Mon|Monday|2 pm")]
+        [Arguments(408.6, "[$-F801]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "فبراير|فبراير|الإثنين|الإثنين|2 م")]
+        [Arguments(408.6, "[$-804]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "2月|二月|周一|星期一|2 下午")]
+        [Arguments(408.6, "[$-404]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "二月|二月|週一|星期一|2 下午")]
+        [Arguments(408.6, "[$-40A]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "feb.|febrero|lu.|lunes|2 PM")]
+        [Arguments(408.6, "[$-45D]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "ᕖᕝᕗ|ᕖᕝᕗᐊᕆ|ᓇᒡᒐ|ᓇᒡᒐᔾᔭᐅ|2 PM")]
+        [Arguments(408.6, "[$-46C]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "Feb|Feberware|Moš|Musopologo|2 PM")]
+        [Arguments(408.6, "[$-476]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "Feb|Februarius|Lun|dies Lunae|2 p.m.")]
+        [Arguments(408.6, "[$-47C]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "Feb|Enniska|Mon|Awentataón'ke|2 PM")]
+        [Arguments(408.6, "[$-860]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "फ़रवरी|फ़रवरी|Mon|चंदिरवार|2 PM")]
+        [Arguments(408.6, "[$-422]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "Лют|лютий|Пн|понеділок|2 PM")]
+        [Arguments(408.6, "[$-405]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "II|únor|po|pondělí|2 odp.")]
+        [Arguments(408.6, "[$-415]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "lut|luty|pon.|poniedziałek|2 PM")]
+        [Arguments(408.6, "[$-408]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "Φεβ|Φεβρουάριος|Δευ|Δευτέρα|2 μμ")]
+        [Arguments(408.6, "[$-40D]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "פבר|פברואר|יום ב|יום שני|2 PM")]
+        [Arguments(408.6, "[$-41E]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "ก.พ.|กุมภาพันธ์|จ.|จันทร์|2 PM")]
+        [Arguments(408.6, "[$-412]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "2|2월|월|월요일|2 오후")]
+        [Arguments(408.6, "[$-439]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "फरवरी|फरवरी|सोम.|सोमवार|2 अपराह्न")]
+        [Arguments(408.6, "[$-45E]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "ፌብሩ|ፌብሩወሪ|ሰኞ|ሰኞ|2 ከሰዓት")]
+        [Arguments(408.6, "[$-6B]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "Hat|Hatun puquy|kil|killachaw|2 p.m.")]
+        [Arguments(408.6, "[$-5FE]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "2|2月|月|月曜日|2 午後")]
+        [Arguments(408.6, "[$-425]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "veebr|veebruar|E|esmaspäev|2 PM")]
+        [Arguments(408.6, "[$-427]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "vas.|vasaris|pr|pirmadienis|2 popiet")]
+        [Arguments(408.6, "[$-41F]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "Şub|Şubat|Pzt|Pazartesi|2 ÖS")]
+        [Arguments(408.6, "[$-429]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "فوريه|فوريه|دوشنبه|دوشنبه|2 ب.ظ")]
+        [Arguments(408.6, "[$-420]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "فروری|فروری|پير|پير|2 PM")]
+        [Arguments(408.6, "[$-437]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "თებ|თებერვალი|ორშ.|ორშაბათი|2 PM")]
+        [Arguments(408.6, "[$-402]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "фев|февруари|пон|понеделник|2 PM")]
+        [Arguments(408.6, "[$-41A]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "vlj|veljača|pon|ponedjeljak|2 PM")]
+        [Arguments(408.6, "[$-424]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "feb.|februar|pon.|ponedeljek|2 pop.")]
+        public async Task LocaleCodeShowsTheNamesOfExcel(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
         // The locale code selects the names of the months too. Recorded with Excel 16
         [Test]
         [Arguments(408.6, "[$-407]mmmm", "Februar")]
