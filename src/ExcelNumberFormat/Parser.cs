@@ -234,6 +234,7 @@ namespace ExcelNumberFormat
             Condition condition = null;
             Color color = null;
             var lcid = 0;
+            var hasLcid = false;
             string token;
             string previous = null;
             List<string> tokens = new List<string>();
@@ -307,7 +308,10 @@ namespace ExcelNumberFormat
                         kind = HasValidPrivatePart(expression) ? BracketKinds.Locale : BracketKinds.None;
                         tokens.Add("\"" + parseCurrencySymbol + "\"");
                         if (TryParseLcid(expression, out var parseLcid))
+                        {
                             lcid = parseLcid;
+                            hasLcid = true;
+                        }
                     }
                     else if (IsNumeralShape(expression))
                         kind = BracketKinds.NumeralShape;
@@ -402,6 +406,7 @@ namespace ExcelNumberFormat
                 Color = color,
                 Condition = condition,
                 Lcid = lcid,
+                HasLcid = hasLcid,
                 HasNumeralShape = (bracketKinds & BracketKinds.NumeralShape) != 0
             };
 

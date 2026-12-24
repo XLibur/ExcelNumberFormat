@@ -7,13 +7,6 @@ namespace ExcelNumberFormat
 {
     static internal class Formatter
     {
-        private const int JapaneseLcid = 0x411;
-
-        /// <summary>
-        /// The Thai calendar counts from 543 BC.
-        /// </summary>
-        private const int ThaiYearOffset = 543;
-
         /// <summary>
         /// The most characters Excel can show for a number. It shows ##### for a longer text.
         /// </summary>
@@ -98,7 +91,7 @@ namespace ExcelNumberFormat
                 return null;
 
             var tokens = Parser.ReplaceAmPm(node.NumberWithAmPm, token =>
-                FormatDate(date, new Section() { Lcid = node.Lcid, DateTokens = DateToken.Create(new List<string>() { token }, out _) }, culture, 0, 0, 0));
+                FormatDate(date, new Section() { Lcid = node.Lcid, HasLcid = node.HasLcid, DateTokens = DateToken.Create(new List<string>() { token }, out _) }, culture, 0, 0, 0));
             var section = new Section() { HidesSign = node.HidesSign };
             Parser.TryParseNumber(tokens, section);
             var text = Format(value, section, culture, isDate1904);
@@ -308,12 +301,17 @@ namespace ExcelNumberFormat
                 switch (token.Kind)
                 {
                     case DateTokenKind.Year:
-                        AppendPadded(result, token.Digits == 2 ? date.Year % 100 : date.Year, token.Digits);
+                        var year = date.Year + LocaleCode.GetYearOffset(lcid);
+                        if (LocaleCode.HasJapaneseYears(lcid) && JapaneseEra.TryGet(date.AdjustedDateTime, out var japaneseEra))
+                            AppendPadded(result, date.Year - japaneseEra.StartYear + 1, 2);
+                        else
+                            AppendPadded(result, token.Digits == 2 ? year % 100 : year, token.Digits);
+
                         break;
 
                     case DateTokenKind.ThaiYear:
-                        // With a locale code Excel shows the year of the usual calendar
-                        var thaiYear = lcid == 0 ? date.Year + ThaiYearOffset : date.Year;
+                        // With a locale code Excel shows the year of the usual calendar, unless the code selects the Thai one
+                        var thaiYear = node.HasLcid && !LocaleCode.HasThaiYears(lcid) ? date.Year : date.Year + LocaleCode.ThaiYearOffset;
                         if (token.Digits == 2)
                         {
                             // Excel takes the third and fourth digit, also of a year with five digits
@@ -330,15 +328,15 @@ namespace ExcelNumberFormat
                     case DateTokenKind.Month:
                         if (token.Digits == 3)
                         {
-                            result.Append(GetDateTimeFormat(lcid, culture).AbbreviatedMonthNames[date.Month - 1]);
+                            result.Append(GetDateNames(lcid, culture).AbbreviatedMonthNames[date.Month - 1]);
                         }
                         else if (token.Digits == 4)
                         {
-                            result.Append(GetDateTimeFormat(lcid, culture).MonthNames[date.Month - 1]);
+                            result.Append(GetDateNames(lcid, culture).MonthNames[date.Month - 1]);
                         }
                         else if (token.Digits == 5)
                         {
-                            result.Append(GetDateTimeFormat(lcid, culture).MonthNames[date.Month - 1][0]);
+                            result.Append(GetDateNames(lcid, culture).MonthNames[date.Month - 1][0]);
                         }
                         else
                         {
@@ -365,14 +363,14 @@ namespace ExcelNumberFormat
 
                     case DateTokenKind.Era:
                         // Excel shows nothing in other locales
-                        if (lcid == JapaneseLcid && JapaneseEra.TryGet(date.AdjustedDateTime, out var japaneseEra))
+                        if (LocaleCode.HasJapaneseEras(lcid) && JapaneseEra.TryGet(date.AdjustedDateTime, out japaneseEra))
                             result.Append(token.Digits == 1 ? japaneseEra.Initial : token.Digits == 2 ? japaneseEra.ShortName : japaneseEra.Name);
 
                         break;
 
                     case DateTokenKind.EraYear:
-                        // Only the Japanese locale counts years from the start of the era, all others print the year
-                        if (lcid == JapaneseLcid && JapaneseEra.TryGet(date.AdjustedDateTime, out japaneseEra))
+                        // Only the Japanese locale and calendar count years from the start of the era, all others print the year
+                        if (LocaleCode.HasJapaneseEras(lcid) && JapaneseEra.TryGet(date.AdjustedDateTime, out japaneseEra))
                             AppendPadded(result, date.Year - japaneseEra.StartYear + 1, token.Digits);
                         else
                             AppendPadded(result, date.Year, 4);
@@ -437,11 +435,19 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
+        /// The names of months and weekdays of the calendar or the locale in a [$-XXX] code, or of the culture if the format has none.
+        /// </summary>
+        private static DateTimeFormatInfo GetDateNames(int lcid, CultureInfo culture)
+        {
+            return LocaleCode.GetDateNames(lcid) ?? culture.DateTimeFormat;
+        }
+
+        /// <summary>
         /// Appends the weekday of "ddd", "dddd", "aaa" or "aaaa".
         /// </summary>
         private static void AppendWeekday(StringBuilder result, DayOfWeek dayOfWeek, int digits, int lcid, CultureInfo culture)
         {
-            var names = GetDateTimeFormat(lcid, culture);
+            var names = GetDateNames(lcid, culture);
             result.Append(digits == 3 ? names.GetAbbreviatedDayName(dayOfWeek) : names.GetDayName(dayOfWeek));
         }
 
