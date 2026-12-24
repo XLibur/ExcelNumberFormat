@@ -109,8 +109,7 @@ namespace ExcelNumberFormat
             var rounded = RoundSeconds(value, digits);
             if (node.Type == SectionType.Duration)
             {
-                // Excel rounds an elapsed time to the whole second in another way if there is no other date code.
-                // At an exact half second it follows no rule found: of 392 recorded ties AppendElapsedTime matches 375, and RoundDays 355.
+                // Excel rounds an elapsed time to the whole second in another way if there is no other date code, see GetElapsedUnits.
                 var needsDate = Array.Exists(node.DateTokens, DateToken.NeedsDate);
                 if (value.Kind == FormatValueKind.Number && !needsDate && digits == 0)
                     rounded = value;
@@ -159,8 +158,37 @@ namespace ExcelNumberFormat
         /// </summary>
         static void AppendElapsedTime(StringBuilder result, double days, DateToken token, int digits)
         {
-            var units = Math.Round((digits == 0 ? days : RoundDays(days, digits)) * SecondsPerDay * PowersOfTen[digits], MidpointRounding.AwayFromZero);
-            result.Append(RoundToFixed(Math.Floor(units / (PowersOfTen[digits] * token.SecondsPerUnit)), 0, 0).PadLeft(token.Digits, '0'));
+            double elapsed;
+            if (digits == 0)
+            {
+                elapsed = GetElapsedUnits(days, token.SecondsPerUnit);
+            }
+            else
+            {
+                var units = Math.Round(RoundDays(days, digits) * SecondsPerDay * PowersOfTen[digits], MidpointRounding.AwayFromZero);
+                elapsed = Math.Floor(units / (PowersOfTen[digits] * token.SecondsPerUnit));
+            }
+
+            result.Append(RoundToFixed(elapsed, 0, 0).PadLeft(token.Digits, '0'));
+        }
+
+        /// <summary>
+        /// The whole hours, minutes or seconds in a number of days when the format shows no fraction of a second.
+        /// Excel adds half a second to the days. It multiplies them by 60 for the seconds, by 60 for the minutes and then by 24.
+        /// The steps here are the same, as its text also has their rounding errors: 0.01171875 is 1012.5 seconds and shows 1012.
+        /// </summary>
+        static double GetElapsedUnits(double days, int secondsPerUnit)
+        {
+            const int SecondsPerMinute = 60;
+            const int SecondsPerHour = 3600;
+            var units = days + 0.5 / SecondsPerDay;
+            if (secondsPerUnit < SecondsPerMinute)
+                units *= 60;
+
+            if (secondsPerUnit < SecondsPerHour)
+                units *= 60;
+
+            return Math.Floor(units * 24);
         }
 
         /// <summary>
