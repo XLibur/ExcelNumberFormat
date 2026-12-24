@@ -40,6 +40,10 @@ namespace ExcelNumberFormat
                     if (value.IsNegative && value.Kind == FormatValueKind.Number && !isDate1904 && Array.Exists(node.DateTokens, DateToken.NeedsDate))
                         return null;
 
+                    // Excel lays out the fraction that a system date or time replaced, and shows ##### if it cannot
+                    if (node.Fraction != null && value.Kind == FormatValueKind.Number && FormatFraction(value.Number, node, culture) == null)
+                        return null;
+
                     // Elsewhere a negative date or time shows its magnitude, and a minus sign where a number would show one
                     if (value.IsNegative)
                     {

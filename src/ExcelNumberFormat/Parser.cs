@@ -92,6 +92,7 @@ namespace ExcelNumberFormat
                 Color = section.Color,
                 Condition = section.Condition,
                 Lcid = section.Lcid,
+                Fraction = section.Type == SectionType.Fraction ? section.Fraction : null,
                 GeneralTextDateDurationParts = new List<string>(),
                 DateTokens = new[] { new DateToken(kind) }
             };

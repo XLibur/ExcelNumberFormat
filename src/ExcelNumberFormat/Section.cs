@@ -19,6 +19,9 @@ namespace ExcelNumberFormat
 
         public ExponentialSection Exponential { get; set; }
 
+        /// <summary>
+        /// The fraction of a fraction section. A system date or time that replaced such a section keeps it, as Excel shows ##### where it cannot show the fraction.
+        /// </summary>
         public FractionSection Fraction { get; set; }
 
         public DecimalSection Number { get; set; }

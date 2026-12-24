@@ -14,6 +14,7 @@
 
 ### 🐛 Bug Fixes
 
+- **`[$-F800]` and `[$-F400]` show no date or time where Excel cannot show the fraction that they replace.** Excel keeps the numerator over a constant denominator in 16 bits, also when the section shows the system date. So 20000 with `[$-F800]?/2` was the long date. Excel shows `#####`, so now it is the plain number ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A condition takes a number for equal to its operand if their difference is too large for a double.** Excel subtracts the two, so -1E+308 with `[<9E+307]"y";"n"` was `-y` and is now `-n`, and with `[=9E+307]"y";"n"` it is `y` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A locale code with more than 8 characters after `x-` is invalid.** Excel rejects `[$-x-sysdatexx]0` and `[$-ja-x-abcdefghi]0`, and the library accepted them. `[$-x-sysdatex]0` stays valid ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A format of more than 255 characters is invalid.** Excel rejects it, and the library accepted it. Excel counts UTF-16 code units, so an emoji counts as two ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
