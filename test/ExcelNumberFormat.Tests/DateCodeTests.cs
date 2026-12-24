@@ -531,6 +531,31 @@ namespace ExcelNumberFormat.Tests
             await Assert.That(Format(value, format, culture)).IsEqualTo(expected);
         }
 
+        // Excel lays out the fraction that a system format replaces, and shows ##### if it cannot: a numerator over a constant denominator has to fit in 16 bits. Recorded with Excel 16
+        [Test]
+        [Arguments(32767.49, "[$-F800]0/1", "Saturday, 16 September 1989")]
+        [Arguments(32767.5, "[$-F800]0/1", "32767.5")]
+        [Arguments(16383.74, "[$-F800]?/2", "Tuesday, 7 November 1944")]
+        [Arguments(16383.75, "[$-F800]?/2", "16383.75")]
+        [Arguments(10922.33, "[$-F800]?/3", "Monday, 25 November 1929")]
+        [Arguments(10922.5, "[$-F800]?/3", "10922.5")]
+        [Arguments(100.0, "[$-F800]?/2%", "Monday, 9 April 1900")]
+        [Arguments(2047.9, "[$-F800]?/2%", "2047.9")]
+        [Arguments(100.0, "[$-F800]?/70000", "100")]
+        [Arguments(32767.5, "[$-F800]?/?", "Saturday, 16 September 1989")]
+        [Arguments(2958465.0, "[$-F800]# ?/2", "Friday, 31 December 9999")]
+        [Arguments(16383.74, "[$-F400]?/2", "5:45:36 PM")]
+        [Arguments(16383.75, "[$-F400]?/2", "16383.75")]
+        [Arguments(99999.0, "[>5][$-F800]?/2;[$-F800]0", "99999")]
+        [Arguments(99999.0, "[>5][$-F800]0;[$-F800]?/2", "Wednesday, 13 October 2173")]
+        public async Task SystemFormatInPlaceOfFraction(double value, string format, string expected)
+        {
+            var culture = new CultureInfo("");
+            culture.DateTimeFormat.LongDatePattern = "dddd, d MMMM yyyy";
+            culture.DateTimeFormat.LongTimePattern = "h:mm:ss tt";
+            await Assert.That(Format(value, format, culture)).IsEqualTo(expected);
+        }
+
         // The locale code selects the names of the months too. Recorded with Excel 16
         [Test]
         [Arguments(408.6, "[$-407]mmmm", "Februar")]
