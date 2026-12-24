@@ -672,6 +672,45 @@ namespace ExcelNumberFormat.Tests
         }
 
         /// <summary>
+        /// A section takes at most 127 digit placeholders after its first decimal point. The digits of an exponent or of a fraction do not count. Recorded with Excel 16.
+        /// </summary>
+        [Test]
+        [Arguments("0.", 127, "", true)]
+        [Arguments("0.", 128, "", false)]
+        [Arguments(".", 127, "", true)]
+        [Arguments(".", 128, "", false)]
+        [Arguments("0.", 127, "E+0", true)]
+        [Arguments("0.", 128, "E+0", false)]
+        [Arguments("0.", 125, "E+000", true)]
+        [Arguments("0.", 127, "%", true)]
+        [Arguments("0.", 128, "%", false)]
+        [Arguments("0.0;0.", 127, "", true)]
+        [Arguments("0.0;0.", 128, "", false)]
+        [Arguments("0;0;0.", 128, "", false)]
+        [Arguments("0.0000000000000000000000000000000000000000000000000000000000000000\" \"", 63, "", true)]
+        [Arguments("0.0000000000000000000000000000000000000000000000000000000000000000\" \"", 64, "", false)]
+        [Arguments("0.0000000000000000000000000000000000000000000000000000000000000000\\a", 64, "", false)]
+        [Arguments("0.0000000000000000000000000000000000000000000000000000000000000000,", 64, "", false)]
+        [Arguments("0.000000000000000000000000000000000000000000000000000000000000%", 67, "", true)]
+        [Arguments("0.000000000000000000000000000000000000000000000000000000000000%", 68, "", false)]
+        [Arguments("0.", 125, "#?", true)]
+        [Arguments("0.", 126, "#?", false)]
+        [Arguments("0.", 126, " 0", true)]
+        [Arguments("0.", 127, " 0", false)]
+        [Arguments("[Red]0.", 128, "", false)]
+        [Arguments("[$-409]0.", 127, "", true)]
+        [Arguments("[$-409]0.", 128, "", false)]
+        [Arguments("#,##0.", 128, "", false)]
+        [Arguments("0.", 128, ",", false)]
+        [Arguments("0 0/", 128, "", true)]
+        [Arguments("0 ", 128, "/0", true)]
+        public async Task DecimalPlacesHaveALimit(string before, int zeros, string after, bool isValid)
+        {
+            var format = before + new string('0', zeros) + after;
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
+
+        /// <summary>
         /// The locale of a locale code cannot start with a dash, and it takes only ASCII characters. Recorded with Excel 16.
         /// </summary>
         [Test]
