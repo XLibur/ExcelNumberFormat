@@ -17,6 +17,11 @@ namespace ExcelNumberFormat
         /// </summary>
         private const int MaxFormatLength = 255;
 
+        /// <summary>
+        /// The most digit placeholders Excel takes after the decimal point of a section.
+        /// </summary>
+        private const int MaxDecimalPlaces = 127;
+
         public static List<Section> ParseSections(string formatString, out bool syntaxError)
         {
             var sections = new List<Section>();
@@ -235,6 +240,7 @@ namespace ExcelNumberFormat
             Color color = null;
             var lcid = 0;
             var hasLcid = false;
+            var tagIndex = LocaleCode.NoTag;
             string token;
             string previous = null;
             List<string> tokens = new List<string>();
@@ -312,13 +318,10 @@ namespace ExcelNumberFormat
                     }
                     else if (TryParseCurrencySymbol(expression, out var parseCurrencySymbol))
                     {
-                        kind = HasValidPrivatePart(expression) ? BracketKinds.Locale : BracketKinds.None;
+                        kind = HasValidLocale(expression) && HasValidPrivatePart(expression) ? BracketKinds.Locale : BracketKinds.None;
                         tokens.Add("\"" + parseCurrencySymbol + "\"");
-                        if (TryParseLcid(expression, out var parseLcid))
-                        {
-                            lcid = parseLcid;
-                            hasLcid = true;
-                        }
+                        lcid = ParseLcid(expression, out tagIndex);
+                        hasLcid = true;
                     }
                     else if (IsNumeralShape(expression))
                         kind = BracketKinds.NumeralShape;
@@ -417,6 +420,12 @@ namespace ExcelNumberFormat
 
             var hasNumberPart = tokens.Exists(Token.IsNumberPart);
             var hasPercent = tokens.Contains("%");
+            if (!hasDateParts && CountDecimalPlaces(tokens) > MaxDecimalPlaces)
+            {
+                syntaxError = true;
+                return null;
+            }
+
             if (
                 (hasTextPart && (hasNumberPart || hasPercent)) ||
                 (hasGeneralPart && !hasDateParts && hasNumberPart) ||
@@ -434,6 +443,7 @@ namespace ExcelNumberFormat
                 Condition = condition,
                 Lcid = lcid,
                 HasLcid = hasLcid,
+                TagIndex = tagIndex,
                 HasNumeralShape = (bracketKinds & BracketKinds.NumeralShape) != 0
             };
 
@@ -503,6 +513,24 @@ namespace ExcelNumberFormat
             section.Type = SectionType.Text;
             section.GeneralTextDateDurationParts = tokens;
             return true;
+        }
+
+        /// <summary>
+        /// The digit placeholders after the first decimal point of a number, up to its exponent. Excel counts them also after text or a second point. It does not count them in a fraction.
+        /// </summary>
+        private static int CountDecimalPlaces(List<string> tokens)
+        {
+            if (tokens.Contains("/"))
+                return 0;
+
+            var count = 0;
+            for (var i = tokens.IndexOf(".") + 1; i > 0 && i < tokens.Count && !Token.IsExponent(tokens[i]); i++)
+            {
+                if (Token.IsPlaceholder(tokens[i]))
+                    count++;
+            }
+
+            return count;
         }
 
         /// <summary>
@@ -1063,6 +1091,28 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
+        /// The locale of [$symbol-locale] is the text after the first dash. Excel's rule, found by testing Excel 16: it rejects a locale that starts with a dash, as in [$--409], and one with a character that is not ASCII.
+        /// </summary>
+        private static bool HasValidLocale(string token)
+        {
+            const char LastAsciiCharacter = '\u007f';
+            var start = token.IndexOf('-') + 1;
+            if (start == 0)
+                return true;
+
+            if (start < token.Length && token[start] == '-')
+                return false;
+
+            for (var i = start; i < token.Length; i++)
+            {
+                if (token[i] > LastAsciiCharacter)
+                    return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
         /// The locale of [$symbol-locale] can be a language tag such as ja-JP, where a part of only "x" starts the private part, as in x-sysdate.
         /// Excel's rule, found by testing Excel 16: it rejects more than 8 characters after the first "x-", whatever they are.
         /// </summary>
@@ -1079,23 +1129,46 @@ namespace ExcelNumberFormat
             return true;
         }
 
-        private static bool TryParseLcid(string token, out int lcid)
+        /// <summary>
+        /// Reads the locale of [$symbol-locale], the text after the first dash. It is a language tag such as ja-JP, or else a hexadecimal locale id.
+        /// A tag comes first, as in Excel: de is German and not the id DE. A code without a locale has the id 0.
+        /// </summary>
+        private static int ParseLcid(string token, out int tagIndex)
         {
-            // [$symbol-HEX]: hexadecimal locale id after the first dash
-            lcid = 0;
+            tagIndex = LocaleCode.NoTag;
             var dash = token.IndexOf('-');
             if (dash < 0)
-                return false;
+                return 0;
 
             var locale = token.Substring(dash + 1);
             if (locale.Equals("x-sysdate", StringComparison.OrdinalIgnoreCase))
-                lcid = SystemDateLcid;
-            else if (locale.Equals("x-systime", StringComparison.OrdinalIgnoreCase))
-                lcid = SystemTimeLcid;
-            else
-                return int.TryParse(locale, NumberStyles.AllowLeadingWhite | NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out lcid);
+                return SystemDateLcid;
 
-            return true;
+            if (locale.Equals("x-systime", StringComparison.OrdinalIgnoreCase))
+                return SystemTimeLcid;
+
+            tagIndex = LocaleCode.FindTag(locale);
+            return tagIndex == LocaleCode.NoTag ? ParseLocaleId(locale) : LocaleCode.GetLcid(tagIndex);
+        }
+
+        /// <summary>
+        /// Reads a locale as a hexadecimal number the way Excel 16 does: it takes any text. A letter after F is a digit too, so G is 16 and X is 33,
+        /// and any other character is its distance from the digit 0, so a space is -16. The number has 32 bits and the rest is lost.
+        /// This is why [$-407 ] selects no language, and [$- 407] selects German.
+        /// </summary>
+        private static int ParseLocaleId(string locale)
+        {
+            const int Radix = 16;
+            const int FirstLetterValue = 10;
+            var id = 0;
+            foreach (var c in locale)
+            {
+                var lower = c | 0x20;
+                var digit = lower >= 'a' && lower <= 'z' ? lower - 'a' + FirstLetterValue : c - '0';
+                id = unchecked(id * Radix + digit);
+            }
+
+            return id;
         }
 
         private static bool TryParseCurrencySymbol(string token, out string currencySymbol)

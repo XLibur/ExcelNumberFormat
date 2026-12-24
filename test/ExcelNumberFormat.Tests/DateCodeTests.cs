@@ -295,7 +295,6 @@ namespace ExcelNumberFormat.Tests
         [Arguments("B B")]
         [Arguments("0b")]
         [Arguments("b0")]
-        [Arguments("B2yyyy")]
         [Arguments("0 lb")]
         [Arguments("b%")]
         [Arguments("b@")]
@@ -760,6 +759,123 @@ namespace ExcelNumberFormat.Tests
         [Arguments(0.54390625, "[s]", "46994")]
         [Arguments(0.54390625, "[h]:mm:ss", "13:03:13")]
         public async Task SecondsRoundLikeExcel(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // A locale code can be a language tag. Excel knows the tags of Windows, in any case, and takes the longest tag it knows that the text starts with.
+        // A text that it does not know is a number or nothing, and the names are then those of the culture. Recorded with Excel 16
+        [Test]
+        [Arguments(408.4912697209919, "[$-JA-JP]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "月曜日|月|2月|2|11 午前|1901|明治34")]
+        [Arguments(408.4912697209919, "[$-ja-jp]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "月曜日|月|2月|2|11 午前|1901|明治34")]
+        [Arguments(408.4912697209919, "[$-ja-XX]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "月曜日|月|2月|2|11 午前|1901|明治34")]
+        [Arguments(408.4912697209919, "[$-ja-]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "月曜日|月|2月|2|11 午前|1901|明治34")]
+        [Arguments(408.4912697209919, "[$-ja]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "月曜日|月|2月|2|2|11 午前|1901|明治34")]
+        [Arguments(408.4912697209919, "[$-ru]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "понедельник|Пн|Февраль|фев|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-fr]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "lundi|lun.|février|févr.|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-de]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Montag|Mo|Februar|Feb|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-ff]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "aaɓnde|aaɓ|colte|col|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-be]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "панядзелак|пн|люты|лют|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-aa]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Etleeni|Etl|Kudo|Nah|11 saaku|1901|1901")]
+        [Arguments(408.4912697209919, "[$-zh-Hans]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "星期一|週一|二月|2月|11 上午|1901|1901")]
+        [Arguments(408.4912697209919, "[$-zh-CHT]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "星期一|週一|二月|二月|11 上午|1901|1901")]
+        [Arguments(408.4912697209919, "[$-sr-Cyrl-CS]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "понедељак|пон.|фебруар|феб.|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-iw]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "יום שני|יום ב|פברואר|פבר|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-es-ES_tradnl]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "lunes|lu.|febrero|feb.|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-zh-CN_stroke]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "星期一|周一|二月|2月|11 上午|1901|1901")]
+        [Arguments(408.4912697209919, "[$-ru-UA]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "понедельник|пн|февраль|февр.|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-ru-UA-XX]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "понедельник|пн|февраль|февр.|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-ru-XX-UA]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "понедельник|Пн|Февраль|фев|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-sr-Cyrl-XX]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "понедељак|пон.|фебруар|феб.|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-ru-x-abc]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "понедельник|Пн|Февраль|фев|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-ja-JP-x-gengo]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "月曜日|月|2月|2|11 午前|1901|明治34")]
+        [Arguments(408.4912697209919, "[$-ar-SA]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "الإثنين|الإثنين|فبراير|فبراير|11 ص|1901|1901")]
+        [Arguments(408.4912697209919, "[$-ar]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "الإثنين|الإثنين|فبراير|فبراير|ف|11 ص|1901|1901")]
+        [Arguments(408.4912697209919, "[$-bg]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "понеделник|пон|февруари|фев|ф|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-zz]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Monday|Mon|February|Feb|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-ru_RU]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Monday|Mon|February|Feb|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-ru ]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Monday|Mon|February|Feb|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$- ru]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Monday|Mon|February|Feb|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-ja -JP]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Monday|Mon|February|Feb|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-x-ru]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Monday|Mon|February|Feb|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-419-ru]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Monday|Mon|February|Feb|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-ab]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Monday|Mon|February|Feb|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-11]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "月曜日|月|2月|2|11 午前|1901|明治34")]
+        [Arguments(408.4912697209919, "[$-10011]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "月曜日|月|2月|2|11 午前|1901|1901")]
+        [Arguments(408.4912697209919, "[$-811]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Monday|Mon|February|Feb|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-7C92]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "دووشەممە|دووشەممە|شوبات|شوبات|11 پ.ن|1901|1901")]
+        [Arguments(408.4912697209919, "[$-C6B]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Lunes|Lun|Hatun puquy|Hat|11 a.m.|1901|1901")]
+        [Arguments(408.4912697209919, "[$-ku-Arab]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "دووشەممە|دووشەممە|شوبات|شوبات|11 پ.ن|1901|1901")]
+        [Arguments(408.4912697209919, "[$-quz-PE]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Lunes|Lun|Hatun puquy|Hat|11 a.m.|1901|1901")]
+        [Arguments(408.4912697209919, "[$€-ja-JP]dddd ggge", "€月曜日 明治34")]
+        [Arguments(43831.75, "[$¥-ja]dddd ggge", "¥水曜日 令和2")]
+        [Arguments(408.4912697209919, "[$-ja-JP]bbbb", "1901")]
+        [Arguments(408.4912697209919, "[$-aa]h A/P", "11 saaku")]
+        [Arguments(43831.75, "[$-aa]h A/P", "6 carra")]
+        [Arguments(408.4912697209919, "[$-en-US]h A/P", "11 AM")]
+        [Arguments(43831.75, "[$-ar]h A/P", "6 م")]
+        [Arguments(408.4912697209919, "[$-ja-JP]0 AM/PM", "408 午前")]
+        [Arguments(43831.75, "[$-ja]gggee", "令和02")]
+        [Arguments(43831.75, "[$-11]gggee", "令和02")]
+        [Arguments(408.4912697209919, "[$-ja-JP]yy", "01")]
+        [Arguments(408.4912697209919, "[$-ccp]mmmmm", "")]
+        [Arguments(408.4912697209919, "[$-ja-JP]dddd;[$-ru]dddd", "月曜日")]
+        [Arguments(408.4912697209919, "0;[$-ja-JP]dddd", "408")]
+        public async Task LanguageTagInLocaleCode(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel reads a locale that is no language tag as a hexadecimal number, and it takes any text for one. A letter after F is a digit too, so G is 16 and X is 33,
+        // and any other character is its distance from the digit 0, so a space is -16 and a dash is -3. With any [$...] code, b is the year of the usual calendar. Recorded with Excel 16
+        [Test]
+        [Arguments(408.4912697209919, "[$-G]dddd mmmm", "lunedì febbraio")]
+        [Arguments(408.4912697209919, "[$-40G]dddd mmmm", "lunedì febbraio")]
+        [Arguments(408.4912697209919, "[$-x]dddd mmmm", "Senin Februari")]
+        [Arguments(408.4912697209919, "[$-4G9]dddd mmmm", "Monday February")]
+        [Arguments(408.4912697209919, "[$-0x409]dddd mmmm", "Monday February")]
+        [Arguments(408.4912697209919, "[$-g]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "lunedì|lun|febbraio|feb|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-4 09]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Monday|Mon|February|Feb|11 am|1901|1901")]
+        [Arguments(408.4912697209919, "[$-4-0-9]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Monday|Mon|February|Feb|11 AM|34|明治34")]
+        [Arguments(408.4912697209919, "[$-409 ]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Monday|Mon|February|Feb|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$- 409]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Monday|Mon|February|Feb|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-C]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "lundi|lun.|février|févr.|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-c]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "lundi|lun.|février|févr.|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-4~9]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Monday|Mon|February|Feb|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-zz]bbbb", "1901")]
+        [Arguments(408.4912697209919, "[$-ru_RU]bbbb", "1901")]
+        [Arguments(408.4912697209919, "[$-]bbbb", "1901")]
+        [Arguments(408.4912697209919, "[$-407 ]bbbb", "1901")]
+        [Arguments(408.4912697209919, "[$- 407]bbbb", "1901")]
+        [Arguments(408.4912697209919, "[$-x-abc]bbbb", "1901")]
+        [Arguments(408.4912697209919, "[$-G]bbbb", "1901")]
+        [Arguments(408.4912697209919, "[$€]bbbb", "€1901")]
+        [Arguments(408.4912697209919, "[$]bbbb", "1901")]
+        [Arguments(408.4912697209919, "[$€-]bbbb", "€1901")]
+        [Arguments(408.4912697209919, "[$-7041E]bbbb", "2444")]
+        [Arguments(408.4912697209919, "[$-]dddd", "Monday")]
+        [Arguments(408.4912697209919, "[$- 411]ggge", "1901")]
+        public async Task LocaleCodeIsANumberOfAnyText(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // An elapsed time without any other date code adds half a second to the days and multiplies them by 60 for the seconds, by 60 for the minutes and by 24, with the rounding errors of each step. Recorded with Excel 16
+        [Test]
+        [Arguments(0.01171875, "[s]", "1012")]
+        [Arguments(0.00921875, "[s]", "796")]
+        [Arguments(0.0338136574074074, "[s]", "2922")]
+        [Arguments(0.1284548611111111, "[s]", "11099")]
+        [Arguments(673.07234375, "[s]", "58153450")]
+        [Arguments(-0.06178819444444444, "[s]", "-5339")]
+        [Arguments(0.1256886574074074, "[mm]", "181")]
+        [Arguments(0.1256886574074074, "[m]", "181")]
+        [Arguments(0.5742997685185185, "[m]", "826")]
+        [Arguments(0.1666608796296296, "[hh]", "04")]
+        [Arguments(0.1666608796296296, "[h]", "4")]
+        [Arguments(0.2916608796296296, "[h]", "6")]
+        [Arguments(1.0833275462962961, "[h]", "26")]
+        public async Task ElapsedTimeAloneRoundsLikeExcel(double value, string format, string expected)
         {
             await Test(value, format, expected);
         }

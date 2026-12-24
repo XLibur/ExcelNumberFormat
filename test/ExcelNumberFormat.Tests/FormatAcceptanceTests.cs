@@ -1,4 +1,4 @@
-using System.Threading.Tasks;
+﻿using System.Threading.Tasks;
 using static ExcelNumberFormat.Tests.FormatHelper;
 
 namespace ExcelNumberFormat.Tests
@@ -667,6 +667,81 @@ namespace ExcelNumberFormat.Tests
         [Arguments("0;[$-x-abcdefghi]0", false)]
         [Arguments("[$-x-abcdefghi]General", false)]
         public async Task PrivatePartOfLocaleCode(string format, bool isValid)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
+
+        /// <summary>
+        /// A section takes at most 127 digit placeholders after its first decimal point. The digits of an exponent or of a fraction do not count. Recorded with Excel 16.
+        /// </summary>
+        [Test]
+        [Arguments("0.", 127, "", true)]
+        [Arguments("0.", 128, "", false)]
+        [Arguments(".", 127, "", true)]
+        [Arguments(".", 128, "", false)]
+        [Arguments("0.", 127, "E+0", true)]
+        [Arguments("0.", 128, "E+0", false)]
+        [Arguments("0.", 125, "E+000", true)]
+        [Arguments("0.", 127, "%", true)]
+        [Arguments("0.", 128, "%", false)]
+        [Arguments("0.0;0.", 127, "", true)]
+        [Arguments("0.0;0.", 128, "", false)]
+        [Arguments("0;0;0.", 128, "", false)]
+        [Arguments("0.0000000000000000000000000000000000000000000000000000000000000000\" \"", 63, "", true)]
+        [Arguments("0.0000000000000000000000000000000000000000000000000000000000000000\" \"", 64, "", false)]
+        [Arguments("0.0000000000000000000000000000000000000000000000000000000000000000\\a", 64, "", false)]
+        [Arguments("0.0000000000000000000000000000000000000000000000000000000000000000,", 64, "", false)]
+        [Arguments("0.000000000000000000000000000000000000000000000000000000000000%", 67, "", true)]
+        [Arguments("0.000000000000000000000000000000000000000000000000000000000000%", 68, "", false)]
+        [Arguments("0.", 125, "#?", true)]
+        [Arguments("0.", 126, "#?", false)]
+        [Arguments("0.", 126, " 0", true)]
+        [Arguments("0.", 127, " 0", false)]
+        [Arguments("[Red]0.", 128, "", false)]
+        [Arguments("[$-409]0.", 127, "", true)]
+        [Arguments("[$-409]0.", 128, "", false)]
+        [Arguments("#,##0.", 128, "", false)]
+        [Arguments("0.", 128, ",", false)]
+        [Arguments("0 0/", 128, "", true)]
+        [Arguments("0 ", 128, "/0", true)]
+        [Arguments("0. 0/", 128, "", true)]
+        [Arguments("0. ", 128, "/0", true)]
+        [Arguments(". 0/", 128, "", true)]
+        [Arguments("0. ", 127, "", true)]
+        [Arguments("0. ", 128, "", false)]
+        public async Task DecimalPlacesHaveALimit(string before, int zeros, string after, bool isValid)
+        {
+            var format = before + new string('0', zeros) + after;
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
+
+        /// <summary>
+        /// The locale of a locale code cannot start with a dash, and it takes only ASCII characters. Recorded with Excel 16.
+        /// </summary>
+        [Test]
+        [Arguments("[$--409]0", false)]
+        [Arguments("[$--409]dddd mmmm", false)]
+        [Arguments("[$--F800]0", false)]
+        [Arguments("[$--]0", false)]
+        [Arguments("[$---]0", false)]
+        [Arguments("[$--x]0", false)]
+        [Arguments("[$-409-]0", true)]
+        [Arguments("[$-409--]0", true)]
+        [Arguments("[$-a--b]0", true)]
+        [Arguments("[$-é]0", false)]
+        [Arguments("[$-é]dddd mmmm", false)]
+        [Arguments("[$-1é]0", false)]
+        [Arguments("[$-é9]0", false)]
+        [Arguments("[$-x-é]0", false)]
+        [Arguments("[$-ru-é]0", false)]
+        [Arguments("[$-漢]0", false)]
+        [Arguments("[$-４０９]0", false)]
+        [Arguments("[$-4\u00a09]0", false)]
+        [Arguments("[$-4\u00809]0", false)]
+        [Arguments("[$-4\u007f9]0", true)]
+        [Arguments("[$-4~9]0", true)]
+        [Arguments("[$€-409]0", true)]
+        public async Task LocaleOfLocaleCode(string format, bool isValid)
         {
             await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
         }

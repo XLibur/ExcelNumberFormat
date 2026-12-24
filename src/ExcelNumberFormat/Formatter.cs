@@ -91,7 +91,7 @@ namespace ExcelNumberFormat
                 return null;
 
             var tokens = Parser.ReplaceAmPm(node.NumberWithAmPm, token =>
-                FormatDate(date, new Section() { Lcid = node.Lcid, HasLcid = node.HasLcid, DateTokens = DateToken.Create(new List<string>() { token }, out _) }, culture, 0, 0, 0));
+                FormatDate(date, new Section() { Lcid = node.Lcid, HasLcid = node.HasLcid, TagIndex = node.TagIndex, DateTokens = DateToken.Create(new List<string>() { token }, out _) }, culture, 0, 0, 0));
             var section = new Section() { HidesSign = node.HidesSign };
             Parser.TryParseNumber(tokens, section);
             var text = Format(value, section, culture, isDate1904);
@@ -109,8 +109,7 @@ namespace ExcelNumberFormat
             var rounded = RoundSeconds(value, digits);
             if (node.Type == SectionType.Duration)
             {
-                // Excel rounds an elapsed time to the whole second in another way if there is no other date code.
-                // At an exact half second it follows no rule found: of 392 recorded ties AppendElapsedTime matches 375, and RoundDays 355.
+                // Excel rounds an elapsed time to the whole second in another way if there is no other date code, see GetElapsedUnits.
                 var needsDate = Array.Exists(node.DateTokens, DateToken.NeedsDate);
                 if (value.Kind == FormatValueKind.Number && !needsDate && digits == 0)
                     rounded = value;
@@ -159,8 +158,37 @@ namespace ExcelNumberFormat
         /// </summary>
         static void AppendElapsedTime(StringBuilder result, double days, DateToken token, int digits)
         {
-            var units = Math.Round((digits == 0 ? days : RoundDays(days, digits)) * SecondsPerDay * PowersOfTen[digits], MidpointRounding.AwayFromZero);
-            result.Append(RoundToFixed(Math.Floor(units / (PowersOfTen[digits] * token.SecondsPerUnit)), 0, 0).PadLeft(token.Digits, '0'));
+            double elapsed;
+            if (digits == 0)
+            {
+                elapsed = GetElapsedUnits(days, token.SecondsPerUnit);
+            }
+            else
+            {
+                var units = Math.Round(RoundDays(days, digits) * SecondsPerDay * PowersOfTen[digits], MidpointRounding.AwayFromZero);
+                elapsed = Math.Floor(units / (PowersOfTen[digits] * token.SecondsPerUnit));
+            }
+
+            result.Append(RoundToFixed(elapsed, 0, 0).PadLeft(token.Digits, '0'));
+        }
+
+        /// <summary>
+        /// The whole hours, minutes or seconds in a number of days when the format shows no fraction of a second.
+        /// Excel adds half a second to the days. It multiplies them by 60 for the seconds, by 60 for the minutes and then by 24.
+        /// The steps here are the same, as its text also has their rounding errors: 0.01171875 is 1012.5 seconds and shows 1012.
+        /// </summary>
+        static double GetElapsedUnits(double days, int secondsPerUnit)
+        {
+            const int SecondsPerMinute = 60;
+            const int SecondsPerHour = 3600;
+            var units = days + 0.5 / SecondsPerDay;
+            if (secondsPerUnit < SecondsPerMinute)
+                units *= 60;
+
+            if (secondsPerUnit < SecondsPerHour)
+                units *= 60;
+
+            return Math.Floor(units * 24);
         }
 
         /// <summary>
@@ -328,15 +356,18 @@ namespace ExcelNumberFormat
                     case DateTokenKind.Month:
                         if (token.Digits == 3)
                         {
-                            result.Append(GetDateNames(lcid, culture).AbbreviatedMonthNames[date.Month - 1]);
+                            result.Append(GetDateNames(node, culture).AbbreviatedMonthNames[date.Month - 1]);
                         }
                         else if (token.Digits == 4)
                         {
-                            result.Append(GetDateNames(lcid, culture).MonthNames[date.Month - 1]);
+                            result.Append(GetDateNames(node, culture).MonthNames[date.Month - 1]);
                         }
                         else if (token.Digits == 5)
                         {
-                            result.Append(GetDateNames(lcid, culture).MonthNames[date.Month - 1][0]);
+                            // Excel shows nothing for a first letter that takes two UTF-16 code units
+                            var initial = GetDateNames(node, culture).MonthNames[date.Month - 1][0];
+                            if (!char.IsSurrogate(initial))
+                                result.Append(initial);
                         }
                         else
                         {
@@ -350,7 +381,7 @@ namespace ExcelNumberFormat
                         break;
 
                     case DateTokenKind.Weekday:
-                        AppendWeekday(result, date.DayOfWeek, token.Digits, lcid, culture);
+                        AppendWeekday(result, date.DayOfWeek, token.Digits, node, culture);
                         break;
 
                     case DateTokenKind.Hour:
@@ -378,12 +409,12 @@ namespace ExcelNumberFormat
                         break;
 
                     case DateTokenKind.AmPm:
-                        result.Append(GetAmPmDesignator(date.Hour, lcid, culture));
+                        result.Append(GetAmPmDesignator(date.Hour, node, culture));
                         break;
 
                     case DateTokenKind.AmPmShort:
-                        if (LocaleCode.GetDateTimeFormat(lcid) != null)
-                            result.Append(GetAmPmDesignator(date.Hour, lcid, culture));
+                        if (LocaleCode.GetDateTimeFormat(lcid, node.TagIndex) != null)
+                            result.Append(GetAmPmDesignator(date.Hour, node, culture));
                         else
                             result.Append(token.Text[date.Hour < 12 ? 0 : 2]);
 
@@ -429,34 +460,34 @@ namespace ExcelNumberFormat
         /// <summary>
         /// The date texts of the locale in a [$-XXX] code, or of the culture if the format has none.
         /// </summary>
-        private static DateTimeFormatInfo GetDateTimeFormat(int lcid, CultureInfo culture)
+        private static DateTimeFormatInfo GetDateTimeFormat(Section node, CultureInfo culture)
         {
-            return LocaleCode.GetDateTimeFormat(lcid) ?? culture.DateTimeFormat;
+            return LocaleCode.GetDateTimeFormat(node.Lcid, node.TagIndex) ?? culture.DateTimeFormat;
         }
 
         /// <summary>
         /// The names of months and weekdays of the calendar or the locale in a [$-XXX] code, or of the culture if the format has none.
         /// </summary>
-        private static DateTimeFormatInfo GetDateNames(int lcid, CultureInfo culture)
+        private static DateTimeFormatInfo GetDateNames(Section node, CultureInfo culture)
         {
-            return LocaleCode.GetDateNames(lcid) ?? culture.DateTimeFormat;
+            return LocaleCode.GetDateNames(node.Lcid, node.TagIndex) ?? culture.DateTimeFormat;
         }
 
         /// <summary>
         /// Appends the weekday of "ddd", "dddd", "aaa" or "aaaa".
         /// </summary>
-        private static void AppendWeekday(StringBuilder result, DayOfWeek dayOfWeek, int digits, int lcid, CultureInfo culture)
+        private static void AppendWeekday(StringBuilder result, DayOfWeek dayOfWeek, int digits, Section node, CultureInfo culture)
         {
-            var names = GetDateNames(lcid, culture);
+            var names = GetDateNames(node, culture);
             result.Append(digits == 3 ? names.GetAbbreviatedDayName(dayOfWeek) : names.GetDayName(dayOfWeek));
         }
 
         /// <summary>
         /// The AM or PM designator, which is AM or PM if the locale has none.
         /// </summary>
-        private static string GetAmPmDesignator(int hour, int lcid, CultureInfo culture)
+        private static string GetAmPmDesignator(int hour, Section node, CultureInfo culture)
         {
-            var format = GetDateTimeFormat(lcid, culture);
+            var format = GetDateTimeFormat(node, culture);
             var designator = hour < 12 ? format.AMDesignator : format.PMDesignator;
             return string.IsNullOrEmpty(designator) ? (hour < 12 ? "AM" : "PM") : designator;
         }
