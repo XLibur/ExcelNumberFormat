@@ -359,6 +359,10 @@ namespace ExcelNumberFormat.Tests
         [Arguments("B1B")]
         [Arguments("B11")]
         [Arguments("0b1")]
+        [Arguments("[h]B1")]
+        [Arguments("[s]B1.0")]
+        [Arguments("[Red][h]B1")]
+        [Arguments("B1[h]B1")]
         public async Task RejectsB1WhereExcelDoes(string format)
         {
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
