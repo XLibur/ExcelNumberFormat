@@ -241,8 +241,15 @@ namespace ExcelNumberFormat
             var endedCommas = new SortedSet<int>();
 
             syntaxError = false;
+            var hasCalendarPrefix = ReadCalendarPrefix(reader);
+            var hasOnlyBrackets = true;
             while ((token = ReadToken(reader, out syntaxError)) != null)
             {
+                if (token.Length > 0 && token[0] == '[' && hasOnlyBrackets)
+                    hasCalendarPrefix |= ReadCalendarPrefix(reader);
+                else
+                    hasOnlyBrackets = false;
+
                 if (token == ";")
                 {
                     endedWithSeparator = true;
@@ -341,6 +348,26 @@ namespace ExcelNumberFormat
                 return null;
             }
 
+            if (hasCalendarPrefix)
+            {
+                hasDateParts |= HasSubSecond(tokens);
+                if (!hasDateParts && tokens.Exists(Token.IsPlaceholderOrDigit))
+                {
+                    syntaxError = true;
+                    return null;
+                }
+
+                if (tokens.Count == 0)
+                    tokens.Add("\"\"");
+
+                // Without a date code a . or / is only text
+                for (var i = 0; !hasDateParts && i < tokens.Count; i++)
+                {
+                    if (tokens[i] == "." || tokens[i] == "/")
+                        tokens[i] = "\\" + tokens[i];
+                }
+            }
+
             if (tokens.Count == 0)
             {
                 // Empty section between separators ("0;;0"), as opposed to the end of the format
@@ -393,7 +420,7 @@ namespace ExcelNumberFormat
             if (
                 (hasTextPart && (hasNumberPart || hasPercent)) ||
                 (hasGeneralPart && !hasDateParts && hasNumberPart) ||
-                (hasDateParts && !DateSection.IsValid(tokens)))
+                (hasDateParts && !DateSection.IsValid(tokens, hasCalendarPrefix)))
             {
                 // Excel accepts General% and AM/PM%, but no other % or digit next to these parts
                 syntaxError = true;
@@ -484,13 +511,33 @@ namespace ExcelNumberFormat
         private static bool HasSubSecondAfterColon(List<string> tokens)
         {
             var colon = tokens.IndexOf(":");
-            for (var i = colon + 2; colon >= 0 && i < tokens.Count; i++)
+            return colon >= 0 && HasSubSecond(tokens, colon + 1);
+        }
+
+        private static bool HasSubSecond(List<string> tokens, int start = 0)
+        {
+            for (var i = start + 1; i < tokens.Count; i++)
             {
                 if (tokens[i] == "0" && tokens[i - 1] == ".")
                     return true;
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Reads the B1 that selects the usual calendar at the start of a section. It prints nothing, and the section then takes no digits of a number.
+        /// </summary>
+        private static bool ReadCalendarPrefix(Tokenizer reader)
+        {
+            var hasPrefix = false;
+            while (reader.Peek() is 'B' or 'b' && reader.Peek(1) == '1')
+            {
+                reader.Advance(2);
+                hasPrefix = true;
+            }
+
+            return hasPrefix;
         }
 
         /// <summary>
