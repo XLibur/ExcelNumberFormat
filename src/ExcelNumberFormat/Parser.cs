@@ -180,10 +180,10 @@ namespace ExcelNumberFormat
             switch (index)
             {
                 case 0:
-                    return section.Condition != null && section.Condition.OnlyNegativesMeet && Evaluator.NumberSectionCount(sections) > 1;
+                    return section.Condition != null && section.Condition.HidesSignWhenMet && Evaluator.NumberSectionCount(sections) > 1;
                 case 1:
                     if (section.Condition != null)
-                        return section.Condition.OnlyNegativesMeet;
+                        return section.Condition.HidesSignWhenMet;
                     if (firstCondition == null || Evaluator.NumberSectionCount(sections) > 2)
                         return true;
                     return firstCondition.Operator != "=" && firstCondition.Value <= 0;

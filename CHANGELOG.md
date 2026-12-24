@@ -14,6 +14,7 @@
 
 ### 🐛 Bug Fixes
 
+- **A condition takes a number for equal to its operand if their difference is too large for a double.** Excel subtracts the two, so -1E+308 with `[<9E+307]"y";"n"` was `-y` and is now `-n`, and with `[=9E+307]"y";"n"` it is `y` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A locale code with more than 8 characters after `x-` is invalid.** Excel rejects `[$-x-sysdatexx]0` and `[$-ja-x-abcdefghi]0`, and the library accepted them. `[$-x-sysdatex]0` stays valid ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A format of more than 255 characters is invalid.** Excel rejects it, and the library accepted it. Excel counts UTF-16 code units, so an emoji counts as two ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **The seconds of a date or time, and their decimals, round as in Excel at a half.** 740234.1492908391 with `s.000` was `58.728` and is now `58.729` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).

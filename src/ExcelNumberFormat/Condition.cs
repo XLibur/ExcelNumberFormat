@@ -6,31 +6,38 @@
         public double Value { get; set; }
 
         /// <summary>
-        /// Whether only a negative number can meet the condition.
+        /// Whether a number that meets the condition shows without its minus sign. That is so if only a negative number can meet it.
+        /// It is also so for "=" with an operand above 0, which a negative number meets only when it is far from the operand.
         /// </summary>
-        public bool OnlyNegativesMeet => Operator switch
+        public bool HidesSignWhenMet => Operator switch
         {
             "<" => Value <= 0,
-            "<=" or "=" => Value < 0,
+            "<=" => Value < 0,
+            "=" => Value != 0,
             _ => false,
         };
 
+        /// <summary>
+        /// Whether a number meets the condition. Excel subtracts the operand from the number and looks at the sign.
+        /// A difference that is too large for a double counts as no difference, so -1E+308 is equal to 9E+307.
+        /// </summary>
         public bool Evaluate(double lhs)
         {
+            var isEqual = lhs == Value || (double.IsFinite(lhs) && double.IsInfinity(lhs - Value));
             switch (Operator)
             {
                 case "<":
-                    return lhs < Value;
+                    return !isEqual && lhs < Value;
                 case "<=":
-                    return lhs <= Value;
+                    return isEqual || lhs < Value;
                 case ">":
-                    return lhs > Value;
+                    return !isEqual && lhs > Value;
                 case ">=":
-                    return lhs >= Value;
+                    return isEqual || lhs > Value;
                 case "<>":
-                    return lhs != Value;
+                    return !isEqual;
                 case "=":
-                    return lhs == Value;
+                    return isEqual;
             }
 
             return false;
