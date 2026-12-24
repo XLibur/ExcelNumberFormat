@@ -535,6 +535,27 @@ namespace ExcelNumberFormat.Tests
             await Test(5, "0.00;;\"zero\"", "5.00");
         }
 
+        /// <summary>
+        /// Excel takes a format of up to 255 characters, counted as UTF-16 code units. Recorded with Excel 16.
+        /// </summary>
+        [Test]
+        [Arguments(255, true)]
+        [Arguments(256, false)]
+        [Arguments(300, false)]
+        public async Task FormatHasAtMost255Characters(int length, bool isValid)
+        {
+            await Assert.That(new NumberFormat(new string('#', length)).IsValid).IsEqualTo(isValid);
+            await Assert.That(new NumberFormat("0;" + new string('0', length - 4) + ";0").IsValid).IsEqualTo(isValid);
+            await Assert.That(new NumberFormat(new string('#', length - 4) + "\"\uD83D\uDE00\"").IsValid).IsEqualTo(isValid);
+        }
+
+        [Test]
+        public async Task FormatOf255CharactersStillFormats()
+        {
+            await Test(408.4912697209919, new string('#', 255), "408");
+            await Test(408.4912697209919, new string('#', 251) + "\"\uD83D\uDE00\"", "408\uD83D\uDE00");
+        }
+
         [Test]
         public async Task TestFractionConstantDenominatorTooLarge()
         {
