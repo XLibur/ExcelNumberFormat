@@ -764,6 +764,26 @@ namespace ExcelNumberFormat.Tests
             await Test(value, format, expected);
         }
 
+        // An elapsed time without any other date code adds half a second to the days and multiplies them by 60 for the seconds, by 60 for the minutes and by 24, with the rounding errors of each step. Recorded with Excel 16
+        [Test]
+        [Arguments(0.01171875, "[s]", "1012")]
+        [Arguments(0.00921875, "[s]", "796")]
+        [Arguments(0.0338136574074074, "[s]", "2922")]
+        [Arguments(0.1284548611111111, "[s]", "11099")]
+        [Arguments(673.07234375, "[s]", "58153450")]
+        [Arguments(-0.06178819444444444, "[s]", "-5339")]
+        [Arguments(0.1256886574074074, "[mm]", "181")]
+        [Arguments(0.1256886574074074, "[m]", "181")]
+        [Arguments(0.5742997685185185, "[m]", "826")]
+        [Arguments(0.1666608796296296, "[hh]", "04")]
+        [Arguments(0.1666608796296296, "[h]", "4")]
+        [Arguments(0.2916608796296296, "[h]", "6")]
+        [Arguments(1.0833275462962961, "[h]", "26")]
+        public async Task ElapsedTimeAloneRoundsLikeExcel(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
         // Excel shows Sept, am and pm for nine English locales, and Sep, AM and PM for the others. It knows no language for 5009. Recorded with Excel 16
         [Test]
         [Arguments(44082.75, "[$-1409]mmm h AM/PM", "Sept 6 pm")]
