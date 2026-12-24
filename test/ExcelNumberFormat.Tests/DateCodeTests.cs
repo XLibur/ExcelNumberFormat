@@ -827,6 +827,39 @@ namespace ExcelNumberFormat.Tests
             await Test(value, format, expected);
         }
 
+        // Excel reads a locale that is no language tag as a hexadecimal number, and it takes any text for one. A letter after F is a digit too, so G is 16 and X is 33,
+        // and any other character is its distance from the digit 0, so a space is -16 and a dash is -3. With any [$...] code, b is the year of the usual calendar. Recorded with Excel 16
+        [Test]
+        [Arguments(408.4912697209919, "[$-G]dddd mmmm", "lunedì febbraio")]
+        [Arguments(408.4912697209919, "[$-40G]dddd mmmm", "lunedì febbraio")]
+        [Arguments(408.4912697209919, "[$-x]dddd mmmm", "Senin Februari")]
+        [Arguments(408.4912697209919, "[$-4G9]dddd mmmm", "Monday February")]
+        [Arguments(408.4912697209919, "[$-0x409]dddd mmmm", "Monday February")]
+        [Arguments(408.4912697209919, "[$-g]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "lunedì|lun|febbraio|feb|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-4 09]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Monday|Mon|February|Feb|11 am|1901|1901")]
+        [Arguments(408.4912697209919, "[$-4-0-9]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Monday|Mon|February|Feb|11 AM|34|明治34")]
+        [Arguments(408.4912697209919, "[$-409 ]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Monday|Mon|February|Feb|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$- 409]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Monday|Mon|February|Feb|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-C]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "lundi|lun.|février|févr.|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-c]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "lundi|lun.|février|févr.|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-4~9]dddd\"|\"ddd\"|\"mmmm\"|\"mmm\"|\"h AM/PM\"|\"yyyy\"|\"ggge", "Monday|Mon|February|Feb|11 AM|1901|1901")]
+        [Arguments(408.4912697209919, "[$-zz]bbbb", "1901")]
+        [Arguments(408.4912697209919, "[$-ru_RU]bbbb", "1901")]
+        [Arguments(408.4912697209919, "[$-]bbbb", "1901")]
+        [Arguments(408.4912697209919, "[$-407 ]bbbb", "1901")]
+        [Arguments(408.4912697209919, "[$- 407]bbbb", "1901")]
+        [Arguments(408.4912697209919, "[$-x-abc]bbbb", "1901")]
+        [Arguments(408.4912697209919, "[$-G]bbbb", "1901")]
+        [Arguments(408.4912697209919, "[$€]bbbb", "€1901")]
+        [Arguments(408.4912697209919, "[$]bbbb", "1901")]
+        [Arguments(408.4912697209919, "[$€-]bbbb", "€1901")]
+        [Arguments(408.4912697209919, "[$-7041E]bbbb", "2444")]
+        [Arguments(408.4912697209919, "[$-]dddd", "Monday")]
+        public async Task LocaleCodeIsANumberOfAnyText(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
         // An elapsed time without any other date code adds half a second to the days and multiplies them by 60 for the seconds, by 60 for the minutes and by 24, with the rounding errors of each step. Recorded with Excel 16
         [Test]
         [Arguments(0.01171875, "[s]", "1012")]
