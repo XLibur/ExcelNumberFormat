@@ -854,6 +854,7 @@ namespace ExcelNumberFormat.Tests
         [Arguments(408.4912697209919, "[$€-]bbbb", "€1901")]
         [Arguments(408.4912697209919, "[$-7041E]bbbb", "2444")]
         [Arguments(408.4912697209919, "[$-]dddd", "Monday")]
+        [Arguments(408.4912697209919, "[$- 411]ggge", "1901")]
         public async Task LocaleCodeIsANumberOfAnyText(double value, string format, string expected)
         {
             await Test(value, format, expected);

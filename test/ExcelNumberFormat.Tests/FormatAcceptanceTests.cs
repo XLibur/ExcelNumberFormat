@@ -704,6 +704,11 @@ namespace ExcelNumberFormat.Tests
         [Arguments("0.", 128, ",", false)]
         [Arguments("0 0/", 128, "", true)]
         [Arguments("0 ", 128, "/0", true)]
+        [Arguments("0. 0/", 128, "", true)]
+        [Arguments("0. ", 128, "/0", true)]
+        [Arguments(". 0/", 128, "", true)]
+        [Arguments("0. ", 127, "", true)]
+        [Arguments("0. ", 128, "", false)]
         public async Task DecimalPlacesHaveALimit(string before, int zeros, string after, bool isValid)
         {
             var format = before + new string('0', zeros) + after;
