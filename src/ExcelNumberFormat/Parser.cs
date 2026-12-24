@@ -315,12 +315,8 @@ namespace ExcelNumberFormat
                     {
                         kind = HasValidLocale(expression) && HasValidPrivatePart(expression) ? BracketKinds.Locale : BracketKinds.None;
                         tokens.Add("\"" + parseCurrencySymbol + "\"");
-                        if (TryParseLcid(expression, out var parseLcid, out var parseTagIndex))
-                        {
-                            lcid = parseLcid;
-                            hasLcid = true;
-                            tagIndex = parseTagIndex;
-                        }
+                        lcid = ParseLcid(expression, out tagIndex);
+                        hasLcid = true;
                     }
                     else if (IsNumeralShape(expression))
                         kind = BracketKinds.NumeralShape;
@@ -1106,37 +1102,44 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// Reads the locale of [$symbol-locale], the text after the first dash. It is a language tag such as ja-JP, or else a hexadecimal locale id.
-        /// A tag comes first, as in Excel: de is German and not the id DE.
+        /// A tag comes first, as in Excel: de is German and not the id DE. A code without a locale has the id 0.
         /// </summary>
-        private static bool TryParseLcid(string token, out int lcid, out int tagIndex)
+        private static int ParseLcid(string token, out int tagIndex)
         {
-            lcid = 0;
             tagIndex = LocaleCode.NoTag;
             var dash = token.IndexOf('-');
             if (dash < 0)
-                return false;
+                return 0;
 
             var locale = token.Substring(dash + 1);
             if (locale.Equals("x-sysdate", StringComparison.OrdinalIgnoreCase))
-            {
-                lcid = SystemDateLcid;
-                return true;
-            }
+                return SystemDateLcid;
 
             if (locale.Equals("x-systime", StringComparison.OrdinalIgnoreCase))
-            {
-                lcid = SystemTimeLcid;
-                return true;
-            }
+                return SystemTimeLcid;
 
             tagIndex = LocaleCode.FindTag(locale);
-            if (tagIndex != LocaleCode.NoTag)
+            return tagIndex == LocaleCode.NoTag ? ParseLocaleId(locale) : LocaleCode.GetLcid(tagIndex);
+        }
+
+        /// <summary>
+        /// Reads a locale as a hexadecimal number the way Excel 16 does: it takes any text. A letter after F is a digit too, so G is 16 and X is 33,
+        /// and any other character is its distance from the digit 0, so a space is -16. The number has 32 bits and the rest is lost.
+        /// This is why [$-407 ] selects no language, and [$- 407] selects German.
+        /// </summary>
+        private static int ParseLocaleId(string locale)
+        {
+            const int Radix = 16;
+            const int FirstLetterValue = 10;
+            var id = 0;
+            foreach (var c in locale)
             {
-                lcid = LocaleCode.GetLcid(tagIndex);
-                return true;
+                var lower = c | 0x20;
+                var digit = lower >= 'a' && lower <= 'z' ? lower - 'a' + FirstLetterValue : c - '0';
+                id = unchecked(id * Radix + digit);
             }
 
-            return int.TryParse(locale, NumberStyles.AllowLeadingWhite | NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out lcid);
+            return id;
         }
 
         private static bool TryParseCurrencySymbol(string token, out string currencySymbol)

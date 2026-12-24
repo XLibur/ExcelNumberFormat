@@ -37,7 +37,7 @@ namespace ExcelNumberFormat
         public int Lcid { get; set; }
 
         /// <summary>
-        /// Whether the section has a locale id, which can be 0.
+        /// Whether the section has a [$...] code. Its locale id is 0 if it has only a symbol, as in [$€].
         /// </summary>
         public bool HasLcid { get; set; }
 
