@@ -516,13 +516,13 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Whether the section shows the fraction of a second after a colon, as in ":.0". Excel takes that as a date without any date code.
-        /// </summary>
-        /// <summary>
-        /// The digit placeholders after the first decimal point of a number, up to its exponent. Excel counts them also after text or a second point.
+        /// The digit placeholders after the first decimal point of a number, up to its exponent. Excel counts them also after text or a second point. It does not count them in a fraction.
         /// </summary>
         private static int CountDecimalPlaces(List<string> tokens)
         {
+            if (tokens.Contains("/"))
+                return 0;
+
             var count = 0;
             for (var i = tokens.IndexOf(".") + 1; i > 0 && i < tokens.Count && !Token.IsExponent(tokens[i]); i++)
             {
@@ -533,6 +533,9 @@ namespace ExcelNumberFormat
             return count;
         }
 
+        /// <summary>
+        /// Whether the section shows the fraction of a second after a colon, as in ":.0". Excel takes that as a date without any date code.
+        /// </summary>
         private static bool HasSubSecondAfterColon(List<string> tokens)
         {
             var colon = tokens.IndexOf(":");
