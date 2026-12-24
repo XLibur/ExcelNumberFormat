@@ -598,6 +598,31 @@ namespace ExcelNumberFormat.Tests
             await Test(value, format, expected);
         }
 
+        // The third byte of a locale code selects a calendar, which has its own years and names. Recorded with Excel 16
+        [Test]
+        [Arguments(4595.0, "[$-0]yyyy\"|\"yy\"|\"y\"|\"e\"|\"ee\"|\"g\"|\"gg\"|\"ggg\"|\"b\"|\"bbbb\"|\"mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "1912|12|12|1912|1912||||12|1912|Jul|July|Tue|Tuesday|12 AM")]
+        [Arguments(43586.0, "[$-070409]yyyy\"|\"yy\"|\"e\"|\"g\"|\"gg\"|\"ggg\"|\"bbbb\"|\"bb\"|\"mmmm\"|\"mmm\"|\"m\"|\"d\"|\"dddd", "2562|62|2019||||2562|62|พฤษภาคม|พ.ค.|5|1|พุธ")]
+        [Arguments(2958465.0, "[$-070409]yyyy\"|\"yy\"|\"e\"|\"g\"|\"gg\"|\"ggg\"|\"bbbb\"|\"bb\"|\"mmmm\"|\"mmm\"|\"m\"|\"d\"|\"dddd", "10542|42|9999||||10542|54|ธันวาคม|ธ.ค.|12|31|ศุกร์")]
+        [Arguments(43586.0, "[$-0107041E]yyyy\"|\"yy\"|\"e\"|\"g\"|\"gg\"|\"ggg\"|\"bbbb\"|\"bb\"|\"mmmm\"|\"mmm\"|\"m\"|\"d\"|\"dddd", "2562|62|2019||||2562|62|พฤษภาคม|พ.ค.|5|1|พุธ")]
+        [Arguments(43586.0, "[$-070000]yyyy\"|\"yy\"|\"e\"|\"g\"|\"gg\"|\"ggg\"|\"bbbb\"|\"bb\"|\"mmmm\"|\"mmm\"|\"m\"|\"d\"|\"dddd", "2562|62|2019||||2562|62|พฤษภาคม|พ.ค.|5|1|พุธ")]
+        [Arguments(43586.3, "[$-070401]h AM/PM", "7 ص")]
+        [Arguments(408.4912697209919, "[$-030409]yyyy\"|\"yy\"|\"e\"|\"g\"|\"gg\"|\"ggg\"|\"bbbb\"|\"bb\"|\"mmmm\"|\"mmm\"|\"m\"|\"d\"|\"dddd", "34|34|34|M|明|明治|1901|01|February|Feb|2|11|Monday")]
+        [Arguments(43586.0, "[$-03041E]yyyy\"|\"yy\"|\"e\"|\"g\"|\"gg\"|\"ggg\"|\"bbbb\"|\"bb\"|\"mmmm\"|\"mmm\"|\"m\"|\"d\"|\"dddd", "01|01|1|R|令|令和|2019|19|May|May|5|1|Wednesday")]
+        [Arguments(2958465.0, "[$-030409]yyyy\"|\"yy\"|\"e\"|\"g\"|\"gg\"|\"ggg\"|\"bbbb\"|\"bb\"|\"mmmm\"|\"mmm\"|\"m\"|\"d\"|\"dddd", "7981|7981|7981|R|令|令和|9999|99|December|Dec|12|31|Friday")]
+        [Arguments(4595.0, "[$-30411]yyyy\"|\"yy\"|\"y\"|\"e\"|\"ee\"|\"g\"|\"gg\"|\"ggg\"|\"b\"|\"bbbb\"|\"mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "01|01|01|1|01|T|大|大正|12|1912|7|7月|火|火曜日|12 午前")]
+        [Arguments(4595.0, "[$-830411]yyyy\"|\"yy\"|\"y\"|\"e\"|\"ee\"|\"g\"|\"gg\"|\"ggg\"|\"b\"|\"bbbb\"|\"mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"h AM/PM", "01|01|01|1|01|T|大|大正|12|1912|7|7月|火|火曜日|12 午前")]
+        [Arguments(43586.0, "[$-010411]yyyy\"|\"yy\"|\"e\"|\"g\"|\"gg\"|\"ggg\"|\"bbbb\"|\"bb\"|\"mmmm\"|\"mmm\"|\"m\"|\"d\"|\"dddd", "2019|19|2019||||2019|19|5月|5|5|1|水曜日")]
+        [Arguments(43586.0, "[$-020411]yyyy\"|\"yy\"|\"e\"|\"g\"|\"gg\"|\"ggg\"|\"bbbb\"|\"bb\"|\"mmmm\"|\"mmm\"|\"m\"|\"d\"|\"dddd", "2019|19|2019||||2019|19|May|May|5|1|Wednesday")]
+        [Arguments(43586.0, "[$-050409]yyyy\"|\"yy\"|\"e\"|\"g\"|\"gg\"|\"ggg\"|\"bbbb\"|\"bb\"|\"mmmm\"|\"mmm\"|\"m\"|\"d\"|\"dddd", "4352|52|2019||||2019|19|May|May|5|1|Wednesday")]
+        [Arguments(2958465.0, "[$-050412]yyyy\"|\"yy\"|\"e\"|\"g\"|\"gg\"|\"ggg\"|\"bbbb\"|\"bb\"|\"mmmm\"|\"mmm\"|\"m\"|\"d\"|\"dddd", "12332|32|9999||||9999|99|12월|12|12|31|금요일")]
+        [Arguments(43586.0, "[$-0D0411]yyyy\"|\"yy\"|\"e\"|\"g\"|\"gg\"|\"ggg\"|\"bbbb\"|\"bb\"|\"mmmm\"|\"mmm\"|\"m\"|\"d\"|\"dddd", "2019|19|2019||||2019|19|May|May|5|1|Wednesday")]
+        [Arguments(43586.0, "[$-150411]yyyy\"|\"yy\"|\"e\"|\"g\"|\"gg\"|\"ggg\"|\"bbbb\"|\"bb\"|\"mmmm\"|\"mmm\"|\"m\"|\"d\"|\"dddd", "2019|19|2019||||2019|19|May|May|5|1|Wednesday")]
+        [Arguments(43586.0, "[$-180411]yyyy\"|\"yy\"|\"e\"|\"g\"|\"gg\"|\"ggg\"|\"bbbb\"|\"bb\"|\"mmmm\"|\"mmm\"|\"m\"|\"d\"|\"dddd", "2019|19|2019||||2019|19|5月|5|5|1|水曜日")]
+        public async Task LocaleCodeSelectsCalendar(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
         // The locale code selects the names of the months too. Recorded with Excel 16
         [Test]
         [Arguments(408.6, "[$-407]mmmm", "Februar")]
