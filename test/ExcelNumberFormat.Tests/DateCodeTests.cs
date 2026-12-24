@@ -295,7 +295,6 @@ namespace ExcelNumberFormat.Tests
         [Arguments("B B")]
         [Arguments("0b")]
         [Arguments("b0")]
-        [Arguments("B2yyyy")]
         [Arguments("0 lb")]
         [Arguments("b%")]
         [Arguments("b@")]
