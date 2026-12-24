@@ -19,6 +19,9 @@ namespace ExcelNumberFormat
 
         public ExponentialSection Exponential { get; set; }
 
+        /// <summary>
+        /// The fraction of a fraction section. A system date or time that replaced such a section keeps it, as Excel shows ##### where it cannot show the fraction.
+        /// </summary>
         public FractionSection Fraction { get; set; }
 
         public DecimalSection Number { get; set; }
@@ -32,6 +35,11 @@ namespace ExcelNumberFormat
         /// Locale id from a [$-XXX] token, or 0 if none.
         /// </summary>
         public int Lcid { get; set; }
+
+        /// <summary>
+        /// Whether the section has a locale id, which can be 0.
+        /// </summary>
+        public bool HasLcid { get; set; }
 
         /// <summary>
         /// Whether the section has a numeral shape such as [DBNum1]. General then shows up to 15 digits and no exponent. The digits themselves stay 0 to 9.

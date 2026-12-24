@@ -222,6 +222,30 @@ namespace ExcelNumberFormat.Tests
             await Test(value, format, expected);
         }
 
+        // Excel subtracts the operand from the number. A difference too large for a double counts as no difference, so the two are equal. Recorded with Excel 16
+        [Test]
+        [Arguments(-1e308, "[<7.97693134862315e307]\"y\";\"n\"", "-y")]
+        [Arguments(-1e308, "[<7.97693134862316e307]\"y\";\"n\"", "-n")]
+        [Arguments(-1e308, "[>7.97693134862316e307]\"y\";\"n\"", "-n")]
+        [Arguments(-1e308, "[=7.97693134862315e307]\"y\";\"n\"", "-n")]
+        [Arguments(-1e308, "[=7.97693134862316e307]\"y\";\"n\"", "y")]
+        [Arguments(-1e308, "[<>7.97693134862315e307]\"y\";\"n\"", "-y")]
+        [Arguments(-1e308, "[<>7.97693134862316e307]\"y\";\"n\"", "-n")]
+        [Arguments(-1e308, "[>=7.97693134862315e307]\"y\";\"n\"", "-n")]
+        [Arguments(-1e308, "[>=7.97693134862316e307]\"y\";\"n\"", "-y")]
+        [Arguments(-1e308, "[<=7.97693134862316e307]\"y\";\"n\"", "-y")]
+        [Arguments(1e308, "[>-7.97693134862315e307]\"y\";\"n\"", "y")]
+        [Arguments(1e308, "[>-7.97693134862316e307]\"y\";\"n\"", "n")]
+        [Arguments(1e308, "[=-7.97693134862316e307]\"y\";\"n\"", "y")]
+        [Arguments(1e308, "[<=-8.98e307]\"y\";\"n\"", "y")]
+        [Arguments(-1e308, "[<8.98e307]\"y\";\"n\"", "-n")]
+        [Arguments(-1.7e308, "[<5e307]\"y\";\"n\"", "-n")]
+        [Arguments(-1e308, "[<-8.98e307]\"y\";\"n\"", "y")]
+        public async Task NumberFarFromOperandIsEqualToIt(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
         // Written as 0.1 to 1 times a power of ten, an operand must have a power from -308 to 308, also when it is 0. Recorded with Excel 16
         [Test]
         [Arguments("[<1e307]0", true)]

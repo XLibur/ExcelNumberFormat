@@ -631,6 +631,46 @@ namespace ExcelNumberFormat.Tests
             await Assert.That(new NumberFormat(format).IsValid).IsTrue();
         }
 
+        /// <summary>
+        /// A locale code can be a language tag, where an x starts a private part, as in [$-x-sysdate]. Excel takes up to 8 characters after "x-". Recorded with Excel 16.
+        /// </summary>
+        [Test]
+        [Arguments("[$-x-sysdatex]0", true)]
+        [Arguments("[$-x-sysdatexx]0", false)]
+        [Arguments("[$-x-sysdate-]0", true)]
+        [Arguments("[$-x-sysdate-x]0", false)]
+        [Arguments("[$-X-sysdatexx]0", false)]
+        [Arguments("[$-x-systimexx]dddd", false)]
+        [Arguments("[$-x-abc-d]0", true)]
+        [Arguments("[$-x-a--]0", true)]
+        [Arguments("[$-x-12345678]0", true)]
+        [Arguments("[$-x-123456789]0", false)]
+        [Arguments("[$-x-sysdate x]0", false)]
+        [Arguments("[$-x- sysdatexx]0", false)]
+        [Arguments("[$-x -sysdatexx]0", true)]
+        [Arguments("[$- x-sysdatexx]0", true)]
+        [Arguments("[$-ja-x-abcdefgh]0", true)]
+        [Arguments("[$-ja-x-abcdefghi]0", false)]
+        [Arguments("[$-en-US-x-ab-cd]0", true)]
+        [Arguments("[$-en-US-x-abcdefghi]0", false)]
+        [Arguments("[$-409-x-abcdefghi]0", false)]
+        [Arguments("[$-x-abcdefghi-409]0", false)]
+        [Arguments("[$-xx-abcdefghij]0", true)]
+        [Arguments("[$-y-abcdefghij]0", true)]
+        [Arguments("[$-abcdefghijk]0", true)]
+        [Arguments("[$-xsysdatexx]0", true)]
+        [Arguments("[$x-sysdatexx]0", true)]
+        [Arguments("[$x-x-abcdefghi]0", false)]
+        [Arguments("[$x-x-a-b]0", true)]
+        [Arguments("[$€-x-sysdatexx]0", false)]
+        [Arguments("0;[$-x-a-b]0", true)]
+        [Arguments("0;[$-x-abcdefghi]0", false)]
+        [Arguments("[$-x-abcdefghi]General", false)]
+        public async Task PrivatePartOfLocaleCode(string format, bool isValid)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
+
         // Recorded with Excel 16. A lowercase e is the year, but an uppercase E with a sign is an exponent.
         [Test]
         [Arguments("E+y", false)]

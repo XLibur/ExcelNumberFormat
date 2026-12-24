@@ -9,12 +9,12 @@ namespace ExcelNumberFormat
         /// <summary>
         /// Whether Excel accepts a section with a date, time or elapsed time. Excel's rules, found by testing Excel 16:
         /// digits are allowed only as the .0, .00 or .000 of a second, and a % only in a section where AM/PM is the only code.
-        /// A . or / needs a date part or a colon before it. There is one elapsed time such as [m], with no AM/PM after it, and no hour or time of the same unit before it.
+        /// A . or / needs a date part, a colon or the B1 of <paramref name="hasCalendarPrefix"/> before it. There is one elapsed time such as [m], with no AM/PM after it, and no hour or time of the same unit before it.
         /// </summary>
-        public static bool IsValid(List<string> tokens)
+        public static bool IsValid(List<string> tokens, bool hasCalendarPrefix)
         {
             var allowsPercent = !tokens.Exists(token => token == "0" || (Token.IsDatePart(token) && !Token.IsAmPm(token)));
-            var hasStarted = false;
+            var hasStarted = hasCalendarPrefix;
             var hasElapsedTime = false;
             var subSecondDigits = MaxSubSecondDigits;
             var usedUnits = "";

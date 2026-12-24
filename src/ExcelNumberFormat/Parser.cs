@@ -12,11 +12,19 @@ namespace ExcelNumberFormat
 
         public const int SystemTimeLcid = 0xF400;
 
+        /// <summary>
+        /// The most characters Excel takes for a format, counted as UTF-16 code units.
+        /// </summary>
+        private const int MaxFormatLength = 255;
+
         public static List<Section> ParseSections(string formatString, out bool syntaxError)
         {
-            var tokenizer = new Tokenizer(formatString);
             var sections = new List<Section>();
-            syntaxError = false;
+            syntaxError = formatString != null && formatString.Length > MaxFormatLength;
+            if (syntaxError)
+                return sections;
+
+            var tokenizer = new Tokenizer(formatString);
             while (true)
             {
                 var section = ParseSection(tokenizer, sections.Count, out var sectionSyntaxError, out var endedWithSeparator);
@@ -84,6 +92,7 @@ namespace ExcelNumberFormat
                 Color = section.Color,
                 Condition = section.Condition,
                 Lcid = section.Lcid,
+                Fraction = section.Type == SectionType.Fraction ? section.Fraction : null,
                 GeneralTextDateDurationParts = new List<string>(),
                 DateTokens = new[] { new DateToken(kind) }
             };
@@ -172,10 +181,10 @@ namespace ExcelNumberFormat
             switch (index)
             {
                 case 0:
-                    return section.Condition != null && section.Condition.OnlyNegativesMeet && Evaluator.NumberSectionCount(sections) > 1;
+                    return section.Condition != null && section.Condition.HidesSignWhenMet && Evaluator.NumberSectionCount(sections) > 1;
                 case 1:
                     if (section.Condition != null)
-                        return section.Condition.OnlyNegativesMeet;
+                        return section.Condition.HidesSignWhenMet;
                     if (firstCondition == null || Evaluator.NumberSectionCount(sections) > 2)
                         return true;
                     return firstCondition.Operator != "=" && firstCondition.Value <= 0;
@@ -225,14 +234,22 @@ namespace ExcelNumberFormat
             Condition condition = null;
             Color color = null;
             var lcid = 0;
+            var hasLcid = false;
             string token;
             string previous = null;
             List<string> tokens = new List<string>();
             var endedCommas = new SortedSet<int>();
 
             syntaxError = false;
+            var hasCalendarPrefix = ReadCalendarPrefix(reader);
+            var hasOnlyBrackets = true;
             while ((token = ReadToken(reader, out syntaxError)) != null)
             {
+                if (token.Length > 0 && token[0] == '[' && hasOnlyBrackets && !Token.IsDatePart(token))
+                    hasCalendarPrefix |= ReadCalendarPrefix(reader);
+                else
+                    hasOnlyBrackets = false;
+
                 if (token == ";")
                 {
                     endedWithSeparator = true;
@@ -295,10 +312,13 @@ namespace ExcelNumberFormat
                     }
                     else if (TryParseCurrencySymbol(expression, out var parseCurrencySymbol))
                     {
-                        kind = BracketKinds.Locale;
+                        kind = HasValidPrivatePart(expression) ? BracketKinds.Locale : BracketKinds.None;
                         tokens.Add("\"" + parseCurrencySymbol + "\"");
                         if (TryParseLcid(expression, out var parseLcid))
+                        {
                             lcid = parseLcid;
+                            hasLcid = true;
+                        }
                     }
                     else if (IsNumeralShape(expression))
                         kind = BracketKinds.NumeralShape;
@@ -326,6 +346,26 @@ namespace ExcelNumberFormat
             {
                 syntaxError = true;
                 return null;
+            }
+
+            if (hasCalendarPrefix)
+            {
+                hasDateParts |= HasSubSecond(tokens);
+                if (!hasDateParts && tokens.Exists(Token.IsPlaceholderOrDigit))
+                {
+                    syntaxError = true;
+                    return null;
+                }
+
+                if (tokens.Count == 0)
+                    tokens.Add("\"\"");
+
+                // Without a date code a . or / is only text
+                for (var i = 0; !hasDateParts && i < tokens.Count; i++)
+                {
+                    if (tokens[i] == "." || tokens[i] == "/")
+                        tokens[i] = "\\" + tokens[i];
+                }
             }
 
             if (tokens.Count == 0)
@@ -380,7 +420,7 @@ namespace ExcelNumberFormat
             if (
                 (hasTextPart && (hasNumberPart || hasPercent)) ||
                 (hasGeneralPart && !hasDateParts && hasNumberPart) ||
-                (hasDateParts && !DateSection.IsValid(tokens)))
+                (hasDateParts && !DateSection.IsValid(tokens, hasCalendarPrefix)))
             {
                 // Excel accepts General% and AM/PM%, but no other % or digit next to these parts
                 syntaxError = true;
@@ -393,6 +433,7 @@ namespace ExcelNumberFormat
                 Color = color,
                 Condition = condition,
                 Lcid = lcid,
+                HasLcid = hasLcid,
                 HasNumeralShape = (bracketKinds & BracketKinds.NumeralShape) != 0
             };
 
@@ -470,13 +511,33 @@ namespace ExcelNumberFormat
         private static bool HasSubSecondAfterColon(List<string> tokens)
         {
             var colon = tokens.IndexOf(":");
-            for (var i = colon + 2; colon >= 0 && i < tokens.Count; i++)
+            return colon >= 0 && HasSubSecond(tokens, colon + 1);
+        }
+
+        private static bool HasSubSecond(List<string> tokens, int start = 0)
+        {
+            for (var i = start + 1; i < tokens.Count; i++)
             {
                 if (tokens[i] == "0" && tokens[i - 1] == ".")
                     return true;
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Reads the B1 that selects the usual calendar at the start of a section. It prints nothing, and the section then takes no digits of a number.
+        /// </summary>
+        private static bool ReadCalendarPrefix(Tokenizer reader)
+        {
+            var hasPrefix = false;
+            while (reader.Peek() is 'B' or 'b' && reader.Peek(1) == '1')
+            {
+                reader.Advance(2);
+                hasPrefix = true;
+            }
+
+            return hasPrefix;
         }
 
         /// <summary>
@@ -999,6 +1060,23 @@ namespace ExcelNumberFormat
             tokenizer.ReadOneOrMore(' ');
             return int.TryParse(ReadDigits(tokenizer), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
                 && number >= 1 && number <= 56;
+        }
+
+        /// <summary>
+        /// The locale of [$symbol-locale] can be a language tag such as ja-JP, where a part of only "x" starts the private part, as in x-sysdate.
+        /// Excel's rule, found by testing Excel 16: it rejects more than 8 characters after the first "x-", whatever they are.
+        /// </summary>
+        private static bool HasValidPrivatePart(string token)
+        {
+            const int MaxPrivateLength = 8;
+            var start = token.IndexOf('-') + 1;
+            for (var i = start; start > 0 && i + 1 < token.Length; i++)
+            {
+                if ((token[i] == 'x' || token[i] == 'X') && token[i + 1] == '-' && token[i - 1] == '-')
+                    return token.Length - (i + 2) <= MaxPrivateLength;
+            }
+
+            return true;
         }
 
         private static bool TryParseLcid(string token, out int lcid)
