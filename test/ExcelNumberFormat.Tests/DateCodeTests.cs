@@ -295,7 +295,6 @@ namespace ExcelNumberFormat.Tests
         [Arguments("B B")]
         [Arguments("0b")]
         [Arguments("b0")]
-        [Arguments("b1")]
         [Arguments("B2yyyy")]
         [Arguments("0 lb")]
         [Arguments("b%")]
@@ -303,6 +302,64 @@ namespace ExcelNumberFormat.Tests
         [Arguments("/b")]
         [Arguments("ƀ")]
         public async Task RejectsBWhereExcelDoes(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        // B1 selects the usual calendar. At the start of a section it prints nothing, and the section then takes no digits of a number. Recorded with Excel 16
+        [Test]
+        [Arguments(Morning, "B1yyyy", "1901")]
+        [Arguments(Morning, "b1yyyy", "1901")]
+        [Arguments(Morning, "B1B1yyyy", "1901")]
+        [Arguments(Morning, "[Red]B1yyyy", "1901")]
+        [Arguments(Morning, "B1[$-409]yyyy", "1901")]
+        [Arguments(Morning, "[$€-409]B1yyyy", "€1901")]
+        [Arguments(Morning, "0;B1yyyy", "408")]
+        [Arguments(Morning, "B1bbbb", "2444")]
+        [Arguments(Morning, "B1Byyyy", "441901")]
+        [Arguments(Morning, "B1mmmm d, yyyy", "February 11, 1901")]
+        [Arguments(Morning, "B1h:mm AM/PM", "11:47 AM")]
+        [Arguments(Morning, "B1[s]", "35293646")]
+        [Arguments(Morning, "B1.0", ".7")]
+        [Arguments(Morning, "B1.000", ".704")]
+        [Arguments(Morning, "B1.0yyyy", ".71901")]
+        [Arguments(Morning, "B1d/m", "11/2")]
+        [Arguments(Morning, "B1", "")]
+        [Arguments(-1.5, "B1", "-")]
+        [Arguments(-1.5, "yyyy;B1", "")]
+        [Arguments(Morning, "B1.", ".")]
+        [Arguments(-1.5, "B1//", "-//")]
+        [Arguments(-1.5, "B1%", "-%")]
+        [Arguments(Morning, "B1x", "x")]
+        [Arguments(-1.5, "B1\"x\"General", "-x1.5")]
+        [Arguments(Morning, "B1General\"x\"", "408.4912697x")]
+        [Arguments(Morning, "B1@", "408.4912697")]
+        [Arguments(-1.5, "B1d", "-1.5")]
+        public async Task B1PrintsNothing(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        [Test]
+        [Arguments("B1 0")]
+        [Arguments("B1#")]
+        [Arguments("B1?/?")]
+        [Arguments("B1E+0")]
+        [Arguments("B10.0")]
+        [Arguments("B1\"x\"0")]
+        [Arguments("B1.#")]
+        [Arguments("B1.0000")]
+        [Arguments("B1.0%")]
+        [Arguments("B1d%")]
+        [Arguments("B1yyyy@")]
+        [Arguments("\"x\"B1yyyy")]
+        [Arguments(" B1yyyy")]
+        [Arguments("bB1yyyy")]
+        [Arguments("B1 b1")]
+        [Arguments("B1B")]
+        [Arguments("B11")]
+        [Arguments("0b1")]
+        public async Task RejectsB1WhereExcelDoes(string format)
         {
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
         }
