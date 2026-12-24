@@ -245,7 +245,7 @@ namespace ExcelNumberFormat
             var hasOnlyBrackets = true;
             while ((token = ReadToken(reader, out syntaxError)) != null)
             {
-                if (token.Length > 0 && token[0] == '[' && hasOnlyBrackets)
+                if (token.Length > 0 && token[0] == '[' && hasOnlyBrackets && !Token.IsDatePart(token))
                     hasCalendarPrefix |= ReadCalendarPrefix(reader);
                 else
                     hasOnlyBrackets = false;
