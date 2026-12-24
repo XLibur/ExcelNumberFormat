@@ -312,7 +312,7 @@ namespace ExcelNumberFormat
                     }
                     else if (TryParseCurrencySymbol(expression, out var parseCurrencySymbol))
                     {
-                        kind = HasValidPrivatePart(expression) ? BracketKinds.Locale : BracketKinds.None;
+                        kind = HasValidLocale(expression) && HasValidPrivatePart(expression) ? BracketKinds.Locale : BracketKinds.None;
                         tokens.Add("\"" + parseCurrencySymbol + "\"");
                         if (TryParseLcid(expression, out var parseLcid))
                         {
@@ -1060,6 +1060,28 @@ namespace ExcelNumberFormat
             tokenizer.ReadOneOrMore(' ');
             return int.TryParse(ReadDigits(tokenizer), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
                 && number >= 1 && number <= 56;
+        }
+
+        /// <summary>
+        /// The locale of [$symbol-locale] is the text after the first dash. Excel's rule, found by testing Excel 16: it rejects a locale that starts with a dash, as in [$--409], and one with a character that is not ASCII.
+        /// </summary>
+        private static bool HasValidLocale(string token)
+        {
+            const char LastAsciiCharacter = '\u007f';
+            var start = token.IndexOf('-') + 1;
+            if (start == 0)
+                return true;
+
+            if (start < token.Length && token[start] == '-')
+                return false;
+
+            for (var i = start; i < token.Length; i++)
+            {
+                if (token[i] > LastAsciiCharacter)
+                    return false;
+            }
+
+            return true;
         }
 
         /// <summary>
