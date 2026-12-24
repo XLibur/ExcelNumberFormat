@@ -8,6 +8,8 @@ namespace ExcelNumberFormat
     /// </summary>
     internal static class LocaleCode
     {
+        private const int MonthsPerYear = 12;
+
         private static readonly ConcurrentDictionary<int, DateTimeFormatInfo> Formats = new ConcurrentDictionary<int, DateTimeFormatInfo>();
 
         /// <summary>
@@ -17,31 +19,15 @@ namespace ExcelNumberFormat
         {
             // The language is in the low 16 bits, the rest selects calendar and numeral systems
             var language = lcid & 0xFFFF;
-            if (!SelectsLanguage(language))
-                return null;
-
-            if (Formats.TryGetValue(language, out var format))
-                return format;
-
-            try
-            {
-                format = CreateDateTimeFormat(language);
-            }
-            catch (CultureNotFoundException)
-            {
-                format = null;
-            }
-
-            Formats[language] = format;
-            return format;
+            return SelectsLanguage(language) ? Formats.GetOrAdd(language, CreateDateTimeFormat) : null;
         }
 
         /// <summary>
         /// Whether a locale id names a language. [$-1] and [$-2] select the user's own settings, [$-F800] and [$-F400] the system formats.
         /// </summary>
-        private static bool SelectsLanguage(int lcid)
+        private static bool SelectsLanguage(int language)
         {
-            switch (lcid & 0xFFFF)
+            switch (language)
             {
                 case 0:
                 case 1:
@@ -54,33 +40,59 @@ namespace ExcelNumberFormat
             }
         }
 
+        /// <summary>
+        /// The names that Excel shows for a locale id, or null for an id that Excel does not know. It shows the user's own names for such an id.
+        /// </summary>
         private static DateTimeFormatInfo CreateDateTimeFormat(int language)
         {
-            switch (language)
+            var row = FindRow(language);
+            if (row < 0)
+                return null;
+
+            var designators = LocaleNames.Designators[LocaleNames.Rows[row + 5]].Split('|');
+            return new DateTimeFormatInfo()
             {
-                // The United Kingdom, Australia, Canada, India and Malaysia: Excel shows Sep, AM and PM, and .NET shows Sept or another AM and PM
-                case 0x809:
-                case 0xC09:
-                case 0x1009:
-                case 0x4009:
-                case 0x4409:
-                    return DateTimeFormatInfo.InvariantInfo;
+                AbbreviatedMonthNames = SplitMonths(LocaleNames.AbbreviatedMonths[LocaleNames.Rows[row + 1]]),
+                MonthNames = SplitMonths(LocaleNames.Months[LocaleNames.Rows[row + 2]]),
+                AbbreviatedDayNames = LocaleNames.AbbreviatedDays[LocaleNames.Rows[row + 3]].Split('|'),
+                DayNames = LocaleNames.Days[LocaleNames.Rows[row + 4]].Split('|'),
+                AMDesignator = designators[0],
+                PMDesignator = designators[1]
+            };
+        }
+
+        /// <summary>
+        /// The index in <see cref="LocaleNames.Rows"/> of the row for a locale id, or -1 if there is none.
+        /// </summary>
+        private static int FindRow(int language)
+        {
+            var low = 0;
+            var high = LocaleNames.Rows.Length / LocaleNames.RowLength - 1;
+            while (low <= high)
+            {
+                var middle = (low + high) / 2;
+                var id = LocaleNames.Rows[middle * LocaleNames.RowLength];
+                if (id == language)
+                    return middle * LocaleNames.RowLength;
+
+                if (id < language)
+                    low = middle + 1;
+                else
+                    high = middle - 1;
             }
 
-            var format = CultureInfo.GetCultureInfo(language).DateTimeFormat;
+            return -1;
+        }
 
-            // .NET has no names for some locales, and numbers their months M01 to M12. Excel shows most of these in English.
-            if (format.MonthNames[0] == "M01")
-                return DateTimeFormatInfo.InvariantInfo;
-
-            // The date codes count months of the Gregorian calendar, whatever calendar the locale uses
-            if (!(format.Calendar is GregorianCalendar))
-            {
-                format = (DateTimeFormatInfo)format.Clone();
-                format.Calendar = new GregorianCalendar();
-            }
-
-            return format;
+        /// <summary>
+        /// .NET wants a thirteenth month, which is empty in a calendar of twelve.
+        /// </summary>
+        private static string[] SplitMonths(string names)
+        {
+            var months = new string[MonthsPerYear + 1];
+            names.Split('|').CopyTo(months, 0);
+            months[MonthsPerYear] = string.Empty;
+            return months;
         }
     }
 }
