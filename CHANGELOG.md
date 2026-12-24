@@ -14,6 +14,7 @@
 
 ### 🐛 Bug Fixes
 
+- **A format of more than 255 characters is invalid.** Excel rejects it, and the library accepted it. Excel counts UTF-16 code units, so an emoji counts as two ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **The seconds of a date or time, and their decimals, round as in Excel at a half.** 740234.1492908391 with `s.000` was `58.728` and is now `58.729` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A locale code with a space at its end, such as `[$-407 ]`, has no effect.** Excel ignores it, and the library used it ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A locale code such as `[$-407]` selects the language of `mmm`, `mmmm` and `mmmmm`.** It selected only the names of the weekdays, so `[$-407]mmmm` showed `February` and is now `Februar`. The codes of the United Kingdom, Australia, Canada, India and Malaysia show `Sep`, `AM` and `PM` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).

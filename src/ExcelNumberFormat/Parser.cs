@@ -12,11 +12,19 @@ namespace ExcelNumberFormat
 
         public const int SystemTimeLcid = 0xF400;
 
+        /// <summary>
+        /// The most characters Excel takes for a format, counted as UTF-16 code units.
+        /// </summary>
+        private const int MaxFormatLength = 255;
+
         public static List<Section> ParseSections(string formatString, out bool syntaxError)
         {
-            var tokenizer = new Tokenizer(formatString);
             var sections = new List<Section>();
-            syntaxError = false;
+            syntaxError = formatString != null && formatString.Length > MaxFormatLength;
+            if (syntaxError)
+                return sections;
+
+            var tokenizer = new Tokenizer(formatString);
             while (true)
             {
                 var section = ParseSection(tokenizer, sections.Count, out var sectionSyntaxError, out var endedWithSeparator);
