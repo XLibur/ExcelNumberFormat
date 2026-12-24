@@ -42,6 +42,11 @@ namespace ExcelNumberFormat
         public bool HasLcid { get; set; }
 
         /// <summary>
+        /// The index in <see cref="LocaleNames.Tags"/> of the language tag of a locale code such as [$-ja-JP], or -1 if the code has none.
+        /// </summary>
+        public int TagIndex { get; set; } = LocaleCode.NoTag;
+
+        /// <summary>
         /// Whether the section has a numeral shape such as [DBNum1]. General then shows up to 15 digits and no exponent. The digits themselves stay 0 to 9.
         /// </summary>
         public bool HasNumeralShape { get; set; }

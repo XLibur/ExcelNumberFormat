@@ -235,6 +235,7 @@ namespace ExcelNumberFormat
             Color color = null;
             var lcid = 0;
             var hasLcid = false;
+            var tagIndex = LocaleCode.NoTag;
             string token;
             string previous = null;
             List<string> tokens = new List<string>();
@@ -314,10 +315,11 @@ namespace ExcelNumberFormat
                     {
                         kind = HasValidLocale(expression) && HasValidPrivatePart(expression) ? BracketKinds.Locale : BracketKinds.None;
                         tokens.Add("\"" + parseCurrencySymbol + "\"");
-                        if (TryParseLcid(expression, out var parseLcid))
+                        if (TryParseLcid(expression, out var parseLcid, out var parseTagIndex))
                         {
                             lcid = parseLcid;
                             hasLcid = true;
+                            tagIndex = parseTagIndex;
                         }
                     }
                     else if (IsNumeralShape(expression))
@@ -434,6 +436,7 @@ namespace ExcelNumberFormat
                 Condition = condition,
                 Lcid = lcid,
                 HasLcid = hasLcid,
+                TagIndex = tagIndex,
                 HasNumeralShape = (bracketKinds & BracketKinds.NumeralShape) != 0
             };
 
@@ -1101,23 +1104,39 @@ namespace ExcelNumberFormat
             return true;
         }
 
-        private static bool TryParseLcid(string token, out int lcid)
+        /// <summary>
+        /// Reads the locale of [$symbol-locale], the text after the first dash. It is a language tag such as ja-JP, or else a hexadecimal locale id.
+        /// A tag comes first, as in Excel: de is German and not the id DE.
+        /// </summary>
+        private static bool TryParseLcid(string token, out int lcid, out int tagIndex)
         {
-            // [$symbol-HEX]: hexadecimal locale id after the first dash
             lcid = 0;
+            tagIndex = LocaleCode.NoTag;
             var dash = token.IndexOf('-');
             if (dash < 0)
                 return false;
 
             var locale = token.Substring(dash + 1);
             if (locale.Equals("x-sysdate", StringComparison.OrdinalIgnoreCase))
+            {
                 lcid = SystemDateLcid;
-            else if (locale.Equals("x-systime", StringComparison.OrdinalIgnoreCase))
-                lcid = SystemTimeLcid;
-            else
-                return int.TryParse(locale, NumberStyles.AllowLeadingWhite | NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out lcid);
+                return true;
+            }
 
-            return true;
+            if (locale.Equals("x-systime", StringComparison.OrdinalIgnoreCase))
+            {
+                lcid = SystemTimeLcid;
+                return true;
+            }
+
+            tagIndex = LocaleCode.FindTag(locale);
+            if (tagIndex != LocaleCode.NoTag)
+            {
+                lcid = LocaleCode.GetLcid(tagIndex);
+                return true;
+            }
+
+            return int.TryParse(locale, NumberStyles.AllowLeadingWhite | NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out lcid);
         }
 
         private static bool TryParseCurrencySymbol(string token, out string currencySymbol)

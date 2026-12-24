@@ -1,4 +1,5 @@
-﻿using System.Collections.Concurrent;
+﻿using System;
+using System.Collections.Concurrent;
 using System.Globalization;
 
 namespace ExcelNumberFormat
@@ -12,6 +13,7 @@ namespace ExcelNumberFormat
 
         private const int EnglishLanguage = 0x409;
         private const int JapaneseLanguage = 0x411;
+        private const int JapaneseNeutralLanguage = 0x11;
         private const int KoreanLanguage = 0x412;
         private const int ThaiLanguage = 0x41E;
 
@@ -29,12 +31,67 @@ namespace ExcelNumberFormat
         /// </summary>
         private const int KoreanYearOffset = 2333;
 
+        /// <summary>
+        /// The index of a locale code without a language tag.
+        /// </summary>
+        public const int NoTag = -1;
+
+        /// <summary>
+        /// The key in <see cref="Formats"/> of the first language tag. A locale id is its own key and has 16 bits.
+        /// </summary>
+        private const int FirstTagKey = 0x10000;
+
         private static readonly ConcurrentDictionary<int, DateTimeFormatInfo> Formats = new ConcurrentDictionary<int, DateTimeFormatInfo>();
+
+        /// <summary>
+        /// The index in <see cref="LocaleNames.Tags"/> of the longest tag that Excel knows and that the locale of a locale code starts with, or <see cref="NoTag"/>.
+        /// Excel takes a tag in any case, and it drops the parts that it does not know from the end: ja-XX is ja.
+        /// </summary>
+        public static int FindTag(string locale)
+        {
+            var tag = locale.ToLowerInvariant();
+            while (true)
+            {
+                var index = Array.BinarySearch(LocaleNames.Tags, tag, StringComparer.Ordinal);
+                if (index >= 0)
+                    return index;
+
+                var dash = tag.LastIndexOf('-');
+                if (dash < 0)
+                    return NoTag;
+
+                tag = tag.Substring(0, dash);
+            }
+        }
+
+        /// <summary>
+        /// The locale id of a language tag, or 0 if it has none.
+        /// </summary>
+        public static int GetLcid(int tagIndex)
+        {
+            return LocaleNames.TagRows[tagIndex * LocaleNames.RowLength];
+        }
+
+        /// <summary>
+        /// The names of months and weekdays and the AM and PM designators for a language tag or a locale id, or null if they select no language and the culture's own apply.
+        /// </summary>
+        public static DateTimeFormatInfo GetDateTimeFormat(int lcid, int tagIndex)
+        {
+            return tagIndex == NoTag ? GetDateTimeFormat(lcid) : Formats.GetOrAdd(FirstTagKey + tagIndex, CreateDateTimeFormat);
+        }
+
+        /// <summary>
+        /// The names of months and weekdays for a language tag or a locale id, or null if the culture's own apply. A tag selects no calendar.
+        /// </summary>
+        public static DateTimeFormatInfo GetDateNames(int lcid, int tagIndex)
+        {
+            return tagIndex == NoTag ? GetDateNames(lcid) : GetDateTimeFormat(lcid, tagIndex);
+        }
 
         /// <summary>
         /// The names of months and weekdays and the AM and PM designators for a locale id, or null if it selects no language and the culture's own apply.
         /// </summary>
-        public static DateTimeFormatInfo GetDateTimeFormat(int lcid)
+        private static DateTimeFormatInfo GetDateTimeFormat(int lcid)
         {
             // The language is in the low 16 bits, the rest selects calendar and numeral systems
             var language = lcid & 0xFFFF;
@@ -44,7 +101,7 @@ namespace ExcelNumberFormat
         /// <summary>
         /// The names of months and weekdays for a locale id, or null if the culture's own apply. Some calendars have names of their own, whatever the language.
         /// </summary>
-        public static DateTimeFormatInfo GetDateNames(int lcid)
+        private static DateTimeFormatInfo GetDateNames(int lcid)
         {
             var language = lcid & 0xFFFF;
             switch (GetCalendar(lcid))
@@ -73,12 +130,12 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Whether "g" shows the Japanese era and "e" its year. The Japanese language has them without a calendar too.
+        /// Whether "g" shows the Japanese era and "e" its year. The Japanese language has them without a calendar too, also as the id 11 or the tag ja, which name no country.
         /// </summary>
         public static bool HasJapaneseEras(int lcid)
         {
             var calendar = GetCalendar(lcid);
-            return calendar == JapaneseCalendar || (calendar == 0 && (lcid & 0xFFFF) == JapaneseLanguage);
+            return calendar == JapaneseCalendar || (calendar == 0 && (lcid & 0xFFFF) is JapaneseLanguage or JapaneseNeutralLanguage);
         }
 
         /// <summary>
@@ -132,21 +189,26 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// The names that Excel shows for a locale id, or null for an id that Excel does not know. It shows the user's own names for such an id.
+        /// The names that Excel shows for a language tag or a locale id, or null for an id that Excel does not know. It shows the user's own names for such an id.
         /// </summary>
-        private static DateTimeFormatInfo CreateDateTimeFormat(int language)
+        private static DateTimeFormatInfo CreateDateTimeFormat(int key)
         {
-            var row = FindRow(language);
-            if (row < 0)
-                return null;
+            if (key >= FirstTagKey)
+                return CreateDateTimeFormat(LocaleNames.TagRows, (key - FirstTagKey) * LocaleNames.RowLength);
 
-            var designators = LocaleNames.Designators[LocaleNames.Rows[row + 5]].Split('|');
+            var row = FindRow(key);
+            return row < 0 ? null : CreateDateTimeFormat(LocaleNames.Rows, row);
+        }
+
+        private static DateTimeFormatInfo CreateDateTimeFormat(ushort[] rows, int row)
+        {
+            var designators = LocaleNames.Designators[rows[row + 5]].Split('|');
             return new DateTimeFormatInfo()
             {
-                AbbreviatedMonthNames = SplitMonths(LocaleNames.AbbreviatedMonths[LocaleNames.Rows[row + 1]]),
-                MonthNames = SplitMonths(LocaleNames.Months[LocaleNames.Rows[row + 2]]),
-                AbbreviatedDayNames = LocaleNames.AbbreviatedDays[LocaleNames.Rows[row + 3]].Split('|'),
-                DayNames = LocaleNames.Days[LocaleNames.Rows[row + 4]].Split('|'),
+                AbbreviatedMonthNames = SplitMonths(LocaleNames.AbbreviatedMonths[rows[row + 1]]),
+                MonthNames = SplitMonths(LocaleNames.Months[rows[row + 2]]),
+                AbbreviatedDayNames = LocaleNames.AbbreviatedDays[rows[row + 3]].Split('|'),
+                DayNames = LocaleNames.Days[rows[row + 4]].Split('|'),
                 AMDesignator = designators[0],
                 PMDesignator = designators[1]
             };
