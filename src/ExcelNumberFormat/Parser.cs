@@ -303,7 +303,7 @@ namespace ExcelNumberFormat
                     }
                     else if (TryParseCurrencySymbol(expression, out var parseCurrencySymbol))
                     {
-                        kind = BracketKinds.Locale;
+                        kind = HasValidPrivatePart(expression) ? BracketKinds.Locale : BracketKinds.None;
                         tokens.Add("\"" + parseCurrencySymbol + "\"");
                         if (TryParseLcid(expression, out var parseLcid))
                             lcid = parseLcid;
@@ -1007,6 +1007,23 @@ namespace ExcelNumberFormat
             tokenizer.ReadOneOrMore(' ');
             return int.TryParse(ReadDigits(tokenizer), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
                 && number >= 1 && number <= 56;
+        }
+
+        /// <summary>
+        /// The locale of [$symbol-locale] can be a language tag such as ja-JP, where a part of only "x" starts the private part, as in x-sysdate.
+        /// Excel's rule, found by testing Excel 16: it rejects more than 8 characters after the first "x-", whatever they are.
+        /// </summary>
+        private static bool HasValidPrivatePart(string token)
+        {
+            const int MaxPrivateLength = 8;
+            var start = token.IndexOf('-') + 1;
+            for (var i = start; start > 0 && i + 1 < token.Length; i++)
+            {
+                if ((token[i] == 'x' || token[i] == 'X') && token[i + 1] == '-' && token[i - 1] == '-')
+                    return token.Length - (i + 2) <= MaxPrivateLength;
+            }
+
+            return true;
         }
 
         private static bool TryParseLcid(string token, out int lcid)
