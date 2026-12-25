@@ -15,6 +15,7 @@ namespace ExcelNumberFormat
         private const int JapaneseLanguage = 0x411;
         private const int JapaneseNeutralLanguage = 0x11;
         private const int KoreanLanguage = 0x412;
+        private const int KoreanNeutralLanguage = 0x12;
         private const int ThaiLanguage = 0x41E;
         private const int TaiwanLanguage = 0x404;
         private const int FrenchLanguage = 0x40C;
@@ -106,11 +107,37 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// The names of months and weekdays for a language tag or a locale id, or null if the culture's own apply. A tag selects no calendar.
+        /// The names of months and weekdays for a language tag or a locale id, or null if the culture's own apply. Some calendars have names of their own, whatever the language.
         /// </summary>
         public static DateTimeFormatInfo GetDateNames(int lcid, int tagIndex)
         {
-            return tagIndex == NoTag ? GetDateNames(lcid) : GetDateTimeFormat(lcid, tagIndex);
+            var language = lcid & 0xFFFF;
+            switch (GetCalendar(lcid))
+            {
+                case 0x02:
+                case EnglishCalendar:
+                case 0x15:
+                    return GetDateTimeFormat(EnglishLanguage);
+                case TaiwanCalendar:
+                    return IsKnownLanguage(language, tagIndex) ? GetDateTimeFormat(TaiwanLanguage) : null;
+                case FrenchCalendar:
+                    return GetDateTimeFormat(FrenchLanguage);
+                case ArabicCalendar:
+                    return GetDateTimeFormat(IraqLanguage);
+                case 0x0B:
+                case 0x0C:
+                    return GetDateTimeFormat(SaudiLanguage);
+                case KoreanNamesCalendar:
+                    return IsKnownLanguage(language, tagIndex) ? Formats.GetOrAdd(KoreanNamesKey, CreateKoreanNames) : null;
+                case JapaneseCalendar:
+                    return GetDateTimeFormat(language is JapaneseLanguage or JapaneseNeutralLanguage ? JapaneseLanguage : EnglishLanguage);
+                case KoreanCalendar:
+                    return GetDateTimeFormat(language is KoreanLanguage or KoreanNeutralLanguage ? KoreanLanguage : EnglishLanguage);
+                case ThaiCalendar:
+                    return GetDateTimeFormat(ThaiLanguage);
+                default:
+                    return GetDateTimeFormat(lcid, tagIndex);
+            }
         }
 
         /// <summary>
@@ -124,46 +151,12 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// The names of months and weekdays for a locale id, or null if the culture's own apply. Some calendars have names of their own, whatever the language.
-        /// </summary>
-        private static DateTimeFormatInfo GetDateNames(int lcid)
-        {
-            var language = lcid & 0xFFFF;
-            switch (GetCalendar(lcid))
-            {
-                case 0x02:
-                case EnglishCalendar:
-                case 0x15:
-                    return GetDateTimeFormat(EnglishLanguage);
-                case TaiwanCalendar:
-                    return IsKnownLanguage(language) ? GetDateTimeFormat(TaiwanLanguage) : null;
-                case FrenchCalendar:
-                    return GetDateTimeFormat(FrenchLanguage);
-                case ArabicCalendar:
-                    return GetDateTimeFormat(IraqLanguage);
-                case 0x0B:
-                case 0x0C:
-                    return GetDateTimeFormat(SaudiLanguage);
-                case KoreanNamesCalendar:
-                    return IsKnownLanguage(language) ? Formats.GetOrAdd(KoreanNamesKey, CreateKoreanNames) : null;
-                case JapaneseCalendar:
-                    return GetDateTimeFormat(language == JapaneseLanguage ? language : EnglishLanguage);
-                case KoreanCalendar:
-                    return GetDateTimeFormat(language == KoreanLanguage ? language : EnglishLanguage);
-                case ThaiCalendar:
-                    return GetDateTimeFormat(ThaiLanguage);
-                default:
-                    return GetDateTimeFormat(language);
-            }
-        }
-
-        /// <summary>
-        /// Whether Excel knows the language of a locale id. The calendars 04 and 14 show the names of the user without one.
+        /// Whether Excel knows the language of a language tag or a locale id. The calendars 04 and 14 show the names of the user without one.
         /// The ids 0400, 0800 and 0C00 are the locales of the user and the system in Windows, and Excel knows them here.
         /// </summary>
-        private static bool IsKnownLanguage(int language)
+        private static bool IsKnownLanguage(int language, int tagIndex)
         {
-            return language is 0x0400 or 0x0800 or 0x0C00 || GetDateTimeFormat(language) != null;
+            return tagIndex != NoTag || language is 0x0400 or 0x0800 or 0x0C00 || GetDateTimeFormat(language) != null;
         }
 
         /// <summary>

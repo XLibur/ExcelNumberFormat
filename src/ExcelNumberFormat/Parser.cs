@@ -1173,6 +1173,7 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// The locale of [$symbol-locale] is the text after the first dash. Excel's rule, found by testing Excel 16: it rejects a locale that starts with a dash, as in [$--409], and one with a character that is not ASCII.
+        /// It also rejects a locale where nothing follows the first comma, as in [$-ru,], and a language tag that Excel knows with the private part of the system date or time, as in [$-de-x-sysdate].
         /// </summary>
         private static bool HasValidLocale(string token)
         {
@@ -1190,21 +1191,57 @@ namespace ExcelNumberFormat
                     return false;
             }
 
-            return true;
+            var language = token.Substring(start);
+            var comma = language.IndexOf(',');
+            if (comma >= 0)
+            {
+                if (comma == language.Length - 1)
+                    return false;
+
+                language = language.Substring(0, comma);
+            }
+
+            return GetSystemLcid(language, out language) == 0 || LocaleCode.FindTag(language) == LocaleCode.NoTag;
+        }
+
+        /// <summary>
+        /// The id of the system date or time if the language of a locale ends with the part x-sysdate or x-systime, or else 0. Excel takes the part in any case and after any text that ends with a dash.
+        /// </summary>
+        /// <param name="language">The locale up to its first comma.</param>
+        /// <param name="rest">The language without the part.</param>
+        private static int GetSystemLcid(string language, out string rest)
+        {
+            const string SystemDatePart = "x-sysdate";
+            const string SystemTimePart = "x-systime";
+            rest = language;
+            var start = language.Length - SystemDatePart.Length;
+            if (start < 0 || (start > 0 && language[start - 1] != '-'))
+                return 0;
+
+            var part = language.Substring(start);
+            var lcid = part.Equals(SystemDatePart, StringComparison.OrdinalIgnoreCase) ? SystemDateLcid
+                : part.Equals(SystemTimePart, StringComparison.OrdinalIgnoreCase) ? SystemTimeLcid
+                : 0;
+            if (lcid != 0)
+                rest = language.Substring(0, Math.Max(0, start - 1));
+
+            return lcid;
         }
 
         /// <summary>
         /// The locale of [$symbol-locale] can be a language tag such as ja-JP, where a part of only "x" starts the private part, as in x-sysdate.
-        /// Excel's rule, found by testing Excel 16: it rejects more than 8 characters after the first "x-", whatever they are.
+        /// Excel's rule, found by testing Excel 16: it rejects more than 8 characters after the first "x-", whatever they are. A comma ends the tag, and the text after it has no limit.
         /// </summary>
         private static bool HasValidPrivatePart(string token)
         {
             const int MaxPrivateLength = 8;
             var start = token.IndexOf('-') + 1;
-            for (var i = start; start > 0 && i + 1 < token.Length; i++)
+            var comma = start > 0 ? token.IndexOf(',', start) : -1;
+            var end = comma < 0 ? token.Length : comma;
+            for (var i = start; start > 0 && i + 1 < end; i++)
             {
                 if ((token[i] == 'x' || token[i] == 'X') && token[i + 1] == '-' && token[i - 1] == '-')
-                    return token.Length - (i + 2) <= MaxPrivateLength;
+                    return end - (i + 2) <= MaxPrivateLength;
             }
 
             return true;
@@ -1213,6 +1250,8 @@ namespace ExcelNumberFormat
         /// <summary>
         /// Reads the locale of [$symbol-locale], the text after the first dash. It is a language tag such as ja-JP, or else a hexadecimal locale id.
         /// A tag comes first, as in Excel: de is German and not the id DE. A code without a locale has the id 0.
+        /// With a comma, the text before it is a tag, and Excel reads the text after it as the number above the 16 bits of the language, which selects the calendar: [$-de,7] is [$-70407].
+        /// A text before the comma that is no tag Excel knows selects no language, also if it is a locale id.
         /// </summary>
         private static int ParseLcid(string token, out int tagIndex)
         {
@@ -1221,15 +1260,20 @@ namespace ExcelNumberFormat
             if (dash < 0)
                 return 0;
 
+            const int LanguageBits = 16;
             var locale = token.Substring(dash + 1);
-            if (locale.Equals("x-sysdate", StringComparison.OrdinalIgnoreCase))
-                return SystemDateLcid;
+            var comma = locale.IndexOf(',');
+            var language = comma < 0 ? locale : locale.Substring(0, comma);
+            var systemLcid = GetSystemLcid(language, out _);
+            if (systemLcid != 0)
+                return systemLcid;
 
-            if (locale.Equals("x-systime", StringComparison.OrdinalIgnoreCase))
-                return SystemTimeLcid;
+            tagIndex = LocaleCode.FindTag(language);
+            if (comma < 0)
+                return tagIndex == LocaleCode.NoTag ? ParseLocaleId(locale) : LocaleCode.GetLcid(tagIndex);
 
-            tagIndex = LocaleCode.FindTag(locale);
-            return tagIndex == LocaleCode.NoTag ? ParseLocaleId(locale) : LocaleCode.GetLcid(tagIndex);
+            var languageId = tagIndex == LocaleCode.NoTag ? 0 : LocaleCode.GetLcid(tagIndex);
+            return languageId | unchecked(ParseLocaleId(locale.Substring(comma + 1)) << LanguageBits);
         }
 
         /// <summary>
