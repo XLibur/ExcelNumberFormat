@@ -80,6 +80,7 @@ namespace ExcelNumberFormat
         /// <summary>
         /// Shows the number, and the AM or PM of the same value as a date.
         /// Excel shows ##### for a value without a date. In the 1900 date system that is any negative number, unless it rounds to a zero without a sign.
+        /// It is also a date that the calendar of the section does not have.
         /// </summary>
         static string FormatNumberWithAmPm(FormatValue value, Section node, CultureInfo culture, bool isDate1904)
         {
@@ -87,7 +88,7 @@ namespace ExcelNumberFormat
                 return null;
 
             var magnitude = value.IsNegative ? value.Negate() : value;
-            if (!ExcelDateTime.TryConvert(RoundSeconds(magnitude, 0), isDate1904, culture, out var date))
+            if (!ExcelDateTime.TryConvert(RoundSeconds(magnitude, 0), isDate1904, culture, out var date) || !date.HasDate(node.Calendar, false))
                 return null;
 
             var tokens = Parser.ReplaceAmPm(node.NumberWithAmPm, token =>

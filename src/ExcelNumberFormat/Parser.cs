@@ -420,7 +420,16 @@ namespace ExcelNumberFormat
             // An AM/PM after a number does not make a date, but follows the number
             var hasAmPmAfterNumber = hasDateParts && IsNumberWithAmPm(tokens);
             if (hasAmPmAfterNumber)
+            {
+                // Excel takes no number after B1 or B2, also with an AM/PM
+                if (hasCalendarPrefix)
+                {
+                    syntaxError = true;
+                    return null;
+                }
+
                 hasDateParts = false;
+            }
 
             if (CountItems(tokens, hasDateParts, calendarPosition) > MaxItems)
             {
