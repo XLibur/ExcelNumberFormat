@@ -282,7 +282,7 @@ namespace ExcelNumberFormat
                     continue;
 
                 if (token == "," && isAfterBracket && tokens.Count > 0 && tokens[tokens.Count - 1] == ",")
-                    EndCommaRun(tokens, hasDateParts, endedCommas);
+                    EndCommaRun(tokens, hasDateParts || calendarPosition >= 0, endedCommas);
 
                 token = TrimElapsedTime(token);
 

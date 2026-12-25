@@ -14,6 +14,7 @@
 
 ### 🐛 Bug Fixes
 
+- **After `B1` without a date code, a comma before a color is text.** `B1.,[Red],.` threw an exception and now shows `.,,.`, as in Excel ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A section of more than 32 items is invalid.** Excel rejects `0` with 32 `%` after it, and the library accepted it. A run of digits is one item, and so is a run of literals. Any other part is an item of its own, such as a `%`, an `@`, a date code or a slash. So `d-` is valid 16 times and not 17 times. Colors and conditions do not count ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **Many commas or percents scale a number as in Excel.** Excel keeps the power of ten that they scale by, plus the number of decimals, in 8 bits, and it overflows. So 5 with `0` and 84 commas was `0` and is now `50000`, and 5 with 126 decimals and a `%` was `500.` and is now `0.` with the same decimals ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A section with more than 127 decimal places is invalid.** Excel rejects `0.` with 128 zeros, and the library accepted it. Excel counts each `0`, `#` and `?` after the first decimal point of the section, also after text. The digits of an exponent and of a fraction do not count ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
