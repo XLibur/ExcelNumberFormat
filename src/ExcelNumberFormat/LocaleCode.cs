@@ -16,12 +16,34 @@ namespace ExcelNumberFormat
         private const int JapaneseNeutralLanguage = 0x11;
         private const int KoreanLanguage = 0x412;
         private const int ThaiLanguage = 0x41E;
+        private const int TaiwanLanguage = 0x404;
+        private const int FrenchLanguage = 0x40C;
+        private const int IraqLanguage = 0x801;
+        private const int SaudiLanguage = 0x401;
+
+        /// <summary>
+        /// The key in <see cref="Formats"/> of the names of the calendar 14. A locale id is 0 or more.
+        /// </summary>
+        private const int KoreanNamesKey = -1;
+
+        /// <summary>
+        /// The names of months that Excel shows for the calendar 14.
+        /// </summary>
+        private const string KoreanMonthNames = "정월|이월|삼월|사월|오월|유월|칠월|팔월|구월|시월|동짓달|섣달";
 
         private const int JapaneseCalendar = 3;
         private const int KoreanCalendar = 5;
         private const int ExcelCalendarId = 1;
+        private const int TaiwanCalendar = 4;
         private const int HijriCalendarId = 6;
         private const int ThaiCalendar = 7;
+        private const int FirstRealDateCalendar = 8;
+        private const int FrenchCalendar = 9;
+        private const int ArabicCalendar = 0x0A;
+        private const int EnglishCalendar = 0x0D;
+        private const int LastRealDateCalendar = 0x13;
+        private const int KoreanNamesCalendar = 0x14;
+        private const int PersianCalendar = 0x16;
         private const int HijriTabularCalendarId = 0x17;
 
         /// <summary>
@@ -110,9 +132,20 @@ namespace ExcelNumberFormat
             switch (GetCalendar(lcid))
             {
                 case 0x02:
-                case 0x0D:
+                case EnglishCalendar:
                 case 0x15:
                     return GetDateTimeFormat(EnglishLanguage);
+                case TaiwanCalendar:
+                    return IsKnownLanguage(language) ? GetDateTimeFormat(TaiwanLanguage) : null;
+                case FrenchCalendar:
+                    return GetDateTimeFormat(FrenchLanguage);
+                case ArabicCalendar:
+                    return GetDateTimeFormat(IraqLanguage);
+                case 0x0B:
+                case 0x0C:
+                    return GetDateTimeFormat(SaudiLanguage);
+                case KoreanNamesCalendar:
+                    return IsKnownLanguage(language) ? Formats.GetOrAdd(KoreanNamesKey, CreateKoreanNames) : null;
                 case JapaneseCalendar:
                     return GetDateTimeFormat(language == JapaneseLanguage ? language : EnglishLanguage);
                 case KoreanCalendar:
@@ -122,6 +155,15 @@ namespace ExcelNumberFormat
                 default:
                     return GetDateTimeFormat(language);
             }
+        }
+
+        /// <summary>
+        /// Whether Excel knows the language of a locale id. The calendars 04 and 14 show the names of the user without one.
+        /// The ids 0400, 0800 and 0C00 are the locales of the user and the system in Windows, and Excel knows them here.
+        /// </summary>
+        private static bool IsKnownLanguage(int language)
+        {
+            return language is 0x0400 or 0x0800 or 0x0C00 || GetDateTimeFormat(language) != null;
         }
 
         /// <summary>
@@ -142,6 +184,14 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
+        /// Whether "yy" shows all digits of the year, as "yyyy" does. Excel does so for the calendar 04.
+        /// </summary>
+        public static bool HasLongYears(int lcid)
+        {
+            return GetCalendar(lcid) == TaiwanCalendar;
+        }
+
+        /// <summary>
         /// The years that "b" adds to the year after a locale code. Only the Thai calendar shows the Thai year there.
         /// </summary>
         public static int GetThaiYearOffset(int lcid)
@@ -153,6 +203,7 @@ namespace ExcelNumberFormat
         /// The calendar for the year, the number of the month and the day of a section. The calendars 06 and 17 of a locale code are the Hijri calendar,
         /// and so is B2, here <paramref name="hasHijriPrefix"/>, without a calendar in the locale code. The calendar 01 is that of Excel, also after B2.
         /// After B2, the library does not know what Excel shows for another calendar.
+        /// Excel shows real dates for the calendars 08 to 0C, 0E to 13 and 16. Of these, 09 to 0C are the usual calendar. The library has no other calendar for the rest.
         /// </summary>
         public static DateCalendar GetDateCalendar(int lcid, bool hasHijriPrefix)
         {
@@ -168,7 +219,10 @@ namespace ExcelNumberFormat
                     return DateCalendar.Hijri;
             }
 
-            return hasHijriPrefix ? DateCalendar.Unknown : DateCalendar.Excel;
+            if (hasHijriPrefix)
+                return DateCalendar.Unknown;
+
+            return calendar is (>= FirstRealDateCalendar and <= LastRealDateCalendar and not EnglishCalendar) or PersianCalendar ? DateCalendar.Gregorian : DateCalendar.Excel;
         }
 
         /// <summary>
@@ -223,6 +277,17 @@ namespace ExcelNumberFormat
 
             var row = FindRow(key);
             return row < 0 ? null : CreateDateTimeFormat(LocaleNames.Rows, row);
+        }
+
+        /// <summary>
+        /// The Korean names of weekdays, with the names of months of the calendar 14, which has no abbreviations.
+        /// </summary>
+        private static DateTimeFormatInfo CreateKoreanNames(int key)
+        {
+            var names = (DateTimeFormatInfo)GetDateTimeFormat(KoreanLanguage).Clone();
+            names.MonthNames = SplitMonths(KoreanMonthNames);
+            names.AbbreviatedMonthNames = SplitMonths(KoreanMonthNames);
+            return names;
         }
 
         private static DateTimeFormatInfo CreateDateTimeFormat(ushort[] rows, int row)

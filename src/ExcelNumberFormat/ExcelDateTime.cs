@@ -105,13 +105,15 @@ namespace ExcelNumberFormat
                     return true;
                 case DateCalendar.Unknown:
                     return false;
-                default:
+                case DateCalendar.Hijri:
                     return AdjustDaysPost <= 0 && HijriCalendar.TryGetDate(AdjustedDateTime, out _, out _, out _);
+                default:
+                    return AdjustDaysPost <= 0;
             }
         }
 
         /// <summary>
-        /// The year, month and day in a calendar that has this date.
+        /// The year, month and day in a calendar that has this date. Only the calendar of Excel has a day 0 of January 1900. It is 1 January in the others.
         /// </summary>
         public void GetDate(DateCalendar calendar, out int year, out int month, out int day)
         {
@@ -120,7 +122,7 @@ namespace ExcelNumberFormat
 
             year = Year;
             month = Month;
-            day = Day;
+            day = calendar == DateCalendar.Excel ? Day : AdjustedDateTime.Day;
         }
 
         public int Hour => AdjustedDateTime.Hour;

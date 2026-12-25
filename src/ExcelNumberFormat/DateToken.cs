@@ -110,7 +110,7 @@ namespace ExcelNumberFormat
                 {
                     case 'y':
                         // One digit prints as two, and three or more as four
-                        result[count++] = (new DateToken(DateTokenKind.Year, token.Length < 3 ? 2 : 4, yearOffset: yearCodes++ < yearCodesBeforeLocale ? 0 : LocaleCode.GetYearOffset(lcid)));
+                        result[count++] = (new DateToken(DateTokenKind.Year, token.Length < 3 && !LocaleCode.HasLongYears(lcid) ? 2 : 4, yearOffset: yearCodes++ < yearCodesBeforeLocale ? 0 : LocaleCode.GetYearOffset(lcid)));
                         continue;
 
                     case 'b':

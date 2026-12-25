@@ -8,6 +8,9 @@ namespace ExcelNumberFormat
         /// <summary>The usual calendar as Excel counts it in the 1900 date system, with a day 0 of January 1900 and a 29 February 1900.</summary>
         Excel,
 
+        /// <summary>The usual calendar with real dates. It has no day 0 of January 1900 and no 29 February 1900.</summary>
+        Gregorian,
+
         /// <summary>The Hijri calendar, see <see cref="HijriCalendar"/>.</summary>
         Hijri,
 
