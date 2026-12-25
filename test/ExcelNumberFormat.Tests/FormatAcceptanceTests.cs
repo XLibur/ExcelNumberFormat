@@ -633,6 +633,39 @@ namespace ExcelNumberFormat.Tests
         }
 
         /// <summary>
+        /// Excel rejects a locale code where nothing follows its first comma, and a language tag that Excel knows with the private part of the system date or time. Recorded with Excel 16.
+        /// </summary>
+        [Test]
+        [Arguments("[$-ru,]d mmmm", false)]
+        [Arguments("[$-ru-RU,]d mmmm", false)]
+        [Arguments("[$-409,]d mmmm", false)]
+        [Arguments("[$-,]d mmmm", false)]
+        [Arguments("[$x-ru,]d mmmm", false)]
+        [Arguments("[$-de,]\"x\"", false)]
+        [Arguments("[$€-de,]0", false)]
+        [Arguments("[$-409-x-sysdate,]d mmmm", false)]
+        [Arguments("[$-ru,,]d mmmm", true)]
+        [Arguments("[$-ru,RU,]d mmmm", true)]
+        [Arguments("[$-,,]mmmm", true)]
+        [Arguments("[$-40C,,]mmmm", true)]
+        [Arguments("[$€,]0", true)]
+        [Arguments("[$-de-x-sysdate]d mmmm", false)]
+        [Arguments("[$-de-x-systime]d mmmm", false)]
+        [Arguments("[$-en-US-x-sysdate]d mmmm", false)]
+        [Arguments("[$-de-DE-X-SYSDATE]d mmmm", false)]
+        [Arguments("[$-ja-JP-x-sysdate]d", false)]
+        [Arguments("[$-zh-Hans-x-sysdate]d", false)]
+        [Arguments("[$-de-DE-y-x-sysdate]d mmmm", false)]
+        [Arguments("[$-de-DE-x-sysdat]d mmmm", true)]
+        [Arguments("[$-de-DE-x-sysdatx]d mmmm", true)]
+        [Arguments("[$-de,x-sysdate]d mmmm", true)]
+        [Arguments("[$-xx-x-sysdate]d mmmm", true)]
+        public async Task CommaAndSystemDateInALocaleCode(string format, bool isValid)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
+
+        /// <summary>
         /// A locale code can be a language tag, where an x starts a private part, as in [$-x-sysdate]. Excel takes up to 8 characters after "x-". Recorded with Excel 16.
         /// </summary>
         [Test]

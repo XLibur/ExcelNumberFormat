@@ -743,6 +743,14 @@ namespace ExcelNumberFormat.Tests
         [Arguments(0.0, "[$-F400]aaa", "12:00:00 AM")]
         [Arguments(408.4912697209919, "[$-F400][m]:ss.0", "11:47:26 AM")]
         [Arguments(408.4912697209919, "[$-x-systime]h", "11:47:26 AM")]
+        [Arguments(1234.5, "[$-409-x-sysdate]d", "Monday, 18 May 1903")]
+        [Arguments(1234.5, "[$-10409-x-sysdate]d", "Monday, 18 May 1903")]
+        [Arguments(1234.5, "[$-xx-x-sysdate]d mmmm", "Monday, 18 May 1903")]
+        [Arguments(1234.5, "[$-409-y-x-sysdate]d mmmm", "Monday, 18 May 1903")]
+        [Arguments(1234.5, "[$-409-x-sysdate,x]d mmmm", "Monday, 18 May 1903")]
+        [Arguments(1234.5, "[$-407-x-systime]d", "12:00:00 PM")]
+        [Arguments(45000.75, "[$-409-x-sysdat]d", "15")]
+        [Arguments(45000.75, "[$-409x-sysdate]d mmmm", "15 March")]
         [Arguments(408.4912697209919, "[$-F800]@", "408.4912697")]
         [Arguments(408.4912697209919, "[$-x-sysdat]0", "408")]
         [Arguments(-1.5, "[$-F800]0", "-1.5")]
@@ -882,6 +890,37 @@ namespace ExcelNumberFormat.Tests
         [Arguments(43831.0, "[$-141000]yy\"|\"mmm\"|\"dddd", "20|Jan|Wednesday")]
         [Arguments(1234.5, "yy[$-40404]yy", "19031903")]
         public async Task LocaleCodeSelectsCalendarNames(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // A comma ends the language tag of a locale code, and the text after it is a number that selects the calendar, as the digits before a locale id do. Recorded with Excel 16
+        [Test]
+        [Arguments(45000.75, "[$-ru,RU]d mmmm", "15 Март")]
+        [Arguments(45000.75, "[$-ru,RU]dddd", "среда")]
+        [Arguments(45000.75, "[$-ru,,]d mmmm", "15 Март")]
+        [Arguments(45000.75, "[$-de,DE]d mmmm", "15 März")]
+        [Arguments(45000.75, "[$-de-DE,x]d mmmm", "15 März")]
+        [Arguments(45000.75, "[$-de,x-sysdate]d mmmm", "15 März")]
+        [Arguments(45000.75, "[$-fr,0]mmmm", "mars")]
+        [Arguments(45000.75, "[$-fr,FR]mmmm", "مارس")]
+        [Arguments(45000.75, "[$-de,a]d mmmm", "15 آذار")]
+        [Arguments(45000.75, "[$-de,1]ddd d mmmm yyyy", "Mi 15 März 2023")]
+        [Arguments(45000.75, "[$-de,2]ddd d mmmm yyyy", "Wed 15 March 2023")]
+        [Arguments(45000.75, "[$-de,3]ddd d mmmm yyyy", "Wed 15 March 05")]
+        [Arguments(45000.75, "[$-ja-JP,3]ddd d mmmm yyyy", "水 15 3月 05")]
+        [Arguments(45000.75, "[$-de,4]ddd d mmmm yyyy", "週三 15 三月 2023")]
+        [Arguments(45000.75, "[$-de,5]ddd d mmmm yyyy", "Wed 15 March 4356")]
+        [Arguments(45000.75, "[$-de,7]ddd d mmmm yyyy", "พ. 15 มีนาคม 2566")]
+        [Arguments(45000.75, "[$-de,9]ddd d mmmm yyyy", "mer. 15 mars 2023")]
+        [Arguments(45000.75, "[$-ja-JP,b]ddd d mmmm yyyy", "الأربعاء 15 مارس 2023")]
+        [Arguments(45000.75, "[$-de,14]ddd d mmmm yyyy", "수 15 삼월 2023")]
+        [Arguments(45000.75, "[$-ja-JP,15]ddd d mmmm yyyy", "Wed 15 March 2023")]
+        [Arguments(45000.75, "[$-ja,3]ggge", "令和5")]
+        [Arguments(45000.75, "[$-de,3]ggge", "令和5")]
+        [Arguments(45000.75, "[$-ja,JP]ggge", "2023")]
+        [Arguments(45000.75, "[$-th,7]yyyy", "2566")]
+        public async Task CommaEndsTheLanguageTagOfALocaleCode(double value, string format, string expected)
         {
             await Test(value, format, expected);
         }
