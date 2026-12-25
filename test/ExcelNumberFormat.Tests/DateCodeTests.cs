@@ -436,6 +436,106 @@ namespace ExcelNumberFormat.Tests
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
         }
 
+        // B2 at the start of a section selects the Hijri calendar for the year, the number of the month and the day. Recorded with Excel 16, which shows ##### for 60
+        [Test]
+        [Arguments(0.0, "B2d/m/yyyy", "29/8/1317")]
+        [Arguments(0.5, "B2d/m/yyyy", "29/8/1317")]
+        [Arguments(1.0, "B2d/m/yyyy", "29/8/1317")]
+        [Arguments(59.9, "B2d/m/yyyy", "28/10/1317")]
+        [Arguments(60.0, "B2d/m/yyyy", "60")]
+        [Arguments(60.5, "B2d/m/yyyy", "60.5")]
+        [Arguments(61.0, "B2d/m/yyyy", "29/10/1317")]
+        [Arguments(998.0, "B2d/m/yyyy", "21/6/1320")]
+        [Arguments(3989.0, "B2d/m/yyyy", "30/11/1328")]
+        [Arguments(8974.0, "B2d/m/yyyy", "24/12/1342")]
+        [Arguments(1234.5, "B2d/m/yyyy", "21/2/1321")]
+        [Arguments(43831.3, "B2d/m/yyyy", "6/5/1441")]
+        [Arguments(2958465.5, "B2d/m/yyyy", "3/4/9666")]
+        [Arguments(-1.0, "B2d/m/yyyy", "-1")]
+        [Arguments(43831.3, "b2 yyyy", " 1441")]
+        [Arguments(43831.3, "B2B2yyyy", "1441")]
+        [Arguments(43831.3, "[Red]B2yyyy", "1441")]
+        [Arguments(43831.3, "B2[Red]yyyy", "1441")]
+        [Arguments(43831.3, "B2dd/mm/yy hh:mm", "06/05/41 07:12")]
+        [Arguments(43831.3, "B2yy\"|\"e\"|\"b\"|\"dd\"|\"mm", "41|1441|84|06|05")]
+        [Arguments(43831.3, "B2bbbb", "1984")]
+        [Arguments(2958465.5, "B2bbb", "10209")]
+        [Arguments(2958465.5, "B2bb", "20")]
+        [Arguments(43831.3, "B2ee", "1441")]
+        [Arguments(43831.3, "B2ggg e", " 1441")]
+        [Arguments(43831.3, "B2[$-411]ggge", "1441")]
+        [Arguments(43831.3, "B2yyyy;B1yyyy", "1441")]
+        [Arguments(1234.5, "[<100]B2d;B1d/m/yyyy", "18/5/1903")]
+        [Arguments(59.0, "[<100]B2d;B1d/m/yyyy", "28")]
+        [Arguments(1234.5, "B2.0yyyy", ".01321")]
+        [Arguments(60.0, "B2s", "60")]
+        [Arguments(60.0, "B2h:mm", "60")]
+        [Arguments(60.5, "B2[h]", "1452")]
+        [Arguments(60.0, "B2General", "60")]
+        [Arguments(60.0, "B2\"x\"", "x")]
+        [Arguments(60.0, "B2", "")]
+        [Arguments(-1.0, "B2%", "-%")]
+        [Arguments(1234.5, "B2h m s", "12 0 0")]
+        public async Task B2SelectsTheHijriCalendar(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // A locale code before B2 keeps the usual calendar. One after it changes the calendar only with a calendar of its own, and then b has no Thai year. Recorded with Excel 16
+        [Test]
+        [Arguments(43831.3, "[$-409]B2yyyy", "2020")]
+        [Arguments(43831.3, "[$€]B2yyyy", "€2020")]
+        [Arguments(43831.3, "[$-ar-SA]B2yyyy", "2020")]
+        [Arguments(43831.3, "B2[$-409]yyyy", "1441")]
+        [Arguments(43831.3, "B2[$€-409]yyyy", "€1441")]
+        [Arguments(43831.3, "B2[$-ar-SA]yyyy", "1441")]
+        [Arguments(43831.3, "B2[$-0]yyyy", "1441")]
+        [Arguments(43831.3, "B2[$-1000000]yyyy", "1441")]
+        [Arguments(43831.3, "B2[$-800000]d/m/yyyy", "6/5/1441")]
+        [Arguments(43831.3, "B2[$-409]d/m/yyyy b", "6/5/1441 41")]
+        [Arguments(43831.3, "B2yyyy[$-409]yyyy", "14411441")]
+        [Arguments(43831.3, "B2[$-1010000]yyyy", "2020")]
+        [Arguments(43831.3, "B2yyyy[$-1010000]yyyy", "20202020")]
+        [Arguments(60.0, "B2[$-10409]d/m/yyyy", "29/2/1900")]
+        [Arguments(43831.3, "B2[$-60000]d/m/yyyy", "6/5/1441")]
+        [Arguments(43831.3, "B2[$-170000]d/m/yyyy", "6/5/1441")]
+        [Arguments(60.5, "B2[$-F400]d", "12:00:00 PM")]
+        public async Task B2WithALocaleCode(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Recorded with Excel 16 in the 1904 date system, where 60 has a date
+        [Test]
+        [Arguments(0.0, "B2d/m/yyyy", "13/10/1321")]
+        [Arguments(1.0, "B2d/m/yyyy", "14/10/1321")]
+        [Arguments(60.0, "B2d/m/yyyy", "14/12/1321")]
+        [Arguments(43831.3, "B2d\"|\"m\"|\"yy\"|\"b", "21|6|45|88")]
+        [Arguments(-1.0, "B2d/m/yyyy", "-14/10/1321")]
+        public async Task B2SelectsTheHijriCalendarIn1904(double value, string format, string expected)
+        {
+            await Test(value, format, expected, isDate1904: true);
+        }
+
+        [Test]
+        [Arguments("B1B2d")]
+        [Arguments("B2B1d")]
+        [Arguments("B2[Red]B2d")]
+        [Arguments("[Red]B2[$-409]B2d")]
+        [Arguments("B2 0")]
+        [Arguments("B20")]
+        [Arguments("B2yyyy\"x\"0")]
+        [Arguments("[h]B2")]
+        [Arguments("B2[h]B2")]
+        [Arguments("B2B")]
+        [Arguments("B22")]
+        [Arguments("B21")]
+        [Arguments("yyyy B2")]
+        public async Task RejectsB2WhereExcelDoes(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
         // Before any other date code, the elapsed time is that of the whole number
         [Test]
         [Arguments(Morning, "[h] ddd", "9803 Mon")]
