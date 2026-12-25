@@ -305,6 +305,34 @@ namespace ExcelNumberFormat.Tests
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
         }
 
+        // A locale code changes the year of the y and b after it, not of those before it. The era, the names and the digits of a locale code apply to the whole section. Recorded with Excel 16
+        [Test]
+        [Arguments(1234.5, "b[$-409]", "46")]
+        [Arguments(1234.5, "b d[$€]", "46 18€")]
+        [Arguments(1234.5, "bbbb[$-409]", "2446")]
+        [Arguments(1234.5, "b[$-409]b", "4603")]
+        [Arguments(1234.5, "b[$-0]b", "4603")]
+        [Arguments(1234.5, "b[$-30411]b", "4603")]
+        [Arguments(1234.5, "b yyyy[$-409] b", "46 1903 03")]
+        [Arguments(1234.5, "bbbb[$-407]mmmm bbbb", "2446Mai 1903")]
+        [Arguments(1234.5, "bbbb[$-50412]bbbb", "24461903")]
+        [Arguments(1234.5, "b[$-7041E]b", "4646")]
+        [Arguments(1234.5, "[$€]b", "€03")]
+        [Arguments(1234.5, "b;[$-409]b", "46")]
+        [Arguments(1234.5, "yyyy[$-7041E]", "1903")]
+        [Arguments(1234.5, "yy[$-107041E]yy", "0346")]
+        [Arguments(1234.5, "yyyy d[$-7041E] yyyy", "1903 18 2446")]
+        [Arguments(1234.5, "yyyy[$-50412]", "1903")]
+        [Arguments(1234.5, "yyyy[$-50412]yyyy", "19034236")]
+        [Arguments(1234.5, "yyyy[$-30411]", "36")]
+        [Arguments(1234.5, "yyyy[$-30411]e", "3636")]
+        [Arguments(1234.5, "ggg e[$-30411]", "明治 36")]
+        [Arguments(1234.5, "mmmm[$-7041E]mmmm", "พฤษภาคมพฤษภาคม")]
+        public async Task LocaleCodeChangesTheYearsAfterIt(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
         // B1 selects the usual calendar. At the start of a section it prints nothing, and the section then takes no digits of a number. Recorded with Excel 16
         [Test]
         [Arguments(Morning, "B1yyyy", "1901")]
