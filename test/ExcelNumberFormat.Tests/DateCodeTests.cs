@@ -366,6 +366,12 @@ namespace ExcelNumberFormat.Tests
         [Arguments(Morning, "[Red]B1yyyy", "1901")]
         [Arguments(Morning, "B1[$-409]yyyy", "1901")]
         [Arguments(Morning, "[$€-409]B1yyyy", "€1901")]
+        [Arguments(1234.5, "[Red]B1[$-409]d", "18")]
+        [Arguments(1234.5, "[Red][$-409]B1d", "18")]
+        [Arguments(1234.5, "[$-409]B1B1d", "18")]
+        [Arguments(1234.5, "B1[$-409][Red]d", "18")]
+        [Arguments(1234.5, "B1[Red]b", "46")]
+        [Arguments(1234.5, "B1[Red]d b", "18 46")]
         [Arguments(Morning, "0;B1yyyy", "408")]
         [Arguments(Morning, "B1bbbb", "2444")]
         [Arguments(Morning, "B1Byyyy", "441901")]
@@ -418,6 +424,13 @@ namespace ExcelNumberFormat.Tests
         [Arguments("[s]B1.0")]
         [Arguments("[Red][h]B1")]
         [Arguments("B1[h]B1")]
+        [Arguments("B1[$-409]B1d")]
+        [Arguments("B1[Red]B1+")]
+        [Arguments("B1[Red]B1")]
+        [Arguments("B1[Red]b1")]
+        [Arguments("B1[>5]B1d")]
+        [Arguments("B1[DBNum1]B1d")]
+        [Arguments("[Red]B1[$-409]B1d")]
         public async Task RejectsB1WhereExcelDoes(string format)
         {
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
