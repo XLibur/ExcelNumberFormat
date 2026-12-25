@@ -8,6 +8,7 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// The power of ten that the % and comma tokens scale the value by.
+        /// Excel keeps it in a signed byte, with the number of decimals added, so 43 commas multiply by 10^127 and do not divide by 10^129.
         /// </summary>
         public int PowerOfTen { get; set; }
 
@@ -21,12 +22,13 @@ namespace ExcelNumberFormat
         {
             if (Parser.ParseNumberTokens(tokens, 0, out var beforeDecimal, out var decimalSeparator, out var afterDecimal) == tokens.Count)
             {
+                var decimals = afterDecimal == null ? 0 : afterDecimal.FindAll(Token.IsPlaceholder).Count;
                 format = new DecimalSection()
                 {
                     BeforeDecimal = decimalSeparator ? Parser.AddImpliedPlaceholder(beforeDecimal) : beforeDecimal,
                     DecimalSeparator = decimalSeparator,
                     AfterDecimal = afterDecimal,
-                    PowerOfTen = 2 * Parser.GetPercentCount(tokens) - 3 * GetScalingCommaCount(tokens),
+                    PowerOfTen = unchecked((sbyte)(2 * Parser.GetPercentCount(tokens) - 3 * GetScalingCommaCount(tokens) + decimals)) - decimals,
                     ThousandSeparator = Parser.HasThousandSeparator(beforeDecimal)
                 };
 

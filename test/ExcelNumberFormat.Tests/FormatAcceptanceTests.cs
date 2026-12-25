@@ -1,4 +1,5 @@
-﻿using System.Threading.Tasks;
+﻿using System.Linq;
+using System.Threading.Tasks;
 using static ExcelNumberFormat.Tests.FormatHelper;
 
 namespace ExcelNumberFormat.Tests
@@ -715,6 +716,91 @@ namespace ExcelNumberFormat.Tests
             await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
         }
 
+        /// <summary>
+        /// A section takes at most 32 items: a run of digits, a run of literals, or any other token such as a % or a date code. Recorded with Excel 16.
+        /// </summary>
+        [Test]
+        // Percent
+        [Arguments("", "%", 32, "", true)]
+        [Arguments("", "%", 33, "", false)]
+        [Arguments("0", "%", 31, "", true)]
+        [Arguments("0", "%", 32, "", false)]
+        [Arguments("", "0%", 16, "", true)]
+        [Arguments("", "0%", 17, "", false)]
+        [Arguments("0.0", "%", 31, "", true)]
+        [Arguments("0.0", "%", 32, "", false)]
+        [Arguments("#,##0.00", "%", 31, "", true)]
+        [Arguments("#,##0.00", "%", 32, "", false)]
+        [Arguments("0", ",%", 16, "", true)]
+        [Arguments("0", "%,", 15, "", true)]
+        [Arguments("0", "%,", 16, "", false)]
+        // Runs of digits and of literals
+        [Arguments("", "0", 255, "", true)]
+        [Arguments("0", "\\a", 82, "", true)]
+        [Arguments("", "0\\a", 16, "", true)]
+        [Arguments("", "0\\a", 17, "", false)]
+        [Arguments("", "0\"\"", 16, "", true)]
+        [Arguments("", "0\"\"", 17, "", false)]
+        [Arguments("0", "\"a\"_b %", 15, "", true)]
+        [Arguments("0", "\"a\"_b %", 16, "", false)]
+        [Arguments("0,[Red],0", "%", 31, "", true)]
+        [Arguments("0,[Red],0", "%", 32, "", false)]
+        // Fraction, exponent and General
+        [Arguments("0/0", "%", 29, "", true)]
+        [Arguments("0/0", "%", 30, "", false)]
+        [Arguments("0 0/0", "%", 27, "", true)]
+        [Arguments("0 0/0", "%", 28, "", false)]
+        [Arguments("0E+0", "%", 29, "", true)]
+        [Arguments("0E+0", "%", 30, "", false)]
+        [Arguments("General", "%", 31, "", true)]
+        [Arguments("General", "%", 32, "", false)]
+        // Brackets
+        [Arguments("[Red][>5]", "%", 32, "", true)]
+        [Arguments("[Red][>5]", "%", 33, "", false)]
+        [Arguments("[DBNum1]0", "%", 31, "", true)]
+        [Arguments("[$-409]0", "%", 30, "", true)]
+        [Arguments("[$-409]0", "%", 31, "", false)]
+        [Arguments("+[$€]+", "%", 31, "", true)]
+        [Arguments("+[$€]+", "%", 32, "", false)]
+        // After a colon or AM/PM
+        [Arguments("0:..", "%", 28, "", true)]
+        [Arguments("0:..", "%", 29, "", false)]
+        [Arguments("0AM/PM", "%", 30, "", true)]
+        [Arguments("0AM/PM", "%", 31, "", false)]
+        // Each section on its own
+        [Arguments("0%0%0%0%;", "0%", 16, "", true)]
+        [Arguments("0%0%0%0%;", "0%", 17, "", false)]
+        [Arguments("", "%", 32, ";0", true)]
+        // Text
+        [Arguments("", "@", 32, "", true)]
+        [Arguments("", "@", 33, "", false)]
+        [Arguments("0;0;0;", "@+", 16, "", true)]
+        [Arguments("0;0;0;", "@+", 17, "", false)]
+        // Dates
+        [Arguments("", "d ", 16, "", true)]
+        [Arguments("", "d ", 17, "", false)]
+        [Arguments("", "dmyh", 8, "", true)]
+        [Arguments("", "dmyh", 9, "", false)]
+        [Arguments("", "h:m", 10, "", true)]
+        [Arguments("", "h:m", 11, "", false)]
+        [Arguments("", "s.0", 16, "", true)]
+        [Arguments("", "s.0", 17, "", false)]
+        [Arguments("d", ".", 30, "h", true)]
+        [Arguments("d", ".", 31, "h", false)]
+        [Arguments("", "e+", 15, "d", true)]
+        [Arguments("", "e+", 16, "d", false)]
+        [Arguments("B1", "d+", 15, "", true)]
+        [Arguments("B1", "d+", 16, "", false)]
+        [Arguments("[$-409]B1", "%", 30, "", true)]
+        [Arguments("[$-409]B1+", "%", 29, "", true)]
+        [Arguments("[$-409]B1+", "%", 30, "", false)]
+        [Arguments("B1..", "%", 29, "", true)]
+        [Arguments("B1..", "%", 30, "", false)]
+        public async Task ItemsOfASectionHaveALimit(string before, string unit, int count, string after, bool isValid)
+        {
+            var format = before + string.Concat(Enumerable.Repeat(unit, count)) + after;
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
         /// <summary>
         /// The locale of a locale code cannot start with a dash, and it takes only ASCII characters. Recorded with Excel 16.
         /// </summary>

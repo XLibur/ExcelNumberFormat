@@ -22,6 +22,11 @@ namespace ExcelNumberFormat
         /// </summary>
         private const int MaxDecimalPlaces = 127;
 
+        /// <summary>
+        /// The most items Excel takes in a section, see <see cref="CountItems"/>.
+        /// </summary>
+        private const int MaxItems = 32;
+
         public static List<Section> ParseSections(string formatString, out bool syntaxError)
         {
             var sections = new List<Section>();
@@ -247,14 +252,20 @@ namespace ExcelNumberFormat
             var endedCommas = new SortedSet<int>();
 
             syntaxError = false;
-            var hasCalendarPrefix = ReadCalendarPrefix(reader);
+            var calendarPosition = ReadCalendarPrefix(reader) ? 0 : -1;
             var hasOnlyBrackets = true;
             while ((token = ReadToken(reader, out syntaxError)) != null)
             {
                 if (token.Length > 0 && token[0] == '[' && hasOnlyBrackets && !Token.IsDatePart(token))
-                    hasCalendarPrefix |= ReadCalendarPrefix(reader);
+                {
+                    // Of the brackets, only a locale code adds a token below
+                    if (ReadCalendarPrefix(reader))
+                        calendarPosition = tokens.Count + (token[1] == '$' ? 1 : 0);
+                }
                 else
+                {
                     hasOnlyBrackets = false;
+                }
 
                 if (token == ";")
                 {
@@ -271,7 +282,7 @@ namespace ExcelNumberFormat
                     continue;
 
                 if (token == "," && isAfterBracket && tokens.Count > 0 && tokens[tokens.Count - 1] == ",")
-                    EndCommaRun(tokens, hasDateParts, endedCommas);
+                    EndCommaRun(tokens, hasDateParts || calendarPosition >= 0, endedCommas);
 
                 token = TrimElapsedTime(token);
 
@@ -351,6 +362,8 @@ namespace ExcelNumberFormat
                 return null;
             }
 
+            var hasCalendarPrefix = calendarPosition >= 0;
+            var isCalendarText = false;
             if (hasCalendarPrefix)
             {
                 hasDateParts |= HasSubSecond(tokens);
@@ -363,12 +376,7 @@ namespace ExcelNumberFormat
                 if (tokens.Count == 0)
                     tokens.Add("\"\"");
 
-                // Without a date code a . or / is only text
-                for (var i = 0; !hasDateParts && i < tokens.Count; i++)
-                {
-                    if (tokens[i] == "." || tokens[i] == "/")
-                        tokens[i] = "\\" + tokens[i];
-                }
+                isCalendarText = !hasDateParts;
             }
 
             if (tokens.Count == 0)
@@ -402,6 +410,19 @@ namespace ExcelNumberFormat
             var hasAmPmAfterNumber = hasDateParts && IsNumberWithAmPm(tokens);
             if (hasAmPmAfterNumber)
                 hasDateParts = false;
+
+            if (CountItems(tokens, hasDateParts, calendarPosition) > MaxItems)
+            {
+                syntaxError = true;
+                return null;
+            }
+
+            // After a B1 without a date code a . or / is only text
+            for (var i = 0; isCalendarText && i < tokens.Count; i++)
+            {
+                if (tokens[i] == "." || tokens[i] == "/")
+                    tokens[i] = "\\" + tokens[i];
+            }
 
             if (!hasDateParts && tokens.Exists(Token.IsBareLiteral) && !AllowsBareLiterals(tokens))
             {
@@ -513,6 +534,54 @@ namespace ExcelNumberFormat
             section.Type = SectionType.Text;
             section.GeneralTextDateDurationParts = tokens;
             return true;
+        }
+
+        /// <summary>
+        /// The parts of a section as Excel counts them, found by testing Excel 16. A run of digits, with its decimal points and commas, is one item, and so is a run of literals.
+        /// Any other token is an item of its own, such as a %, a date code or a slash. Colors and conditions do not count.
+        /// In a date, and after a colon or AM/PM, each decimal point is an item, with the zeros after it, and a comma is a literal.
+        /// A B1 is an item before the token at <paramref name="calendarPosition"/>, which is -1 without a B1.
+        /// </summary>
+        private static int CountItems(List<string> tokens, bool hasDateParts, int calendarPosition)
+        {
+            var count = 0;
+            var isNumberAllowed = !hasDateParts && calendarPosition < 0;
+            var isAfterNumber = false;
+            var isAfterLiteral = false;
+            for (var i = 0; i < tokens.Count; i++)
+            {
+                var token = tokens[i];
+                if (i == calendarPosition)
+                {
+                    count++;
+                    isAfterLiteral = false;
+                }
+
+                if (token == ":" || Token.IsAmPm(token))
+                    isNumberAllowed = false;
+
+                // The zeros of a fraction of a second belong to its decimal point
+                if (!isNumberAllowed && token == "0")
+                    continue;
+
+                // In a date e+ is a year and a literal
+                var isYearAndLiteral = hasDateParts && Token.IsExponent(token);
+                if (isYearAndLiteral)
+                {
+                    count++;
+                    isAfterLiteral = false;
+                }
+
+                var isNumber = isNumberAllowed && (Token.IsNumberPart(token) || (token == "," && isAfterNumber));
+                var isLiteral = !isNumber && token != "%" && (isYearAndLiteral || Token.IsLiteral(token));
+                if (!(isNumber && isAfterNumber) && !(isLiteral && isAfterLiteral))
+                    count++;
+
+                isAfterNumber = isNumber;
+                isAfterLiteral = isLiteral;
+            }
+
+            return count;
         }
 
         /// <summary>
