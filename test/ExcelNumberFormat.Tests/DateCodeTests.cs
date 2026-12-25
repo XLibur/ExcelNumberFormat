@@ -481,6 +481,21 @@ namespace ExcelNumberFormat.Tests
             await Test(value, format, expected);
         }
 
+        // With B2, Excel shows ##### for the name of a weekday from the Hijri year 9000 on, which starts on the day 2722366. Recorded with Excel 16
+        [Test]
+        [Arguments(2722366.5, "B2ddd", "2722366.5")]
+        [Arguments(2722366.5, "B2dddd\" \"d/m/yyyy", "2722366.5")]
+        [Arguments(2722366.5, "B2aaaa", "2722366.5")]
+        [Arguments(2958465.0, "B2aaa", "2958465")]
+        [Arguments(2722366.0, "B2aaa\" \"d/m/yyyy", "2722366")]
+        [Arguments(2722365.5, "B2d", "30")]
+        [Arguments(2722366.5, "B2d", "1")]
+        [Arguments(2722366.5, "B2yyyy", "9000")]
+        public async Task B2HasNoWeekdayNameFromTheYear9000(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
         // A locale code before B2 keeps the usual calendar. One after it changes the calendar only with a calendar of its own, and then b has no Thai year. Recorded with Excel 16
         [Test]
         [Arguments(43831.3, "[$-409]B2yyyy", "2020")]
