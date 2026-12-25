@@ -259,8 +259,8 @@ namespace ExcelNumberFormat
             {
                 if (token.Length > 0 && token[0] == '[' && hasOnlyBrackets && !Token.IsDatePart(token))
                 {
-                    // Of the brackets, only a locale code adds a token below
-                    if (ReadCalendarPrefix(reader))
+                    // Of the brackets, only a locale code adds a token below. Excel takes a B1 in one place only. A later one is read as a "b" and a digit, which no section can have
+                    if (calendarPosition < 0 && ReadCalendarPrefix(reader))
                         calendarPosition = tokens.Count + (token[1] == '$' ? 1 : 0);
                 }
                 else

@@ -14,6 +14,7 @@
 
 ### 🐛 Bug Fixes
 
+- **A second `B1` after a color, condition or locale code is invalid.** Excel takes the `B1` prefix in one place of a section, so it rejects `B1[$-409]B1d` and `B1[Red]B1+`. The library accepted them ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **An `m` before an `e` or a `g` and a second is the minute.** Excel looks past the year of the era and the era for the second that makes an `m` the minute. The library showed the month, so 1234.5 with `m:e:s` was `5:1903:0` and is now `0:1903:0` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A locale code changes only the years after it.** Excel adds the years of the Thai or Korean calendar of a locale code to the `y` codes after the code, and `b` is the Thai year before any locale code. So 1234.5 with `b[$-409]` was `03` and is now `46`, and `yyyy[$-7041E] yyyy` was `2446 2446` and is now `1903 2446`. The era and the names of a locale code still apply to the whole section ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **After `B1` without a date code, a comma before a color is text.** `B1.,[Red],.` threw an exception and now shows `.,,.`, as in Excel ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
