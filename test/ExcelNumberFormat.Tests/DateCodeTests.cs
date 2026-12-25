@@ -146,6 +146,31 @@ namespace ExcelNumberFormat.Tests
             await Test(value, format, expected);
         }
 
+        // Excel looks past an e or a g for the second that makes an m the minute. Recorded with Excel 16, where 1234.5 is noon in May 1903
+        [Test]
+        [Arguments(1234.5, "mes.0", "019030.0")]
+        [Arguments(1234.5, "m/e.s", "0/1903.0")]
+        [Arguments(1234.5, "me.0", "01903.0")]
+        [Arguments(1234.5, "m e.0", "0 1903.0")]
+        [Arguments(1234.5, "m:e:s", "0:1903:0")]
+        [Arguments(1234.5, "mm ee ss", "00 1903 00")]
+        [Arguments(1234.5, "mgs.0", "00.0")]
+        [Arguments(1234.5, "m ggg s", "0  0")]
+        [Arguments(1234.5, "mgges", "019030")]
+        [Arguments(1234.5, "m e am/pm s", "0 1903 PM 0")]
+        [Arguments(1234.5, "me s e", "01903 0 1903")]
+        [Arguments(1234.5, "mes m", "019030 5")]
+        [Arguments(1234.5, "me", "51903")]
+        [Arguments(1234.5, "m e d s", "5 1903 18 0")]
+        [Arguments(1234.5, "mys.0", "5030.0")]
+        [Arguments(1234.5, "mbs.0", "5460.0")]
+        [Arguments(1234.5, "m e m s", "5 1903 0 0")]
+        [Arguments(1234.5, "m e [s]", "5 1903 43200")]
+        public async Task MinuteBeforeAnEraAndASecond(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
         [Test]
         [Arguments(Morning, "[$-411]ddd", "月")]
         [Arguments(Morning, "[$-411]dddd", "月曜日")]
@@ -305,6 +330,34 @@ namespace ExcelNumberFormat.Tests
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
         }
 
+        // A locale code changes the year of the y and b after it, not of those before it. The era and the names of a locale code apply to the whole section. Recorded with Excel 16
+        [Test]
+        [Arguments(1234.5, "b[$-409]", "46")]
+        [Arguments(1234.5, "b d[$€]", "46 18€")]
+        [Arguments(1234.5, "bbbb[$-409]", "2446")]
+        [Arguments(1234.5, "b[$-409]b", "4603")]
+        [Arguments(1234.5, "b[$-0]b", "4603")]
+        [Arguments(1234.5, "b[$-30411]b", "4603")]
+        [Arguments(1234.5, "b yyyy[$-409] b", "46 1903 03")]
+        [Arguments(1234.5, "bbbb[$-407]mmmm bbbb", "2446Mai 1903")]
+        [Arguments(1234.5, "bbbb[$-50412]bbbb", "24461903")]
+        [Arguments(1234.5, "b[$-7041E]b", "4646")]
+        [Arguments(1234.5, "[$€]b", "€03")]
+        [Arguments(1234.5, "b;[$-409]b", "46")]
+        [Arguments(1234.5, "yyyy[$-7041E]", "1903")]
+        [Arguments(1234.5, "yy[$-107041E]yy", "0346")]
+        [Arguments(1234.5, "yyyy d[$-7041E] yyyy", "1903 18 2446")]
+        [Arguments(1234.5, "yyyy[$-50412]", "1903")]
+        [Arguments(1234.5, "yyyy[$-50412]yyyy", "19034236")]
+        [Arguments(1234.5, "yyyy[$-30411]", "36")]
+        [Arguments(1234.5, "yyyy[$-30411]e", "3636")]
+        [Arguments(1234.5, "ggg e[$-30411]", "明治 36")]
+        [Arguments(1234.5, "mmmm[$-7041E]mmmm", "พฤษภาคมพฤษภาคม")]
+        public async Task LocaleCodeChangesTheYearsAfterIt(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
         // B1 selects the usual calendar. At the start of a section it prints nothing, and the section then takes no digits of a number. Recorded with Excel 16
         [Test]
         [Arguments(Morning, "B1yyyy", "1901")]
@@ -313,6 +366,12 @@ namespace ExcelNumberFormat.Tests
         [Arguments(Morning, "[Red]B1yyyy", "1901")]
         [Arguments(Morning, "B1[$-409]yyyy", "1901")]
         [Arguments(Morning, "[$€-409]B1yyyy", "€1901")]
+        [Arguments(1234.5, "[Red]B1[$-409]d", "18")]
+        [Arguments(1234.5, "[Red][$-409]B1d", "18")]
+        [Arguments(1234.5, "[$-409]B1B1d", "18")]
+        [Arguments(1234.5, "B1[$-409][Red]d", "18")]
+        [Arguments(1234.5, "B1[Red]b", "46")]
+        [Arguments(1234.5, "B1[Red]d b", "18 46")]
         [Arguments(Morning, "0;B1yyyy", "408")]
         [Arguments(Morning, "B1bbbb", "2444")]
         [Arguments(Morning, "B1Byyyy", "441901")]
@@ -365,7 +424,134 @@ namespace ExcelNumberFormat.Tests
         [Arguments("[s]B1.0")]
         [Arguments("[Red][h]B1")]
         [Arguments("B1[h]B1")]
+        [Arguments("B1[$-409]B1d")]
+        [Arguments("B1[Red]B1+")]
+        [Arguments("B1[Red]B1")]
+        [Arguments("B1[Red]b1")]
+        [Arguments("B1[>5]B1d")]
+        [Arguments("B1[DBNum1]B1d")]
+        [Arguments("[Red]B1[$-409]B1d")]
+        [Arguments("B10 AM/PM")]
+        [Arguments("B1 0 AM/PM")]
+        [Arguments("B1# A/P")]
         public async Task RejectsB1WhereExcelDoes(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
+        // B2 at the start of a section selects the Hijri calendar for the year, the number of the month and the day. Recorded with Excel 16, which shows ##### for 60
+        [Test]
+        [Arguments(0.0, "B2d/m/yyyy", "29/8/1317")]
+        [Arguments(0.5, "B2d/m/yyyy", "29/8/1317")]
+        [Arguments(1.0, "B2d/m/yyyy", "29/8/1317")]
+        [Arguments(59.9, "B2d/m/yyyy", "28/10/1317")]
+        [Arguments(60.0, "B2d/m/yyyy", "60")]
+        [Arguments(60.5, "B2d/m/yyyy", "60.5")]
+        [Arguments(61.0, "B2d/m/yyyy", "29/10/1317")]
+        [Arguments(998.0, "B2d/m/yyyy", "21/6/1320")]
+        [Arguments(3989.0, "B2d/m/yyyy", "30/11/1328")]
+        [Arguments(8974.0, "B2d/m/yyyy", "24/12/1342")]
+        [Arguments(1234.5, "B2d/m/yyyy", "21/2/1321")]
+        [Arguments(43831.3, "B2d/m/yyyy", "6/5/1441")]
+        [Arguments(2958465.5, "B2d/m/yyyy", "3/4/9666")]
+        [Arguments(-1.0, "B2d/m/yyyy", "-1")]
+        [Arguments(43831.3, "b2 yyyy", " 1441")]
+        [Arguments(43831.3, "B2B2yyyy", "1441")]
+        [Arguments(43831.3, "[Red]B2yyyy", "1441")]
+        [Arguments(43831.3, "B2[Red]yyyy", "1441")]
+        [Arguments(43831.3, "B2dd/mm/yy hh:mm", "06/05/41 07:12")]
+        [Arguments(43831.3, "B2yy\"|\"e\"|\"b\"|\"dd\"|\"mm", "41|1441|84|06|05")]
+        [Arguments(43831.3, "B2bbbb", "1984")]
+        [Arguments(2958465.5, "B2bbb", "10209")]
+        [Arguments(2958465.5, "B2bb", "20")]
+        [Arguments(43831.3, "B2ee", "1441")]
+        [Arguments(43831.3, "B2ggg e", " 1441")]
+        [Arguments(43831.3, "B2[$-411]ggge", "1441")]
+        [Arguments(43831.3, "B2yyyy;B1yyyy", "1441")]
+        [Arguments(1234.5, "[<100]B2d;B1d/m/yyyy", "18/5/1903")]
+        [Arguments(59.0, "[<100]B2d;B1d/m/yyyy", "28")]
+        [Arguments(1234.5, "B2.0yyyy", ".01321")]
+        [Arguments(60.0, "B2s", "60")]
+        [Arguments(60.0, "B2h:mm", "60")]
+        [Arguments(60.5, "B2[h]", "1452")]
+        [Arguments(60.0, "B2General", "60")]
+        [Arguments(60.0, "B2\"x\"", "x")]
+        [Arguments(60.0, "B2", "")]
+        [Arguments(-1.0, "B2%", "-%")]
+        [Arguments(1234.5, "B2h m s", "12 0 0")]
+        public async Task B2SelectsTheHijriCalendar(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // With B2, Excel shows ##### for the name of a weekday from the Hijri year 9000 on, which starts on the day 2722366. Recorded with Excel 16
+        [Test]
+        [Arguments(2722366.5, "B2ddd", "2722366.5")]
+        [Arguments(2722366.5, "B2dddd\" \"d/m/yyyy", "2722366.5")]
+        [Arguments(2722366.5, "B2aaaa", "2722366.5")]
+        [Arguments(2958465.0, "B2aaa", "2958465")]
+        [Arguments(2722366.0, "B2aaa\" \"d/m/yyyy", "2722366")]
+        [Arguments(2722365.5, "B2d", "30")]
+        [Arguments(2722366.5, "B2d", "1")]
+        [Arguments(2722366.5, "B2yyyy", "9000")]
+        public async Task B2HasNoWeekdayNameFromTheYear9000(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // A locale code before B2 keeps the usual calendar. One after it changes the calendar only with a calendar of its own, and then b has no Thai year. Recorded with Excel 16
+        [Test]
+        [Arguments(43831.3, "[$-409]B2yyyy", "2020")]
+        [Arguments(43831.3, "[$€]B2yyyy", "€2020")]
+        [Arguments(43831.3, "[$-ar-SA]B2yyyy", "2020")]
+        [Arguments(43831.3, "B2[$-409]yyyy", "1441")]
+        [Arguments(43831.3, "B2[$€-409]yyyy", "€1441")]
+        [Arguments(43831.3, "B2[$-ar-SA]yyyy", "1441")]
+        [Arguments(43831.3, "B2[$-0]yyyy", "1441")]
+        [Arguments(43831.3, "B2[$-1000000]yyyy", "1441")]
+        [Arguments(43831.3, "B2[$-800000]d/m/yyyy", "6/5/1441")]
+        [Arguments(43831.3, "B2[$-409]d/m/yyyy b", "6/5/1441 41")]
+        [Arguments(43831.3, "B2yyyy[$-409]yyyy", "14411441")]
+        [Arguments(43831.3, "B2[$-1010000]yyyy", "2020")]
+        [Arguments(43831.3, "B2yyyy[$-1010000]yyyy", "20202020")]
+        [Arguments(60.0, "B2[$-10409]d/m/yyyy", "29/2/1900")]
+        [Arguments(43831.3, "B2[$-60000]d/m/yyyy", "6/5/1441")]
+        [Arguments(43831.3, "B2[$-170000]d/m/yyyy", "6/5/1441")]
+        public async Task B2WithALocaleCode(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Recorded with Excel 16 in the 1904 date system, where 60 has a date
+        [Test]
+        [Arguments(0.0, "B2d/m/yyyy", "13/10/1321")]
+        [Arguments(1.0, "B2d/m/yyyy", "14/10/1321")]
+        [Arguments(60.0, "B2d/m/yyyy", "14/12/1321")]
+        [Arguments(43831.3, "B2d\"|\"m\"|\"yy\"|\"b", "21|6|45|88")]
+        [Arguments(-1.0, "B2d/m/yyyy", "-14/10/1321")]
+        public async Task B2SelectsTheHijriCalendarIn1904(double value, string format, string expected)
+        {
+            await Test(value, format, expected, isDate1904: true);
+        }
+
+        [Test]
+        [Arguments("B1B2d")]
+        [Arguments("B2B1d")]
+        [Arguments("B2[Red]B2d")]
+        [Arguments("[Red]B2[$-409]B2d")]
+        [Arguments("B2 0")]
+        [Arguments("B20")]
+        [Arguments("B2yyyy\"x\"0")]
+        [Arguments("[h]B2")]
+        [Arguments("B2[h]B2")]
+        [Arguments("B2B")]
+        [Arguments("B22")]
+        [Arguments("B21")]
+        [Arguments("yyyy B2")]
+        [Arguments("B2 0.0 A/P")]
+        [Arguments("B2# AM/PM")]
+        [Arguments("B2[$-409]0 AM/PM")]
+        public async Task RejectsB2WhereExcelDoes(string format)
         {
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
         }
@@ -578,6 +764,15 @@ namespace ExcelNumberFormat.Tests
         [Arguments(0.0, "[$-F400]aaa", "12:00:00 AM")]
         [Arguments(408.4912697209919, "[$-F400][m]:ss.0", "11:47:26 AM")]
         [Arguments(408.4912697209919, "[$-x-systime]h", "11:47:26 AM")]
+        [Arguments(1234.5, "[$-409-x-sysdate]d", "Monday, 18 May 1903")]
+        [Arguments(1234.5, "[$-10409-x-sysdate]d", "Monday, 18 May 1903")]
+        [Arguments(1234.5, "[$-xx-x-sysdate]d mmmm", "Monday, 18 May 1903")]
+        [Arguments(1234.5, "[$-409-y-x-sysdate]d mmmm", "Monday, 18 May 1903")]
+        [Arguments(1234.5, "[$-409-x-sysdate,x]d mmmm", "Monday, 18 May 1903")]
+        [Arguments(45000.75, "[$-409-x-sysdate,xy]d", "Wednesday, 15 March 2023")]
+        [Arguments(1234.5, "[$-407-x-systime]d", "12:00:00 PM")]
+        [Arguments(45000.75, "[$-409-x-sysdat]d", "15")]
+        [Arguments(45000.75, "[$-409x-sysdate]d mmmm", "15 March")]
         [Arguments(408.4912697209919, "[$-F800]@", "408.4912697")]
         [Arguments(408.4912697209919, "[$-x-sysdat]0", "408")]
         [Arguments(-1.5, "[$-F800]0", "-1.5")]
@@ -682,6 +877,129 @@ namespace ExcelNumberFormat.Tests
         [Arguments(43586.0, "[$-150411]yyyy\"|\"yy\"|\"e\"|\"g\"|\"gg\"|\"ggg\"|\"bbbb\"|\"bb\"|\"mmmm\"|\"mmm\"|\"m\"|\"d\"|\"dddd", "2019|19|2019||||2019|19|May|May|5|1|Wednesday")]
         [Arguments(43586.0, "[$-180411]yyyy\"|\"yy\"|\"e\"|\"g\"|\"gg\"|\"ggg\"|\"bbbb\"|\"bb\"|\"mmmm\"|\"mmm\"|\"m\"|\"d\"|\"dddd", "2019|19|2019||||2019|19|5月|5|5|1|水曜日")]
         public async Task LocaleCodeSelectsCalendar(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // The calendars 04, 09, 0A, 0B, 0C and 14 have names of their own for any language, and 04 shows four digits for yy. Recorded with Excel 16
+        [Test]
+        [Arguments(43831.0, "[$-040409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|2020|2020|20|2020|1|1|一月|一月|一|週三|星期三|週三|")]
+        [Arguments(0.5, "[$-040409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|1900|1900|00|1900|1|0|一月|一月|一|週六|星期六|週六|")]
+        [Arguments(2958465.0, "[$-040409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "9999|9999|9999|99|9999|12|31|十二月|十二月|十|週五|星期五|週五|")]
+        [Arguments(44167.0, "[$-040401]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|2020|2020|20|2020|12|2|十二月|十二月|十|週三|星期三|週三|")]
+        [Arguments(43831.0, "[$-090409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|1|1|janv.|janvier|j|mer.|mercredi|mer.|")]
+        [Arguments(44055.0, "[$-090409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|8|12|août|août|a|mer.|mercredi|mer.|")]
+        [Arguments(44083.0, "[$-090401]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|9|9|sept.|septembre|s|mer.|mercredi|mer.|")]
+        [Arguments(43831.0, "[$-0A0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|1|1|كانون الثاني|كانون الثاني|ك|الأربعاء|الأربعاء|الأربعاء|")]
+        [Arguments(44139.0, "[$-0A0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|11|4|تشرين الثاني|تشرين الثاني|ت|الأربعاء|الأربعاء|الأربعاء|")]
+        [Arguments(43999.0, "[$-0A0401]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|6|17|حزيران|حزيران|ح|الأربعاء|الأربعاء|الأربعاء|")]
+        [Arguments(43831.0, "[$-0B0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|1|1|يناير|يناير|ي|الأربعاء|الأربعاء|الأربعاء|")]
+        [Arguments(44027.0, "[$-0B0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|7|15|يوليو|يوليو|ي|الأربعاء|الأربعاء|الأربعاء|")]
+        [Arguments(43831.0, "[$-0C0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|1|1|يناير|يناير|ي|الأربعاء|الأربعاء|الأربعاء|")]
+        [Arguments(44111.0, "[$-0C0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|10|7|أكتوبر|أكتوبر|أ|الأربعاء|الأربعاء|الأربعاء|")]
+        [Arguments(43887.0, "[$-0C0401]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|2|26|فبراير|فبراير|ف|الأربعاء|الأربعاء|الأربعاء|")]
+        [Arguments(43831.0, "[$-140409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|1|1|정월|정월|정|수|수요일|수|")]
+        [Arguments(0.5, "[$-140409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|1|0|정월|정월|정|토|토요일|토|")]
+        [Arguments(60.0, "[$-140409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|2|29|이월|이월|이|수|수요일|수|")]
+        [Arguments(44139.0, "[$-140409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|11|4|동짓달|동짓달|동|수|수요일|수|")]
+        [Arguments(44167.0, "[$-140409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|12|2|섣달|섣달|섣|수|수요일|수|")]
+        [Arguments(44195.0, "[$-140409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|12|30|섣달|섣달|섣|수|수요일|수|")]
+        [Arguments(43999.0, "[$-140401]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|6|17|유월|유월|유|수|수요일|수|")]
+        [Arguments(43831.0, "[$-040C00]yy\"|\"mmm\"|\"dddd", "2020|一月|星期三")]
+        [Arguments(43831.0, "[$-040FF0]yy\"|\"mmm\"|\"dddd", "2020|Jan|Wednesday")]
+        [Arguments(43831.0, "[$-040000]yy\"|\"mmm\"|\"dddd", "2020|Jan|Wednesday")]
+        [Arguments(43831.0, "[$-140800]yy\"|\"mmm\"|\"dddd", "20|정월|수요일")]
+        [Arguments(43831.0, "[$-141000]yy\"|\"mmm\"|\"dddd", "20|Jan|Wednesday")]
+        [Arguments(1234.5, "yy[$-40404]yy", "19031903")]
+        public async Task LocaleCodeSelectsCalendarNames(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // A comma ends the language tag of a locale code, and the text after it is a number that selects the calendar, as the digits before a locale id do. Recorded with Excel 16
+        [Test]
+        [Arguments(45000.75, "[$-ru,RU]d mmmm", "15 Март")]
+        [Arguments(45000.75, "[$-ru,RU]dddd", "среда")]
+        [Arguments(45000.75, "[$-ru,,]d mmmm", "15 Март")]
+        [Arguments(45000.75, "[$-de,DE]d mmmm", "15 März")]
+        [Arguments(45000.75, "[$-de-DE,x]d mmmm", "15 März")]
+        [Arguments(45000.75, "[$-de,x-sysdate]d mmmm", "15 März")]
+        [Arguments(45000.75, "[$-fr,0]mmmm", "mars")]
+        [Arguments(45000.75, "[$-fr,FR]mmmm", "مارس")]
+        [Arguments(45000.75, "[$-de,a]d mmmm", "15 آذار")]
+        [Arguments(45000.75, "[$-de,1]ddd d mmmm yyyy", "Mi 15 März 2023")]
+        [Arguments(45000.75, "[$-de,2]ddd d mmmm yyyy", "Wed 15 March 2023")]
+        [Arguments(45000.75, "[$-de,3]ddd d mmmm yyyy", "Wed 15 March 05")]
+        [Arguments(45000.75, "[$-ja-JP,3]ddd d mmmm yyyy", "水 15 3月 05")]
+        [Arguments(45000.75, "[$-de,4]ddd d mmmm yyyy", "週三 15 三月 2023")]
+        [Arguments(45000.75, "[$-de,5]ddd d mmmm yyyy", "Wed 15 March 4356")]
+        [Arguments(45000.75, "[$-de,7]ddd d mmmm yyyy", "พ. 15 มีนาคม 2566")]
+        [Arguments(45000.75, "[$-de,9]ddd d mmmm yyyy", "mer. 15 mars 2023")]
+        [Arguments(45000.75, "[$-ja-JP,b]ddd d mmmm yyyy", "الأربعاء 15 مارس 2023")]
+        [Arguments(45000.75, "[$-de,14]ddd d mmmm yyyy", "수 15 삼월 2023")]
+        [Arguments(45000.75, "[$-ja-JP,15]ddd d mmmm yyyy", "Wed 15 March 2023")]
+        [Arguments(45000.75, "[$-ja,3]ddd d mmmm yyyy", "水 15 3月 05")]
+        [Arguments(45000.75, "[$-30011]ddd d mmmm yyyy", "水 15 3月 05")]
+        [Arguments(45000.75, "[$-ko,5]ddd d mmmm yyyy", "수 15 3월 4356")]
+        [Arguments(45000.75, "[$-50012]ddd d mmmm yyyy", "수 15 3월 4356")]
+        [Arguments(45000.75, "[$-ja,5]ddd d mmmm yyyy", "Wed 15 March 4356")]
+        [Arguments(45000.75, "[$-ko,3]ddd d mmmm yyyy", "Wed 15 March 05")]
+        [Arguments(45000.75, "[$-zz,3]ddd d mmmm yyyy", "Wed 15 March 05")]
+        [Arguments(45000.75, "[$-zz,9]ddd d mmmm yyyy", "mer. 15 mars 2023")]
+        [Arguments(45000.75, "[$-40C,0]mmmm", "March")]
+        [Arguments(45000.75, "[$-40C,,]mmmm", "March")]
+        [Arguments(45000.75, "[$-409-x-abcdefgh,x]d", "15")]
+        [Arguments(45000.75, "[$-ja,3]ggge", "令和5")]
+        [Arguments(45000.75, "[$-de,3]ggge", "令和5")]
+        [Arguments(45000.75, "[$-ja,JP]ggge", "2023")]
+        [Arguments(45000.75, "[$-th,7]yyyy", "2566")]
+        public async Task CommaEndsTheLanguageTagOfALocaleCode(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel shows real dates for the calendars 08 to 0C, 0E to 13 and 16: 1 January for the day 0 of January 1900, and ##### for 60, which is 29 February 1900. Recorded with Excel 16
+        [Test]
+        [Arguments(0.0, "[$-090409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|1|1|janv.|janvier|j|sam.|samedi|sam.|")]
+        [Arguments(0.5, "[$-090409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|1|1|janv.|janvier|j|sam.|samedi|sam.|")]
+        [Arguments(1.0, "[$-090409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|1|1|janv.|janvier|j|dim.|dimanche|dim.|")]
+        [Arguments(59.0, "[$-090409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|2|28|févr.|février|f|mar.|mardi|mar.|")]
+        [Arguments(60.0, "[$-090409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(61.0, "[$-090409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|3|1|mars|mars|m|jeu.|jeudi|jeu.|")]
+        [Arguments(0.5, "[$-0A0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|1|1|كانون الثاني|كانون الثاني|ك|السبت|السبت|السبت|")]
+        [Arguments(60.0, "[$-0A0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(0.5, "[$-0B0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|1|1|يناير|يناير|ي|السبت|السبت|السبت|")]
+        [Arguments(60.0, "[$-0B0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(0.5, "[$-0C0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|1|1|يناير|يناير|ي|السبت|السبت|السبت|")]
+        [Arguments(60.0, "[$-0C0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(60.0, "[$-080409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(60.0, "[$-0E0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(60.0, "[$-0F0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(60.0, "[$-100409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(60.0, "[$-110409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(60.0, "[$-120409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(60.0, "[$-130409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(60.0, "[$-160409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(60.0, "[$-0D0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|2|29|Feb|February|F|Wed|Wednesday|Wed|")]
+        [Arguments(0.5, "[$-0D0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|1|0|Jan|January|J|Sat|Saturday|Sat|")]
+        [Arguments(60.0, "[$-150409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|2|29|Feb|February|F|Wed|Wednesday|Wed|")]
+        [Arguments(60.0, "[$-180409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|2|29|Feb|February|F|Wed|Wednesday|Wed|")]
+        public async Task LocaleCodeSelectsCalendarWithRealDates(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // A number with AM/PM is ##### for 29 February 1900 too, in a calendar with real dates and in the Hijri calendar. Recorded with Excel 16
+        [Test]
+        [Arguments(60.0, "[$-90409]0 AM/PM", "60")]
+        [Arguments(60.75, "0 AM/PM[$-90409]", "60.75")]
+        [Arguments(60.75, "[$-90409]0.0 A/P", "60.75")]
+        [Arguments(60.0, "[$-60000]0 AM/PM", "60")]
+        [Arguments(59.75, "[$-90409]0 AM/PM", "60 PM")]
+        [Arguments(61.25, "[$-90409]0 AM/PM", "61 AM")]
+        [Arguments(61.25, "[$-60000]0 AM/PM", "61 AM")]
+        [Arguments(60.75, "0 AM/PM", "61 PM")]
+        public async Task NumberWithAmPmHasNoDateOn29February1900(double value, string format, string expected)
         {
             await Test(value, format, expected);
         }

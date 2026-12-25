@@ -37,14 +37,14 @@ namespace ExcelNumberFormat
         public int Lcid { get; set; }
 
         /// <summary>
-        /// Whether the section has a [$...] code. Its locale id is 0 if it has only a symbol, as in [$€].
-        /// </summary>
-        public bool HasLcid { get; set; }
-
-        /// <summary>
         /// The index in <see cref="LocaleNames.Tags"/> of the language tag of a locale code such as [$-ja-JP], or -1 if the code has none.
         /// </summary>
         public int TagIndex { get; set; } = LocaleCode.NoTag;
+
+        /// <summary>
+        /// The calendar for the year, the number of the month and the day.
+        /// </summary>
+        public DateCalendar Calendar { get; set; }
 
         /// <summary>
         /// Whether the section has a numeral shape such as [DBNum1]. General then shows up to 15 digits and no exponent. The digits themselves stay 0 to 9.

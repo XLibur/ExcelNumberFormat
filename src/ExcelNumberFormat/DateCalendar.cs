@@ -1,0 +1,23 @@
+﻿namespace ExcelNumberFormat
+{
+    /// <summary>
+    /// The calendar that gives a date section its year, the number of its month and its day.
+    /// </summary>
+    internal enum DateCalendar : byte
+    {
+        /// <summary>The usual calendar as Excel counts it in the 1900 date system, with a day 0 of January 1900 and a 29 February 1900.</summary>
+        Excel,
+
+        /// <summary>The usual calendar with real dates. It has no day 0 of January 1900 and no 29 February 1900.</summary>
+        Gregorian,
+
+        /// <summary>The Hijri calendar, see <see cref="HijriCalendar"/>.</summary>
+        Hijri,
+
+        /// <summary>The Hijri calendar of the B2 prefix. Excel shows no name of a weekday in it from the year 9000 on.</summary>
+        HijriPrefix,
+
+        /// <summary>A calendar that the library does not know, for which it shows no date.</summary>
+        Unknown,
+    }
+}
