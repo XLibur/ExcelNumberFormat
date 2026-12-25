@@ -431,6 +431,9 @@ namespace ExcelNumberFormat.Tests
         [Arguments("B1[>5]B1d")]
         [Arguments("B1[DBNum1]B1d")]
         [Arguments("[Red]B1[$-409]B1d")]
+        [Arguments("B10 AM/PM")]
+        [Arguments("B1 0 AM/PM")]
+        [Arguments("B1# A/P")]
         public async Task RejectsB1WhereExcelDoes(string format)
         {
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
@@ -545,6 +548,9 @@ namespace ExcelNumberFormat.Tests
         [Arguments("B22")]
         [Arguments("B21")]
         [Arguments("yyyy B2")]
+        [Arguments("B2 0.0 A/P")]
+        [Arguments("B2# AM/PM")]
+        [Arguments("B2[$-409]0 AM/PM")]
         public async Task RejectsB2WhereExcelDoes(string format)
         {
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
@@ -979,6 +985,21 @@ namespace ExcelNumberFormat.Tests
         [Arguments(60.0, "[$-150409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|2|29|Feb|February|F|Wed|Wednesday|Wed|")]
         [Arguments(60.0, "[$-180409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|2|29|Feb|February|F|Wed|Wednesday|Wed|")]
         public async Task LocaleCodeSelectsCalendarWithRealDates(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // A number with AM/PM is ##### for 29 February 1900 too, in a calendar with real dates and in the Hijri calendar. Recorded with Excel 16
+        [Test]
+        [Arguments(60.0, "[$-90409]0 AM/PM", "60")]
+        [Arguments(60.75, "0 AM/PM[$-90409]", "60.75")]
+        [Arguments(60.75, "[$-90409]0.0 A/P", "60.75")]
+        [Arguments(60.0, "[$-60000]0 AM/PM", "60")]
+        [Arguments(59.75, "[$-90409]0 AM/PM", "60 PM")]
+        [Arguments(61.25, "[$-90409]0 AM/PM", "61 AM")]
+        [Arguments(61.25, "[$-60000]0 AM/PM", "61 AM")]
+        [Arguments(60.75, "0 AM/PM", "61 PM")]
+        public async Task NumberWithAmPmHasNoDateOn29February1900(double value, string format, string expected)
         {
             await Test(value, format, expected);
         }
