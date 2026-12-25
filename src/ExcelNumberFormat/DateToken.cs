@@ -244,7 +244,7 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// Finds the "m" and "mm" that are a minute, not a month. Excel's rule, found by testing Excel 16: a minute is the first m after an hour,
-        /// the first m after a second if no minute came before, and an m that is the last code before a second, apart from AM/PM.
+        /// the first m after a second if no minute came before, and an m that is the last code before a second, apart from AM/PM, "e" and "g".
         /// The fraction of a second counts as a second. After an elapsed minute such as [m] only an hour makes a minute.
         /// </summary>
         public static bool[] FindMinutes(List<string> tokens)
@@ -264,6 +264,9 @@ namespace ExcelNumberFormat
 
                 var isElapsed = Token.IsDurationPart(token);
                 var unit = isSubSecond ? 's' : char.ToLowerInvariant(token[isElapsed ? 1 : 0]);
+                if (unit is 'e' or 'g')
+                    continue;
+
                 var isMonth = false;
                 if (unit == 'h')
                 {
