@@ -70,6 +70,52 @@ namespace ExcelNumberFormat.Tests
             await Test(value, format, expected);
         }
 
+        // Recorded with Excel 16, which keeps the power of ten that commas and percents scale by, plus the number of decimals, in a signed byte.
+        [Test]
+        [Arguments(1E+130, "0", ',', 42, "", "10000")]
+        [Arguments(5, "0", ',', 42, "", "0")]
+        [Arguments(5, "0", ',', 84, "", "50000")]
+        [Arguments(5, "0", ',', 85, "", "50")]
+        [Arguments(5, "0", ',', 86, "", "0")]
+        [Arguments(-1234567.891, "0", ',', 86, "", "-12346")]
+        [Arguments(5, "0", ',', 171, "", "1")]
+        [Arguments(5, "0", ',', 254, "", "5000000")]
+        [Arguments(1234567.891, "#,##0", ',', 84, "", "12,345,678,910")]
+        [Arguments(1234567.891, "0", ',', 84, "%", "1234567891000%")]
+        [Arguments(1234567.891, "0", ',', 84, ".0", "12345678910.0")]
+        [Arguments(1234567.891, "0.000", ',', 84, "", "12345678910.000")]
+        [Arguments(5, "0.0", ',', 43, "", "0.0")]
+        [Arguments(5, "0", ',', 43, "%", "0%")]
+        [Arguments(1234567.891, "0", ',', 86, "E+0", "1E+6")]
+        [Arguments(5, "0,,.0", ',', 84, "", "0.1")]
+        public async Task ScaleOverflowsAtManyCommas(double value, string before, char repeated, int count, string after, string expected)
+        {
+            await Test(value, before + new string(repeated, count) + after, expected);
+        }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments("0", 43, "", "5", 127, "")]
+        [Arguments("0.0", 44, "", "5", 124, ".0")]
+        [Arguments("0", 150, "", "5", 62, "")]
+        public async Task ScaleOverflowShowsManyZeros(string before, int commas, string after, string first, int zeros, string last)
+        {
+            await Test(5, before + new string(',', commas) + after, first + new string('0', zeros) + last);
+        }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments(125, "%", "500.")]
+        [Arguments(126, "%", "0.")]
+        [Arguments(127, "%", "0.")]
+        [Arguments(123, "%%", "50000.")]
+        [Arguments(124, "%%", "0.")]
+        [Arguments(127, "", "5.")]
+        public async Task ScaleOverflowsAtManyDecimals(int decimals, string percents, string whole)
+        {
+            var zeros = new string('0', decimals);
+            await Test(5, "0." + zeros + percents, whole + zeros + percents);
+        }
         // Recorded with Excel 16. The digits of a whole part without placeholders go right before the decimal point.
         [Test]
         [Arguments(0.5, ".%", "50.%")]
