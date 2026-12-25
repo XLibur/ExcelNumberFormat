@@ -146,6 +146,31 @@ namespace ExcelNumberFormat.Tests
             await Test(value, format, expected);
         }
 
+        // Excel looks past an e or a g for the second that makes an m the minute. Recorded with Excel 16, where 1234.5 is noon in May 1903
+        [Test]
+        [Arguments(1234.5, "mes.0", "019030.0")]
+        [Arguments(1234.5, "m/e.s", "0/1903.0")]
+        [Arguments(1234.5, "me.0", "01903.0")]
+        [Arguments(1234.5, "m e.0", "0 1903.0")]
+        [Arguments(1234.5, "m:e:s", "0:1903:0")]
+        [Arguments(1234.5, "mm ee ss", "00 1903 00")]
+        [Arguments(1234.5, "mgs.0", "00.0")]
+        [Arguments(1234.5, "m ggg s", "0  0")]
+        [Arguments(1234.5, "mgges", "019030")]
+        [Arguments(1234.5, "m e am/pm s", "0 1903 PM 0")]
+        [Arguments(1234.5, "me s e", "01903 0 1903")]
+        [Arguments(1234.5, "mes m", "019030 5")]
+        [Arguments(1234.5, "me", "51903")]
+        [Arguments(1234.5, "m e d s", "5 1903 18 0")]
+        [Arguments(1234.5, "mys.0", "5030.0")]
+        [Arguments(1234.5, "mbs.0", "5460.0")]
+        [Arguments(1234.5, "m e m s", "5 1903 0 0")]
+        [Arguments(1234.5, "m e [s]", "5 1903 43200")]
+        public async Task MinuteBeforeAnEraAndASecond(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
         [Test]
         [Arguments(Morning, "[$-411]ddd", "月")]
         [Arguments(Morning, "[$-411]dddd", "月曜日")]
