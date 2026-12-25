@@ -97,6 +97,7 @@ namespace ExcelNumberFormat
         /// <summary>
         /// Whether a calendar has this date. Only the calendar of Excel has 29 February 1900. Excel shows ##### for it in the others.
         /// </summary>
+        /// <param name="calendar">The calendar of the section.</param>
         /// <param name="hasWeekdayName">Whether the section shows the name of a weekday.</param>
         public bool HasDate(DateCalendar calendar, bool hasWeekdayName)
         {
