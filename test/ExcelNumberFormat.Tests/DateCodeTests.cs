@@ -851,6 +851,72 @@ namespace ExcelNumberFormat.Tests
             await Test(value, format, expected);
         }
 
+        // The calendars 04, 09, 0A, 0B, 0C and 14 have names of their own for any language, and 04 shows four digits for yy. Recorded with Excel 16
+        [Test]
+        [Arguments(43831.0, "[$-040409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|2020|2020|20|2020|1|1|一月|一月|一|週三|星期三|週三|")]
+        [Arguments(0.5, "[$-040409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|1900|1900|00|1900|1|0|一月|一月|一|週六|星期六|週六|")]
+        [Arguments(2958465.0, "[$-040409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "9999|9999|9999|99|9999|12|31|十二月|十二月|十|週五|星期五|週五|")]
+        [Arguments(44167.0, "[$-040401]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|2020|2020|20|2020|12|2|十二月|十二月|十|週三|星期三|週三|")]
+        [Arguments(43831.0, "[$-090409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|1|1|janv.|janvier|j|mer.|mercredi|mer.|")]
+        [Arguments(44055.0, "[$-090409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|8|12|août|août|a|mer.|mercredi|mer.|")]
+        [Arguments(44083.0, "[$-090401]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|9|9|sept.|septembre|s|mer.|mercredi|mer.|")]
+        [Arguments(43831.0, "[$-0A0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|1|1|كانون الثاني|كانون الثاني|ك|الأربعاء|الأربعاء|الأربعاء|")]
+        [Arguments(44139.0, "[$-0A0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|11|4|تشرين الثاني|تشرين الثاني|ت|الأربعاء|الأربعاء|الأربعاء|")]
+        [Arguments(43999.0, "[$-0A0401]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|6|17|حزيران|حزيران|ح|الأربعاء|الأربعاء|الأربعاء|")]
+        [Arguments(43831.0, "[$-0B0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|1|1|يناير|يناير|ي|الأربعاء|الأربعاء|الأربعاء|")]
+        [Arguments(44027.0, "[$-0B0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|7|15|يوليو|يوليو|ي|الأربعاء|الأربعاء|الأربعاء|")]
+        [Arguments(43831.0, "[$-0C0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|1|1|يناير|يناير|ي|الأربعاء|الأربعاء|الأربعاء|")]
+        [Arguments(44111.0, "[$-0C0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|10|7|أكتوبر|أكتوبر|أ|الأربعاء|الأربعاء|الأربعاء|")]
+        [Arguments(43887.0, "[$-0C0401]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|2|26|فبراير|فبراير|ف|الأربعاء|الأربعاء|الأربعاء|")]
+        [Arguments(43831.0, "[$-140409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|1|1|정월|정월|정|수|수요일|수|")]
+        [Arguments(0.5, "[$-140409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|1|0|정월|정월|정|토|토요일|토|")]
+        [Arguments(60.0, "[$-140409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|2|29|이월|이월|이|수|수요일|수|")]
+        [Arguments(44139.0, "[$-140409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|11|4|동짓달|동짓달|동|수|수요일|수|")]
+        [Arguments(44167.0, "[$-140409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|12|2|섣달|섣달|섣|수|수요일|수|")]
+        [Arguments(44195.0, "[$-140409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|12|30|섣달|섣달|섣|수|수요일|수|")]
+        [Arguments(43999.0, "[$-140401]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "2020|20|2020|20|2020|6|17|유월|유월|유|수|수요일|수|")]
+        [Arguments(43831.0, "[$-040C00]yy\"|\"mmm\"|\"dddd", "2020|一月|星期三")]
+        [Arguments(43831.0, "[$-040FF0]yy\"|\"mmm\"|\"dddd", "2020|Jan|Wednesday")]
+        [Arguments(43831.0, "[$-040000]yy\"|\"mmm\"|\"dddd", "2020|Jan|Wednesday")]
+        [Arguments(43831.0, "[$-140800]yy\"|\"mmm\"|\"dddd", "20|정월|수요일")]
+        [Arguments(43831.0, "[$-141000]yy\"|\"mmm\"|\"dddd", "20|Jan|Wednesday")]
+        [Arguments(1234.5, "yy[$-40404]yy", "19031903")]
+        public async Task LocaleCodeSelectsCalendarNames(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel shows real dates for the calendars 08 to 0C, 0E to 13 and 16: 1 January for the day 0 of January 1900, and ##### for 60, which is 29 February 1900. Recorded with Excel 16
+        [Test]
+        [Arguments(0.0, "[$-090409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|1|1|janv.|janvier|j|sam.|samedi|sam.|")]
+        [Arguments(0.5, "[$-090409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|1|1|janv.|janvier|j|sam.|samedi|sam.|")]
+        [Arguments(1.0, "[$-090409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|1|1|janv.|janvier|j|dim.|dimanche|dim.|")]
+        [Arguments(59.0, "[$-090409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|2|28|févr.|février|f|mar.|mardi|mar.|")]
+        [Arguments(60.0, "[$-090409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(61.0, "[$-090409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|3|1|mars|mars|m|jeu.|jeudi|jeu.|")]
+        [Arguments(0.5, "[$-0A0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|1|1|كانون الثاني|كانون الثاني|ك|السبت|السبت|السبت|")]
+        [Arguments(60.0, "[$-0A0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(0.5, "[$-0B0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|1|1|يناير|يناير|ي|السبت|السبت|السبت|")]
+        [Arguments(60.0, "[$-0B0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(0.5, "[$-0C0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|1|1|يناير|يناير|ي|السبت|السبت|السبت|")]
+        [Arguments(60.0, "[$-0C0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(60.0, "[$-080409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(60.0, "[$-0E0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(60.0, "[$-0F0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(60.0, "[$-100409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(60.0, "[$-110409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(60.0, "[$-120409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(60.0, "[$-130409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(60.0, "[$-160409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "60")]
+        [Arguments(60.0, "[$-0D0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|2|29|Feb|February|F|Wed|Wednesday|Wed|")]
+        [Arguments(0.5, "[$-0D0409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|1|0|Jan|January|J|Sat|Saturday|Sat|")]
+        [Arguments(60.0, "[$-150409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|2|29|Feb|February|F|Wed|Wednesday|Wed|")]
+        [Arguments(60.0, "[$-180409]yyyy\"|\"yy\"|\"e\"|\"b\"|\"bbbb\"|\"m\"|\"d\"|\"mmm\"|\"mmmm\"|\"mmmmm\"|\"ddd\"|\"dddd\"|\"aaa\"|\"g", "1900|00|1900|00|1900|2|29|Feb|February|F|Wed|Wednesday|Wed|")]
+        public async Task LocaleCodeSelectsCalendarWithRealDates(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
         // The locale code selects the names of the months too. Recorded with Excel 16
         [Test]
         [Arguments(408.6, "[$-407]mmmm", "Februar")]
