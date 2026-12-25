@@ -91,7 +91,7 @@ namespace ExcelNumberFormat
                 return null;
 
             var tokens = Parser.ReplaceAmPm(node.NumberWithAmPm, token =>
-                FormatDate(date, new Section() { Lcid = node.Lcid, HasLcid = node.HasLcid, TagIndex = node.TagIndex, DateTokens = DateToken.Create(new List<string>() { token }, out _) }, culture, 0, 0, 0));
+                FormatDate(date, new Section() { Lcid = node.Lcid, TagIndex = node.TagIndex, DateTokens = DateToken.Create(new List<string>() { token }, node.Lcid, 0, out _) }, culture, 0, 0, 0));
             var section = new Section() { HidesSign = node.HidesSign };
             Parser.TryParseNumber(tokens, section);
             var text = Format(value, section, culture, isDate1904);
@@ -329,7 +329,7 @@ namespace ExcelNumberFormat
                 switch (token.Kind)
                 {
                     case DateTokenKind.Year:
-                        var year = date.Year + LocaleCode.GetYearOffset(lcid);
+                        var year = date.Year + token.YearOffset;
                         if (LocaleCode.HasJapaneseYears(lcid) && JapaneseEra.TryGet(date.AdjustedDateTime, out var japaneseEra))
                             AppendPadded(result, date.Year - japaneseEra.StartYear + 1, 2);
                         else
@@ -338,8 +338,7 @@ namespace ExcelNumberFormat
                         break;
 
                     case DateTokenKind.ThaiYear:
-                        // With a locale code Excel shows the year of the usual calendar, unless the code selects the Thai one
-                        var thaiYear = node.HasLcid && !LocaleCode.HasThaiYears(lcid) ? date.Year : date.Year + LocaleCode.ThaiYearOffset;
+                        var thaiYear = date.Year + token.YearOffset;
                         if (token.Digits == 2)
                         {
                             // Excel takes the third and fourth digit, also of a year with five digits

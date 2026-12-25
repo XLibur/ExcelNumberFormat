@@ -39,9 +39,10 @@ namespace ExcelNumberFormat
     /// </summary>
     internal readonly struct DateToken
     {
-        public DateToken(DateTokenKind kind, int digits = 0, string text = null, int secondsPerUnit = 0)
+        public DateToken(DateTokenKind kind, int digits = 0, string text = null, int secondsPerUnit = 0, int yearOffset = 0)
         {
             SecondsPerUnit = secondsPerUnit;
+            YearOffset = yearOffset;
             Kind = kind;
             Digits = digits;
             Text = text;
@@ -66,9 +67,24 @@ namespace ExcelNumberFormat
         public int SecondsPerUnit { get; }
 
         /// <summary>
-        /// Classifies the tokens of a date section. Sets <paramref name="containsAmPm"/> if the section uses a 12 hour clock.
+        /// The years that a year code adds to the year of the usual calendar.
         /// </summary>
-        public static DateToken[] Create(List<string> tokens, out bool containsAmPm)
+        public int YearOffset { get; }
+
+        /// <summary>
+        /// Whether the token is a "y" or "b" code.
+        /// </summary>
+        public static bool IsYearCode(string token)
+        {
+            return char.ToLowerInvariant(token[0]) is 'y' or 'b';
+        }
+
+        /// <summary>
+        /// Classifies the tokens of a date section. Sets <paramref name="containsAmPm"/> if the section uses a 12 hour clock.
+        /// Excel's rule, found by testing Excel 16: the calendar of the locale code <paramref name="lcid"/> changes the year of the year codes after the code.
+        /// The first <paramref name="yearCodesBeforeLocale"/> year codes come before it, or all of them without a locale code. There "y" is the usual year and "b" the Thai year.
+        /// </summary>
+        public static DateToken[] Create(List<string> tokens, int lcid, int yearCodesBeforeLocale, out bool containsAmPm)
         {
             containsAmPm = ContainsAmPm(tokens);
             var isMinute = FindMinutes(tokens);
@@ -83,6 +99,7 @@ namespace ExcelNumberFormat
 
             var result = new DateToken[size];
             var count = 0;
+            var yearCodes = 0;
             DateTokenKind? largestTimeUnit = null;
             for (var i = 0; i < tokens.Count; i++)
             {
@@ -93,11 +110,11 @@ namespace ExcelNumberFormat
                 {
                     case 'y':
                         // One digit prints as two, and three or more as four
-                        result[count++] = (new DateToken(DateTokenKind.Year, token.Length < 3 ? 2 : 4));
+                        result[count++] = (new DateToken(DateTokenKind.Year, token.Length < 3 ? 2 : 4, yearOffset: yearCodes++ < yearCodesBeforeLocale ? 0 : LocaleCode.GetYearOffset(lcid)));
                         continue;
 
                     case 'b':
-                        result[count++] = (new DateToken(DateTokenKind.ThaiYear, token.Length < 3 ? 2 : 4));
+                        result[count++] = (new DateToken(DateTokenKind.ThaiYear, token.Length < 3 ? 2 : 4, yearOffset: yearCodes++ < yearCodesBeforeLocale ? LocaleCode.ThaiYearOffset : LocaleCode.GetThaiYearOffset(lcid)));
                         continue;
 
                     case 'm':

@@ -139,11 +139,11 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Whether "b" shows the Thai year. Any other calendar of a locale code shows its own year.
+        /// The years that "b" adds to the year after a locale code. Only the Thai calendar shows the Thai year there.
         /// </summary>
-        public static bool HasThaiYears(int lcid)
+        public static int GetThaiYearOffset(int lcid)
         {
-            return GetCalendar(lcid) == ThaiCalendar;
+            return GetCalendar(lcid) == ThaiCalendar ? ThaiYearOffset : 0;
         }
 
         /// <summary>

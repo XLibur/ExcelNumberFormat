@@ -244,7 +244,8 @@ namespace ExcelNumberFormat
             Condition condition = null;
             Color color = null;
             var lcid = 0;
-            var hasLcid = false;
+            var yearCodesBeforeLocale = 0;
+            var hasLocale = false;
             var tagIndex = LocaleCode.NoTag;
             string token;
             string previous = null;
@@ -297,6 +298,9 @@ namespace ExcelNumberFormat
                 {
                     hasDateParts |= true;
                     hasDurationParts |= Token.IsDurationPart(token);
+                    if (!hasLocale && DateToken.IsYearCode(token))
+                        yearCodesBeforeLocale++;
+
                     tokens.Add(token);
                 }
                 else if (Token.IsGeneral(token))
@@ -332,7 +336,7 @@ namespace ExcelNumberFormat
                         kind = HasValidLocale(expression) && HasValidPrivatePart(expression) ? BracketKinds.Locale : BracketKinds.None;
                         tokens.Add("\"" + parseCurrencySymbol + "\"");
                         lcid = ParseLcid(expression, out tagIndex);
-                        hasLcid = true;
+                        hasLocale = true;
                     }
                     else if (IsNumeralShape(expression))
                         kind = BracketKinds.NumeralShape;
@@ -463,7 +467,6 @@ namespace ExcelNumberFormat
                 Color = color,
                 Condition = condition,
                 Lcid = lcid,
-                HasLcid = hasLcid,
                 TagIndex = tagIndex,
                 HasNumeralShape = (bracketKinds & BracketKinds.NumeralShape) != 0
             };
@@ -473,7 +476,7 @@ namespace ExcelNumberFormat
                 ParseMilliseconds(tokens, out var dateParts);
                 section.Type = hasDurationParts ? SectionType.Duration : SectionType.Date;
                 section.GeneralTextDateDurationParts = dateParts;
-                section.DateTokens = DateToken.Create(dateParts, out var dateContainsAmPm);
+                section.DateTokens = DateToken.Create(dateParts, lcid, yearCodesBeforeLocale, out var dateContainsAmPm);
                 section.DateContainsAmPm = dateContainsAmPm;
                 return section;
             }

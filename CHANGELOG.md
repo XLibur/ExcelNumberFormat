@@ -14,6 +14,7 @@
 
 ### 🐛 Bug Fixes
 
+- **A locale code changes only the years after it.** Excel adds the years of the Thai or Korean calendar of a locale code to the `y` codes after the code, and `b` is the Thai year before any locale code. So 1234.5 with `b[$-409]` was `03` and is now `46`, and `yyyy[$-7041E] yyyy` was `2446 2446` and is now `1903 2446`. The era and the names of a locale code still apply to the whole section ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **After `B1` without a date code, a comma before a color is text.** `B1.,[Red],.` threw an exception and now shows `.,,.`, as in Excel ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **A section of more than 32 items is invalid.** Excel rejects `0` with 32 `%` after it, and the library accepted it. A run of digits is one item, and so is a run of literals. Any other part is an item of its own, such as a `%`, an `@`, a date code or a slash. So `d-` is valid 16 times and not 17 times. Colors and conditions do not count ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
 - **Many commas or percents scale a number as in Excel.** Excel keeps the power of ten that they scale by, plus the number of decimals, in 8 bits, and it overflows. So 5 with `0` and 84 commas was `0` and is now `50000`, and 5 with 126 decimals and a `%` was `500.` and is now `0.` with the same decimals ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).

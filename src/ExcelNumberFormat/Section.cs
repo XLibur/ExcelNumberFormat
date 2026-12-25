@@ -37,11 +37,6 @@ namespace ExcelNumberFormat
         public int Lcid { get; set; }
 
         /// <summary>
-        /// Whether the section has a [$...] code. Its locale id is 0 if it has only a symbol, as in [$€].
-        /// </summary>
-        public bool HasLcid { get; set; }
-
-        /// <summary>
         /// The index in <see cref="LocaleNames.Tags"/> of the language tag of a locale code such as [$-ja-JP], or -1 if the code has none.
         /// </summary>
         public int TagIndex { get; set; } = LocaleCode.NoTag;

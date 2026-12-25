@@ -305,7 +305,7 @@ namespace ExcelNumberFormat.Tests
             await Assert.That(new NumberFormat(format).IsValid).IsFalse();
         }
 
-        // A locale code changes the year of the y and b after it, not of those before it. The era, the names and the digits of a locale code apply to the whole section. Recorded with Excel 16
+        // A locale code changes the year of the y and b after it, not of those before it. The era and the names of a locale code apply to the whole section. Recorded with Excel 16
         [Test]
         [Arguments(1234.5, "b[$-409]", "46")]
         [Arguments(1234.5, "b d[$€]", "46 18€")]
