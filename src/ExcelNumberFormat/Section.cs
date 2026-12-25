@@ -42,6 +42,11 @@ namespace ExcelNumberFormat
         public int TagIndex { get; set; } = LocaleCode.NoTag;
 
         /// <summary>
+        /// The calendar for the year, the number of the month and the day.
+        /// </summary>
+        public DateCalendar Calendar { get; set; }
+
+        /// <summary>
         /// Whether the section has a numeral shape such as [DBNum1]. General then shows up to 15 digits and no exponent. The digits themselves stay 0 to 9.
         /// </summary>
         public bool HasNumeralShape { get; set; }

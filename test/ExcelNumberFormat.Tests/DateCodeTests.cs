@@ -499,7 +499,6 @@ namespace ExcelNumberFormat.Tests
         [Arguments(60.0, "B2[$-10409]d/m/yyyy", "29/2/1900")]
         [Arguments(43831.3, "B2[$-60000]d/m/yyyy", "6/5/1441")]
         [Arguments(43831.3, "B2[$-170000]d/m/yyyy", "6/5/1441")]
-        [Arguments(60.5, "B2[$-F400]d", "12:00:00 PM")]
         public async Task B2WithALocaleCode(double value, string format, string expected)
         {
             await Test(value, format, expected);

@@ -19,7 +19,10 @@ namespace ExcelNumberFormat
 
         private const int JapaneseCalendar = 3;
         private const int KoreanCalendar = 5;
+        private const int ExcelCalendarId = 1;
+        private const int HijriCalendarId = 6;
         private const int ThaiCalendar = 7;
+        private const int HijriTabularCalendarId = 0x17;
 
         /// <summary>
         /// The Thai calendar counts from 543 BC.
@@ -144,6 +147,28 @@ namespace ExcelNumberFormat
         public static int GetThaiYearOffset(int lcid)
         {
             return GetCalendar(lcid) == ThaiCalendar ? ThaiYearOffset : 0;
+        }
+
+        /// <summary>
+        /// The calendar for the year, the number of the month and the day of a section. The calendars 06 and 17 of a locale code are the Hijri calendar,
+        /// and so is B2, here <paramref name="hasHijriPrefix"/>, without a calendar in the locale code. The calendar 01 is that of Excel, also after B2.
+        /// After B2, the library does not know what Excel shows for another calendar.
+        /// </summary>
+        public static DateCalendar GetDateCalendar(int lcid, bool hasHijriPrefix)
+        {
+            var calendar = GetCalendar(lcid);
+            switch (calendar)
+            {
+                case 0:
+                    return hasHijriPrefix ? DateCalendar.Hijri : DateCalendar.Excel;
+                case ExcelCalendarId:
+                    return DateCalendar.Excel;
+                case HijriCalendarId:
+                case HijriTabularCalendarId:
+                    return DateCalendar.Hijri;
+            }
+
+            return hasHijriPrefix ? DateCalendar.Unknown : DateCalendar.Excel;
         }
 
         /// <summary>

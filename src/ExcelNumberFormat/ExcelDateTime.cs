@@ -94,6 +94,35 @@ namespace ExcelNumberFormat
 
         public int Day => AdjustedDateTime.Day + AdjustDaysPost;
 
+        /// <summary>
+        /// Whether a calendar has this date. Only the calendar of Excel has 29 February 1900. Excel shows ##### for it in the others.
+        /// </summary>
+        public bool HasDate(DateCalendar calendar)
+        {
+            switch (calendar)
+            {
+                case DateCalendar.Excel:
+                    return true;
+                case DateCalendar.Unknown:
+                    return false;
+                default:
+                    return AdjustDaysPost <= 0 && HijriCalendar.TryGetDate(AdjustedDateTime, out _, out _, out _);
+            }
+        }
+
+        /// <summary>
+        /// The year, month and day in a calendar that has this date.
+        /// </summary>
+        public void GetDate(DateCalendar calendar, out int year, out int month, out int day)
+        {
+            if (calendar == DateCalendar.Hijri && HijriCalendar.TryGetDate(AdjustedDateTime, out year, out month, out day))
+                return;
+
+            year = Year;
+            month = Month;
+            day = Day;
+        }
+
         public int Hour => AdjustedDateTime.Hour;
 
         public int Minute => AdjustedDateTime.Minute;

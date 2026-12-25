@@ -253,15 +253,22 @@ namespace ExcelNumberFormat
             var endedCommas = new SortedSet<int>();
 
             syntaxError = false;
-            var calendarPosition = ReadCalendarPrefix(reader) ? 0 : -1;
+            var calendarPrefix = ReadCalendarPrefix(reader);
+            var calendarPosition = calendarPrefix == '\0' ? -1 : 0;
+            var hasHijriPrefix = calendarPrefix == '2';
             var hasOnlyBrackets = true;
             while ((token = ReadToken(reader, out syntaxError)) != null)
             {
                 if (token.Length > 0 && token[0] == '[' && hasOnlyBrackets && !Token.IsDatePart(token))
                 {
                     // Of the brackets, only a locale code adds a token below. Excel takes a B1 in one place only. A later one is read as a "b" and a digit, which no section can have
-                    if (calendarPosition < 0 && ReadCalendarPrefix(reader))
-                        calendarPosition = tokens.Count + (token[1] == '$' ? 1 : 0);
+                    if (calendarPosition < 0 && (calendarPrefix = ReadCalendarPrefix(reader)) != '\0')
+                    {
+                        // After a locale code a B2 is a B1
+                        var isLocale = token[1] == '$';
+                        calendarPosition = tokens.Count + (isLocale ? 1 : 0);
+                        hasHijriPrefix = calendarPrefix == '2' && !hasLocale && !isLocale;
+                    }
                 }
                 else
                 {
@@ -468,6 +475,7 @@ namespace ExcelNumberFormat
                 Condition = condition,
                 Lcid = lcid,
                 TagIndex = tagIndex,
+                Calendar = LocaleCode.GetDateCalendar(lcid, hasHijriPrefix),
                 HasNumeralShape = (bracketKinds & BracketKinds.NumeralShape) != 0
             };
 
@@ -626,18 +634,19 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Reads the B1 that selects the usual calendar at the start of a section. It prints nothing, and the section then takes no digits of a number.
+        /// Reads the B1 that selects the usual calendar at the start of a section, or the B2 that selects the Hijri calendar, and returns its digit. Returns '\0' if there is none.
+        /// It prints nothing, and the section then takes no digits of a number. Excel takes a run of the same one, as in B2B2.
         /// </summary>
-        private static bool ReadCalendarPrefix(Tokenizer reader)
+        private static char ReadCalendarPrefix(Tokenizer reader)
         {
-            var hasPrefix = false;
-            while (reader.Peek() is 'B' or 'b' && reader.Peek(1) == '1')
+            var digit = '\0';
+            while (reader.Peek() is 'B' or 'b' && reader.Peek(1) is '1' or '2' && (digit == '\0' || reader.Peek(1) == digit))
             {
+                digit = (char)reader.Peek(1);
                 reader.Advance(2);
-                hasPrefix = true;
             }
 
-            return hasPrefix;
+            return digit;
         }
 
         /// <summary>

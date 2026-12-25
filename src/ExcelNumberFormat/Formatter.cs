@@ -121,7 +121,7 @@ namespace ExcelNumberFormat
 
                 // An elapsed time without any other date code has no upper limit
                 ExcelDateTime date = null;
-                if (needsDate && !ExcelDateTime.TryConvert(rounded, isDate1904, culture, out date))
+                if (needsDate && !(ExcelDateTime.TryConvert(rounded, isDate1904, culture, out date) && date.HasDate(node.Calendar)))
                     throw new FormatException("Unexpected date value");
 
                 var text = FormatDate(date, node, culture, value.Number, rounded.Number, digits);
@@ -131,7 +131,7 @@ namespace ExcelNumberFormat
                 return text;
             }
 
-            if (!ExcelDateTime.TryConvert(rounded, isDate1904, culture, out var excelDateTime))
+            if (!ExcelDateTime.TryConvert(rounded, isDate1904, culture, out var excelDateTime) || !excelDateTime.HasDate(node.Calendar))
                 throw new FormatException("Unexpected date value");
 
             var days = value.Kind == FormatValueKind.DateTime ? value.DateTime.TimeOfDay.TotalDays : value.Number;
@@ -321,6 +321,12 @@ namespace ExcelNumberFormat
         {
             var lcid = node.Lcid;
             var hasReadDate = false;
+            int year = 0, month = 0, day = 0;
+            if (date != null)
+                date.GetDate(node.Calendar, out year, out month, out day);
+
+            // The eras are those of the usual calendar
+            var hasJapaneseEras = node.Calendar != DateCalendar.Hijri && LocaleCode.HasJapaneseEras(lcid);
             var result = StringBuilderCache.Acquire();
             foreach (var token in node.DateTokens)
             {
@@ -329,16 +335,16 @@ namespace ExcelNumberFormat
                 switch (token.Kind)
                 {
                     case DateTokenKind.Year:
-                        var year = date.Year + token.YearOffset;
+                        var shownYear = year + token.YearOffset;
                         if (LocaleCode.HasJapaneseYears(lcid) && JapaneseEra.TryGet(date.AdjustedDateTime, out var japaneseEra))
                             AppendPadded(result, date.Year - japaneseEra.StartYear + 1, 2);
                         else
-                            AppendPadded(result, token.Digits == 2 ? year % 100 : year, token.Digits);
+                            AppendPadded(result, token.Digits == 2 ? shownYear % 100 : shownYear, token.Digits);
 
                         break;
 
                     case DateTokenKind.ThaiYear:
-                        var thaiYear = date.Year + token.YearOffset;
+                        var thaiYear = year + token.YearOffset;
                         if (token.Digits == 2)
                         {
                             // Excel takes the third and fourth digit, also of a year with five digits
@@ -370,13 +376,13 @@ namespace ExcelNumberFormat
                         }
                         else
                         {
-                            AppendPadded(result, date.Month, token.Digits);
+                            AppendPadded(result, month, token.Digits);
                         }
 
                         break;
 
                     case DateTokenKind.Day:
-                        AppendPadded(result, date.Day, token.Digits);
+                        AppendPadded(result, day, token.Digits);
                         break;
 
                     case DateTokenKind.Weekday:
@@ -393,17 +399,17 @@ namespace ExcelNumberFormat
 
                     case DateTokenKind.Era:
                         // Excel shows nothing in other locales
-                        if (LocaleCode.HasJapaneseEras(lcid) && JapaneseEra.TryGet(date.AdjustedDateTime, out japaneseEra))
+                        if (hasJapaneseEras && JapaneseEra.TryGet(date.AdjustedDateTime, out japaneseEra))
                             result.Append(token.Digits == 1 ? japaneseEra.Initial : token.Digits == 2 ? japaneseEra.ShortName : japaneseEra.Name);
 
                         break;
 
                     case DateTokenKind.EraYear:
                         // Only the Japanese locale and calendar count years from the start of the era, all others print the year
-                        if (LocaleCode.HasJapaneseEras(lcid) && JapaneseEra.TryGet(date.AdjustedDateTime, out japaneseEra))
+                        if (hasJapaneseEras && JapaneseEra.TryGet(date.AdjustedDateTime, out japaneseEra))
                             AppendPadded(result, date.Year - japaneseEra.StartYear + 1, token.Digits);
                         else
-                            AppendPadded(result, date.Year, 4);
+                            AppendPadded(result, year, 4);
 
                         break;
 
