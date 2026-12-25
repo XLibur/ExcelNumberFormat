@@ -121,7 +121,7 @@ namespace ExcelNumberFormat
 
                 // An elapsed time without any other date code has no upper limit
                 ExcelDateTime date = null;
-                if (needsDate && !(ExcelDateTime.TryConvert(rounded, isDate1904, culture, out date) && date.HasDate(node.Calendar)))
+                if (needsDate && !(ExcelDateTime.TryConvert(rounded, isDate1904, culture, out date) && date.HasDate(node.Calendar, HasWeekdayName(node))))
                     throw new FormatException("Unexpected date value");
 
                 var text = FormatDate(date, node, culture, value.Number, rounded.Number, digits);
@@ -131,11 +131,22 @@ namespace ExcelNumberFormat
                 return text;
             }
 
-            if (!ExcelDateTime.TryConvert(rounded, isDate1904, culture, out var excelDateTime) || !excelDateTime.HasDate(node.Calendar))
+            if (!ExcelDateTime.TryConvert(rounded, isDate1904, culture, out var excelDateTime) || !excelDateTime.HasDate(node.Calendar, HasWeekdayName(node)))
                 throw new FormatException("Unexpected date value");
 
             var days = value.Kind == FormatValueKind.DateTime ? value.DateTime.TimeOfDay.TotalDays : value.Number;
             return FormatDate(excelDateTime, node, culture, days, days, digits);
+        }
+
+        private static bool HasWeekdayName(Section node)
+        {
+            foreach (var token in node.DateTokens)
+            {
+                if (token.Kind == DateTokenKind.Weekday)
+                    return true;
+            }
+
+            return false;
         }
 
         static string GetGeneralText(FormatValue value, Section node, CultureInfo culture)
@@ -326,7 +337,7 @@ namespace ExcelNumberFormat
                 date.GetDate(node.Calendar, out year, out month, out day);
 
             // The eras are those of the usual calendar
-            var hasJapaneseEras = node.Calendar != DateCalendar.Hijri && LocaleCode.HasJapaneseEras(lcid);
+            var hasJapaneseEras = !(node.Calendar is DateCalendar.Hijri or DateCalendar.HijriPrefix) && LocaleCode.HasJapaneseEras(lcid);
             var result = StringBuilderCache.Acquire();
             foreach (var token in node.DateTokens)
             {

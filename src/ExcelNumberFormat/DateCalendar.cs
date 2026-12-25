@@ -1,4 +1,4 @@
-namespace ExcelNumberFormat
+﻿namespace ExcelNumberFormat
 {
     /// <summary>
     /// The calendar that gives a date section its year, the number of its month and its day.
@@ -13,6 +13,9 @@ namespace ExcelNumberFormat
 
         /// <summary>The Hijri calendar, see <see cref="HijriCalendar"/>.</summary>
         Hijri,
+
+        /// <summary>The Hijri calendar of the B2 prefix. Excel shows no name of a weekday in it from the year 9000 on.</summary>
+        HijriPrefix,
 
         /// <summary>A calendar that the library does not know, for which it shows no date.</summary>
         Unknown,

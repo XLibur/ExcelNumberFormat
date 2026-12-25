@@ -97,8 +97,10 @@ namespace ExcelNumberFormat
         /// <summary>
         /// Whether a calendar has this date. Only the calendar of Excel has 29 February 1900. Excel shows ##### for it in the others.
         /// </summary>
-        public bool HasDate(DateCalendar calendar)
+        /// <param name="hasWeekdayName">Whether the section shows the name of a weekday.</param>
+        public bool HasDate(DateCalendar calendar, bool hasWeekdayName)
         {
+            const int FirstPrefixYearWithoutWeekdayNames = 9000;
             switch (calendar)
             {
                 case DateCalendar.Excel:
@@ -107,6 +109,9 @@ namespace ExcelNumberFormat
                     return false;
                 case DateCalendar.Hijri:
                     return AdjustDaysPost <= 0 && HijriCalendar.TryGetDate(AdjustedDateTime, out _, out _, out _);
+                case DateCalendar.HijriPrefix:
+                    return AdjustDaysPost <= 0 && HijriCalendar.TryGetDate(AdjustedDateTime, out var year, out _, out _)
+                        && !(hasWeekdayName && year >= FirstPrefixYearWithoutWeekdayNames);
                 default:
                     return AdjustDaysPost <= 0;
             }
@@ -117,7 +122,7 @@ namespace ExcelNumberFormat
         /// </summary>
         public void GetDate(DateCalendar calendar, out int year, out int month, out int day)
         {
-            if (calendar == DateCalendar.Hijri && HijriCalendar.TryGetDate(AdjustedDateTime, out year, out month, out day))
+            if (calendar is DateCalendar.Hijri or DateCalendar.HijriPrefix && HijriCalendar.TryGetDate(AdjustedDateTime, out year, out month, out day))
                 return;
 
             year = Year;

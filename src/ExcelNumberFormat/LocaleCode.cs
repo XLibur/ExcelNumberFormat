@@ -204,7 +204,7 @@ namespace ExcelNumberFormat
             switch (calendar)
             {
                 case 0:
-                    return hasHijriPrefix ? DateCalendar.Hijri : DateCalendar.Excel;
+                    return hasHijriPrefix ? DateCalendar.HijriPrefix : DateCalendar.Excel;
                 case ExcelCalendarId:
                     return DateCalendar.Excel;
                 case HijriCalendarId:
