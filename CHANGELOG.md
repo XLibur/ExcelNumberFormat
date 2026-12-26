@@ -13,6 +13,10 @@
 
 ## Unreleased
 
+### ✨ New Features
+
+- **`TryFormat` tells an error from formatted text.** Excel shows `#VALUE!` or `#####` for an invalid format, such as `[h] AM/PM`, and for a value the format cannot show. `Format()` gives the plain value then, so its result looked like formatted text. `TryFormat()` returns false in these cases and gives the plain value in `result`. It has the same overloads as `Format()`.
+
 ## v1.3.0 - 2026-12-25
 
 ### 🐛 Bug Fixes

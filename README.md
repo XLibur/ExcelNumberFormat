@@ -61,7 +61,17 @@ Format | Value | Result
 `;;;"Text: "@` | `"abc"` | `Text: abc`
 `General` | 1234.5 | `1234.5`
 
-Use `IsValid` to check a format string. An invalid format, such as `[<]0`, makes `Format()` return the value as plain text.
+Use `IsValid` to check a format string. An invalid format, such as `[h] AM/PM`, makes `Format()` return the value as plain text.
+
+Excel shows `#VALUE!` or `#####` for an invalid format and for a value that the format cannot show, such as a number that would need more than 255 characters. `Format()` gives the plain value then, so its result cannot be told from formatted text. Use `TryFormat()` to tell them apart:
+
+```csharp
+var format = new NumberFormat("0 [h]");
+if (!format.TryFormat(10000000, CultureInfo.InvariantCulture, out var text))
+{
+    // Excel shows #VALUE! here. text is "10000000", the plain value.
+}
+```
 
 ## Features
 
