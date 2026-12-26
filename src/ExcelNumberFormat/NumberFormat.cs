@@ -161,6 +161,82 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
+        /// Formats a value like <see cref="Format(object, CultureInfo, bool)"/>, and tells whether Excel would show the formatted text.
+        /// </summary>
+        /// <remarks>
+        /// Excel shows ##### or #VALUE! for an invalid format and for a value that the format cannot show, such as a number that is too long.
+        /// <see cref="Format(object, CultureInfo, bool)"/> gives the plain value then, so its result cannot be told from formatted text.
+        /// </remarks>
+        /// <param name="value">The value to format.</param>
+        /// <param name="culture">The culture to use for formatting.</param>
+        /// <param name="result">The formatted string, or the plain value as text when this method returns false.</param>
+        /// <param name="isDate1904">If false, numeric dates start on January 0 1900 and include February 29 1900 - like Excel on PC. If true, numeric dates start on January 1 1904 - like Excel on Mac.</param>
+        /// <returns>True if the format is valid and shows the value. False if the format is invalid or Excel shows an error for the value.</returns>
+        public bool TryFormat(object value, CultureInfo culture, out string result, bool isDate1904 = false)
+        {
+            var text = FormatCore(FormatValue.FromObject(value), culture, isDate1904);
+            result = text ?? CompatibleConvert.ToString(value, culture);
+            return text != null;
+        }
+
+        /// <inheritdoc cref="TryFormat(object, CultureInfo, out string, bool)"/>
+        public bool TryFormat(double value, CultureInfo culture, out string result, bool isDate1904 = false)
+        {
+            var text = FormatCore(FormatValue.FromDouble(value), culture, isDate1904);
+            result = text ?? CompatibleConvert.ToString(value, culture);
+            return text != null;
+        }
+
+        /// <inheritdoc cref="TryFormat(object, CultureInfo, out string, bool)"/>
+        public bool TryFormat(float value, CultureInfo culture, out string result, bool isDate1904 = false)
+        {
+            var text = FormatCore(FormatValue.FromSingle(value), culture, isDate1904);
+            result = text ?? value.ToString("G7", culture);
+            return text != null;
+        }
+
+        /// <inheritdoc cref="TryFormat(object, CultureInfo, out string, bool)"/>
+        public bool TryFormat(decimal value, CultureInfo culture, out string result, bool isDate1904 = false)
+        {
+            var text = FormatCore(FormatValue.FromDouble((double)value), culture, isDate1904);
+            result = text ?? value.ToString(culture);
+            return text != null;
+        }
+
+        /// <inheritdoc cref="TryFormat(object, CultureInfo, out string, bool)"/>
+        public bool TryFormat(long value, CultureInfo culture, out string result, bool isDate1904 = false)
+        {
+            var text = FormatCore(FormatValue.FromDouble(value), culture, isDate1904);
+            result = text ?? value.ToString(culture);
+            return text != null;
+        }
+
+        /// <inheritdoc cref="TryFormat(object, CultureInfo, out string, bool)"/>
+        [CLSCompliant(false)]
+        public bool TryFormat(ulong value, CultureInfo culture, out string result, bool isDate1904 = false)
+        {
+            var text = FormatCore(FormatValue.FromDouble(value), culture, isDate1904);
+            result = text ?? value.ToString(culture);
+            return text != null;
+        }
+
+        /// <inheritdoc cref="TryFormat(object, CultureInfo, out string, bool)"/>
+        public bool TryFormat(DateTime value, CultureInfo culture, out string result, bool isDate1904 = false)
+        {
+            var text = FormatCore(FormatValue.FromDateTime(value), culture, isDate1904);
+            result = text ?? value.ToString(culture);
+            return text != null;
+        }
+
+        /// <inheritdoc cref="TryFormat(object, CultureInfo, out string, bool)"/>
+        public bool TryFormat(TimeSpan value, CultureInfo culture, out string result, bool isDate1904 = false)
+        {
+            var text = FormatCore(FormatValue.FromTimeSpan(value), culture, isDate1904);
+            result = text ?? value.ToString(null, culture);
+            return text != null;
+        }
+
+        /// <summary>
         /// Formats a value, or returns null if the format has no section for it or cannot be applied to it,
         /// in which case the caller shows the value as plain text.
         /// </summary>

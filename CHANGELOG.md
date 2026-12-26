@@ -15,6 +15,10 @@
 
 ## v1.3.0 - 2026-12-25
 
+### ✨ New Features
+
+- **`TryFormat` tells an error from formatted text.** Excel shows `#VALUE!` or `#####` for an invalid format, such as `[h] AM/PM`, and for a value the format cannot show. `Format()` gives the plain value then, so its result looked like formatted text. `TryFormat()` returns false in these cases and gives the plain value in `result`. It has the same overloads as `Format()`.
+
 ### 🐛 Bug Fixes
 
 - Reject a number with AM/PM after `B1` or `B2`, as in `B10 AM/PM`, which Excel does not take. A number with AM/PM is now the plain number for 29 February 1900 in a calendar with real dates, as `[$-90409]0 AM/PM` for 60, where Excel shows `#####` ([XLibur/ExcelNumberFormat#100](https://github.com/XLibur/ExcelNumberFormat/issues/100)).
