@@ -42,6 +42,11 @@ namespace ExcelNumberFormat
         public int TagIndex { get; set; } = LocaleCode.NoTag;
 
         /// <summary>
+        /// Whether the first year of a Japanese era has the name 元 and not the number 1, as the language tag ja-JP-x-gannen asks for.
+        /// </summary>
+        public bool HasFirstYearName { get; set; }
+
+        /// <summary>
         /// The calendar for the year, the number of the month and the day.
         /// </summary>
         public DateCalendar Calendar { get; set; }

@@ -17,6 +17,10 @@
 
 - **`TryFormat` tells an error from formatted text.** Excel shows `#VALUE!` or `#####` for an invalid format, such as `[h] AM/PM`, and for a value the format cannot show. `Format()` gives the plain value then, so its result looked like formatted text. `TryFormat()` returns false in these cases and gives the plain value in `result`. It has the same overloads as `Format()`.
 
+### 🐛 Bug Fixes
+
+- **A language tag that ends with `x-gannen` shows the first year of a Japanese era as `元`.** Excel does so for a year code after the era as `gg` or `ggg`, so 43600 with `[$-ja-JP-x-gannen]ggge` was `令和1` and is now `令和元`. After `g`, or with no era before it, the year stays `1` ([XLibur/ExcelNumberFormat#110](https://github.com/XLibur/ExcelNumberFormat/issues/110)).
+
 ## v1.3.0 - 2026-12-25
 
 ### 🐛 Bug Fixes

@@ -246,6 +246,7 @@ namespace ExcelNumberFormat
             var lcid = 0;
             var yearCodesBeforeLocale = 0;
             var hasLocale = false;
+            var hasFirstYearName = false;
             var tagIndex = LocaleCode.NoTag;
             string token;
             string previous = null;
@@ -343,6 +344,7 @@ namespace ExcelNumberFormat
                         kind = HasValidLocale(expression) && HasValidPrivatePart(expression) ? BracketKinds.Locale : BracketKinds.None;
                         tokens.Add("\"" + parseCurrencySymbol + "\"");
                         lcid = ParseLcid(expression, out tagIndex);
+                        hasFirstYearName = HasFirstYearName(expression);
                         hasLocale = true;
                     }
                     else if (IsNumeralShape(expression))
@@ -484,6 +486,7 @@ namespace ExcelNumberFormat
                 Condition = condition,
                 Lcid = lcid,
                 TagIndex = tagIndex,
+                HasFirstYearName = hasFirstYearName,
                 Calendar = LocaleCode.GetDateCalendar(lcid, hasHijriPrefix),
                 HasNumeralShape = (bracketKinds & BracketKinds.NumeralShape) != 0
             };
@@ -1235,6 +1238,18 @@ namespace ExcelNumberFormat
                 rest = language.Substring(0, Math.Max(0, start - 1));
 
             return lcid;
+        }
+
+        /// <summary>
+        /// Whether the language of [$symbol-locale], the text up to its first comma, ends with the part x-gannen after another part. Excel takes it in any case and with any language.
+        /// </summary>
+        private static bool HasFirstYearName(string token)
+        {
+            const string FirstYearPart = "-x-gannen";
+            var comma = token.IndexOf(',');
+            var end = comma < 0 ? token.Length : comma;
+            var start = end - FirstYearPart.Length;
+            return start > token.IndexOf('-') && string.Compare(token, start, FirstYearPart, 0, FirstYearPart.Length, StringComparison.OrdinalIgnoreCase) == 0;
         }
 
         /// <summary>

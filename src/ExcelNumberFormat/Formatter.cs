@@ -339,6 +339,9 @@ namespace ExcelNumberFormat
 
             // The eras are those of the usual calendar
             var hasJapaneseEras = !(node.Calendar is DateCalendar.Hijri or DateCalendar.HijriPrefix) && LocaleCode.HasJapaneseEras(lcid);
+
+            // Excel shows the first year of an era as a name only after the era as "gg" or "ggg"
+            var hasFirstYearName = false;
             var result = StringBuilderCache.Acquire();
             foreach (var token in node.DateTokens)
             {
@@ -349,7 +352,7 @@ namespace ExcelNumberFormat
                     case DateTokenKind.Year:
                         var shownYear = year + token.YearOffset;
                         if (LocaleCode.HasJapaneseYears(lcid) && JapaneseEra.TryGet(date.AdjustedDateTime, out var japaneseEra))
-                            AppendPadded(result, date.Year - japaneseEra.StartYear + 1, 2);
+                            AppendEraYear(result, date.Year - japaneseEra.StartYear + 1, 2, hasFirstYearName);
                         else
                             AppendPadded(result, token.Digits == 2 ? shownYear % 100 : shownYear, token.Digits);
 
@@ -414,12 +417,13 @@ namespace ExcelNumberFormat
                         if (hasJapaneseEras && JapaneseEra.TryGet(date.AdjustedDateTime, out japaneseEra))
                             result.Append(token.Digits == 1 ? japaneseEra.Initial : token.Digits == 2 ? japaneseEra.ShortName : japaneseEra.Name);
 
+                        hasFirstYearName |= node.HasFirstYearName && token.Digits > 1;
                         break;
 
                     case DateTokenKind.EraYear:
                         // Only the Japanese locale and calendar count years from the start of the era, all others print the year
                         if (hasJapaneseEras && JapaneseEra.TryGet(date.AdjustedDateTime, out japaneseEra))
-                            AppendPadded(result, date.Year - japaneseEra.StartYear + 1, token.Digits);
+                            AppendEraYear(result, date.Year - japaneseEra.StartYear + 1, token.Digits, hasFirstYearName);
                         else
                             AppendPadded(result, year, 4);
 
@@ -472,6 +476,17 @@ namespace ExcelNumberFormat
             }
 
             return StringBuilderCache.GetStringAndRelease(result);
+        }
+
+        /// <summary>
+        /// Appends the year of a Japanese era. The first year can have the name 元, which is gannen.
+        /// </summary>
+        private static void AppendEraYear(StringBuilder result, int year, int digits, bool hasFirstYearName)
+        {
+            if (year == 1 && hasFirstYearName)
+                result.Append('元');
+            else
+                AppendPadded(result, year, digits);
         }
 
         /// <summary>
