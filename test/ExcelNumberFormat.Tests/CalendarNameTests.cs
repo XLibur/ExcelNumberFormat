@@ -269,5 +269,31 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // The calendar 16 is the Persian calendar. It has real dates, so no day 0 and no 29 February 1900. Each language has its names of the months, and without a language that Excel knows the names are those of the culture for the number of the month
+        [Test]
+        [Arguments(0.0, "[$-160409]yyyy\"|\"m\"|\"d", "1278|10|11")]
+        [Arguments(1.0, "[$-160409]yyyy\"|\"m\"|\"d", "1278|10|11")]
+        [Arguments(59.0, "[$-160409]yyyy\"|\"m\"|\"d", "1278|12|9")]
+        [Arguments(60.0, "[$-160409]yyyy\"|\"m\"|\"d", "60")]
+        [Arguments(61.0, "[$-160409]yyyy\"|\"m\"|\"d", "1278|12|10")]
+        [Arguments(80.0, "[$-160409]yyyy\"|\"m\"|\"d", "1278|12|29")]
+        [Arguments(81.0, "[$-160409]yyyy\"|\"m\"|\"d", "1279|1|1")]
+        [Arguments(445.0, "[$-160409]yyyy\"|\"m\"|\"d", "1279|12|29")]
+        [Arguments(446.0, "[$-160409]yyyy\"|\"m\"|\"d", "1280|1|1")]
+        [Arguments(2958465.0, "[$-160409]yyyy\"|\"m\"|\"d", "9378|10|13")]
+        [Arguments(43831.0, "[$-160409]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1398|10|11|Day|Day|D|Chahārshanbeh|Chahārshanbeh||||1398")]
+        [Arguments(43831.0, "[$-160401]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1398|10|11|دی|دی|د|چهارشنبه|چهارشنبه||||1398")]
+        [Arguments(43831.0, "[$-16040C]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1398|10|11|déy|déy|d|Chaharchanbé|Chaharchanbé||||1398")]
+        [Arguments(43831.0, "[$-160000]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1398|10|11|October|Oct|O|Wednesday|Wed||||1398")]
+        [Arguments(43921.0, "[$-160429]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "1|فروردین|فروردین|سه شنبه|سه شنبه|ف")]
+        [Arguments(43981.0, "[$-16042C]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "3|Xürdad|Xür|Şənbə|Ş|X")]
+        [Arguments(43981.0, "[$-160463]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "3|غبرګولی|غبرګولی|شنبه|شنبه|غ")]
+        [Arguments(43981.0, "[$-16048C]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "3|جوزا|جوزا|شنبه|شنبه|ج")]
+        [Arguments(43981.0, "[$-160001]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "3|March|Mar|Saturday|Sat|M")]
+        public async Task Calendar16IsThePersianCalendar(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
