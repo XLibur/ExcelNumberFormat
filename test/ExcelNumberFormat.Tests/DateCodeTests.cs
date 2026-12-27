@@ -669,6 +669,9 @@ namespace ExcelNumberFormat.Tests
         [Arguments(Morning, "h/General", "11/26.2038937")]
         [Arguments(Morning, "d [h] General", "11 628 26.2038937")]
         [Arguments(Morning, "General [h] d", "26.2038937 9803 11")]
+        [Arguments(5.0, "Generalyyyy", "0.51900")]
+        [Arguments(43600.0, "Generalyyyy", "0.4999998032019")]
+        [Arguments(5.0, "yyyyGeneral", "19000.5")]
         [Arguments(-1.5, "hGeneral", "-1.5")]
         [Arguments(2958466.0, "hGeneral", "2958466")]
         public async Task GeneralWithADate(double value, string format, string expected)
