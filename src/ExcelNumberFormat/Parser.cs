@@ -16,7 +16,6 @@ namespace ExcelNumberFormat
 
         private const string SystemTimePart = "systime";
 
-        private const string FirstYearPart = "gannen";
 
         /// <summary>
         /// The most characters Excel takes for a format, counted as UTF-16 code units.
@@ -272,7 +271,8 @@ namespace ExcelNumberFormat
             var lcid = 0;
             var yearCodesBeforeLocale = 0;
             var hasLocale = false;
-            var hasFirstYearName = false;
+            var variant = LanguageVariant.None;
+            var monthCasesIndex = LocaleCode.NoTag;
             var tagIndex = LocaleCode.NoTag;
             string token;
             string previous = null;
@@ -377,7 +377,7 @@ namespace ExcelNumberFormat
                     {
                         kind = HasValidLocale(expression) ? BracketKinds.Locale : BracketKinds.None;
                         tokens.Add("\"" + parseCurrencySymbol + "\"");
-                        lcid = ParseLcid(expression, out tagIndex, out hasFirstYearName);
+                        lcid = ParseLcid(expression, out tagIndex, out variant, out monthCasesIndex);
                         hasLocale = true;
                     }
                     else if (IsNumeralShape(expression))
@@ -509,7 +509,8 @@ namespace ExcelNumberFormat
                 Condition = condition,
                 Lcid = lcid,
                 TagIndex = tagIndex,
-                HasFirstYearName = hasFirstYearName,
+                Variant = variant,
+                MonthCasesIndex = monthCasesIndex,
                 Calendar = LocaleCode.GetDateCalendar(lcid, hasHijriPrefix),
                 HasNumeralShape = (bracketKinds & BracketKinds.NumeralShape) != 0
             };
@@ -1262,14 +1263,24 @@ namespace ExcelNumberFormat
                 case "euro1":
                 case "euro2":
                     return LocaleCode.FindTag(language) == LocaleCode.NoTag;
-                case FirstYearPart:
-                case "genlower":
-                case "genupper":
-                case "nomlower":
-                    return LocaleCode.FindTag(language) != LocaleCode.NoTag;
                 default:
-                    return true;
+                    return GetVariant(privatePart) == LanguageVariant.None || LocaleCode.FindTag(language) != LocaleCode.NoTag;
             }
+        }
+
+        /// <summary>
+        /// What a private part changes in the names that a language tag shows. Excel takes the part in any case.
+        /// </summary>
+        private static LanguageVariant GetVariant(string privatePart)
+        {
+            return privatePart?.ToLowerInvariant() switch
+            {
+                "gannen" => LanguageVariant.FirstYearName,
+                "genlower" => LanguageVariant.GenitiveLower,
+                "genupper" => LanguageVariant.GenitiveUpper,
+                "nomlower" => LanguageVariant.NominativeLower,
+                _ => LanguageVariant.None,
+            };
         }
 
         /// <summary>
@@ -1288,10 +1299,11 @@ namespace ExcelNumberFormat
         /// With a comma, the text before it is a tag, and Excel reads the text after it as the number above the 16 bits of the language, which selects the calendar: [$-de,7] is [$-70407].
         /// A text before the comma that is no tag Excel knows selects no language, also if it is a locale id.
         /// </summary>
-        private static int ParseLcid(string token, out int tagIndex, out bool hasFirstYearName)
+        private static int ParseLcid(string token, out int tagIndex, out LanguageVariant variant, out int monthCasesIndex)
         {
             tagIndex = LocaleCode.NoTag;
-            hasFirstYearName = false;
+            variant = LanguageVariant.None;
+            monthCasesIndex = LocaleCode.NoTag;
             var dash = token.IndexOf('-');
             if (dash < 0)
                 return 0;
@@ -1301,12 +1313,15 @@ namespace ExcelNumberFormat
             var comma = locale.IndexOf(',');
             var language = comma < 0 ? locale : locale.Substring(0, comma);
             var privatePart = GetPrivatePart(language, out language);
-            hasFirstYearName = string.Equals(privatePart, FirstYearPart, StringComparison.OrdinalIgnoreCase);
+            variant = GetVariant(privatePart);
             var systemLcid = GetSystemLcid(privatePart);
             if (systemLcid != 0)
                 return systemLcid;
 
             tagIndex = LocaleCode.FindTag(language);
+            if (variant != LanguageVariant.None)
+                monthCasesIndex = LocaleCode.FindMonthCases(language);
+
             if (comma < 0)
             {
                 if (tagIndex != LocaleCode.NoTag)

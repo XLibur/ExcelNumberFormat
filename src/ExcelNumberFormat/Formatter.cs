@@ -395,11 +395,11 @@ namespace ExcelNumberFormat
                         }
                         else if (token.Digits == 4)
                         {
-                            result.Append(GetDateNames(node, token, culture, year).MonthNames[month - 1]);
+                            result.Append(GetMonthName(node, token, culture, year, month));
                         }
                         else if (token.Digits == 5)
                         {
-                            AppendMonthInitial(result, GetDateNames(node, token, culture, year).MonthNames[month - 1], HasHebrewNames(node));
+                            AppendMonthInitial(result, GetMonthName(node, token, culture, year, month), HasHebrewNames(node));
                         }
                         else
                         {
@@ -436,7 +436,7 @@ namespace ExcelNumberFormat
                         if (hasJapaneseEras && JapaneseEra.TryGet(date.AdjustedDateTime, out japaneseEra))
                             result.Append(token.Digits == 1 ? japaneseEra.Initial : token.Digits == 2 ? japaneseEra.ShortName : japaneseEra.Name);
 
-                        hasFirstYearName |= node.HasFirstYearName && token.Digits > 1;
+                        hasFirstYearName |= node.Variant == LanguageVariant.FirstYearName && token.Digits > 1;
                         hasEraYears |= LocaleCode.IsJapanese(lcid);
                         break;
 
@@ -528,6 +528,15 @@ namespace ExcelNumberFormat
 
             var isCommonYear = node.Calendar == DateCalendar.Hebrew && !HebrewCalendar.IsLeapYear(year);
             return LocaleCode.GetDateNames(node.Lcid, node.TagIndex, node.Calendar == DateCalendar.HijriPrefix, isCommonYear) ?? culture.DateTimeFormat;
+        }
+
+        /// <summary>
+        /// The name that "mmmm" shows, in the case that the private part of the language tag asks for.
+        /// </summary>
+        private static string GetMonthName(Section node, DateToken token, CultureInfo culture, int year, int month)
+        {
+            var name = GetDateNames(node, token, culture, year).MonthNames[month - 1];
+            return node.Calendar == DateCalendar.HijriPrefix ? name : LocaleCode.ChangeMonthCase(name, month, node);
         }
 
         /// <summary>

@@ -48,6 +48,7 @@ namespace ExcelNumberFormat
         private const int KoreanNamesCalendar = 0x14;
         private const int PersianCalendar = 0x16;
         private const int UmAlQuraCalendarId = 0x17;
+        private const int LastCalendar = UmAlQuraCalendarId;
 
         private const int ExplicitRows = 0;
         private const int KnownLanguageRows = 1;
@@ -86,10 +87,23 @@ namespace ExcelNumberFormat
         /// </summary>
         public static int FindTag(string locale)
         {
+            return FindTag(LocaleNames.Tags, locale);
+        }
+
+        /// <summary>
+        /// The index in <see cref="MonthCases.Tags"/> of the tag for the locale of a locale code, found as in <see cref="FindTag(string)"/>, or <see cref="NoTag"/>.
+        /// </summary>
+        public static int FindMonthCases(string locale)
+        {
+            return FindTag(MonthCases.Tags, locale);
+        }
+
+        private static int FindTag(string[] tags, string locale)
+        {
             var tag = locale.ToLowerInvariant();
             while (true)
             {
-                var index = Array.BinarySearch(LocaleNames.Tags, tag, StringComparer.Ordinal);
+                var index = Array.BinarySearch(tags, tag, StringComparer.Ordinal);
                 if (index >= 0)
                     return index;
 
@@ -161,6 +175,64 @@ namespace ExcelNumberFormat
                 default:
                     return GetDateTimeFormat(lcid, tagIndex);
             }
+        }
+
+        /// <summary>
+        /// The name of a month for a private part such as x-genlower. Excel's rule, found by testing Excel 16: x-genlower shows the genitive name as it is, x-genupper shows it with a first letter 32 code points lower,
+        /// and x-nomlower shows the usual name with a first letter 32 code points higher. These are the other case in ASCII and in most of Russian. Excel shifts any letter, so <c>травень</c> becomes <c>Ѣравень</c>.
+        /// Without a calendar only a few languages have a genitive, and Excel does not change the names of the others. The calendar 01 has one for most languages. The calendar 09 shows French names, and changes these.
+        /// </summary>
+        public static string ChangeMonthCase(string name, int month, Section section)
+        {
+            const int CaseOffset = 0x20;
+            if (section.Variant < LanguageVariant.GenitiveLower || name.Length == 0)
+                return name;
+
+            string genitive;
+            switch (GetCalendar(section.Lcid))
+            {
+                case ExcelCalendarId:
+                    genitive = GetGenitive(name, month, section.MonthCasesIndex, 1);
+                    break;
+                case FrenchCalendar:
+                    genitive = name;
+                    break;
+                case 0:
+                case > LastCalendar:
+                    genitive = GetGenitive(name, month, section.MonthCasesIndex, 0);
+                    break;
+                default:
+                    return name;
+            }
+
+            if (genitive == null)
+                return name;
+
+            switch (section.Variant)
+            {
+                case LanguageVariant.GenitiveUpper:
+                    return (char)(genitive[0] - CaseOffset) + genitive.Substring(1);
+                case LanguageVariant.NominativeLower:
+                    return (char)(name[0] + CaseOffset) + name.Substring(1);
+                default:
+                    return genitive;
+            }
+        }
+
+        /// <summary>
+        /// The genitive name of a month, or null if Excel has none. The column of <see cref="MonthCases.Rows"/> is 0 without a calendar and 1 for the calendar 01.
+        /// </summary>
+        private static string GetGenitive(string name, int month, int row, int column)
+        {
+            var index = row == NoTag ? (column == 0 ? MonthCases.None : MonthCases.OwnNames) : MonthCases.Rows[row * MonthCases.RowLength + column];
+            if (index == MonthCases.None)
+                return null;
+
+            if (index == MonthCases.OwnNames)
+                return name;
+
+            var genitives = MonthCases.Genitives[index].Split('|');
+            return month <= genitives.Length ? genitives[month - 1] : null;
         }
 
         /// <summary>
