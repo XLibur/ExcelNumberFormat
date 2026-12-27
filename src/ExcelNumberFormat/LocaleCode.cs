@@ -113,10 +113,14 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// The names of months and weekdays for a language tag or a locale id, or null if the culture's own apply. Some calendars have names of their own, whatever the language.
+        /// After B2, here <paramref name="hasHijriPrefix"/>, a locale code without a calendar has the names of the calendar 06.
         /// </summary>
-        public static DateTimeFormatInfo GetDateNames(int lcid, int tagIndex)
+        public static DateTimeFormatInfo GetDateNames(int lcid, int tagIndex, bool hasHijriPrefix)
         {
             var language = lcid & 0xFFFF;
+            if (hasHijriPrefix)
+                return GetCalendarNames(HijriCalendarId, language, tagIndex);
+
             switch (GetCalendar(lcid))
             {
                 case 0x02:
@@ -145,6 +149,33 @@ namespace ExcelNumberFormat
                     return GetCalendarNames(GetCalendar(lcid), language, tagIndex);
                 default:
                     return GetDateTimeFormat(lcid, tagIndex);
+            }
+        }
+
+        /// <summary>
+        /// The Arabic names of months and weekdays that Excel shows after B2 where the names of the locale code do not apply.
+        /// </summary>
+        public static DateTimeFormatInfo GetHijriPrefixNames()
+        {
+            return GetCalendarNames(HijriCalendarId, 0, NoTag);
+        }
+
+        /// <summary>
+        /// The state that the names of a section after B2 start in, see <see cref="DateToken.SetPrefixNames"/>. The names of B2 apply in the Hijri calendar only.
+        /// </summary>
+        public static HijriPrefixState GetHijriPrefixState(int lcid, int tagIndex, DateCalendar calendar, bool hasHijriPrefix)
+        {
+            if (!hasHijriPrefix)
+                return HijriPrefixState.None;
+
+            switch (calendar)
+            {
+                case DateCalendar.HijriPrefix:
+                    return IsKnownLanguage(lcid & 0xFFFF, tagIndex) ? HijriPrefixState.Date : HijriPrefixState.Start;
+                case DateCalendar.Hijri:
+                    return HijriPrefixState.Date;
+                default:
+                    return HijriPrefixState.None;
             }
         }
 

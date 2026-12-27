@@ -496,7 +496,8 @@ namespace ExcelNumberFormat
                 ParseMilliseconds(tokens, out var dateParts);
                 section.Type = hasDurationParts ? SectionType.Duration : SectionType.Date;
                 section.GeneralTextDateDurationParts = dateParts;
-                section.DateTokens = DateToken.Create(dateParts, lcid, yearCodesBeforeLocale, out var dateContainsAmPm);
+                var prefixState = LocaleCode.GetHijriPrefixState(lcid, tagIndex, section.Calendar, hasHijriPrefix);
+                section.DateTokens = DateToken.Create(dateParts, lcid, yearCodesBeforeLocale, out var dateContainsAmPm, prefixState);
                 section.DateContainsAmPm = dateContainsAmPm;
                 return section;
             }

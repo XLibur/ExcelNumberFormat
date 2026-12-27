@@ -14,6 +14,8 @@ namespace ExcelNumberFormat
 
         private const double SecondsPerDay = 86400;
 
+        private const int DaysPerWeek = 7;
+
         /// <summary>
         /// Formats a value with a section, or returns null if Excel has no text for it, in which case the caller shows the plain value.
         /// </summary>
@@ -122,7 +124,7 @@ namespace ExcelNumberFormat
 
                 // An elapsed time without any other date code has no upper limit
                 ExcelDateTime date = null;
-                if (needsDate && !(ExcelDateTime.TryConvert(rounded, isDate1904, culture, out date) && date.HasDate(node.Calendar, HasWeekdayName(node))))
+                if (needsDate && !(ExcelDateTime.TryConvert(rounded, isDate1904, culture, out date) && date.HasDate(node.Calendar, HasRealWeekdayName(node))))
                     throw new FormatException("Unexpected date value");
 
                 var text = FormatDate(date, node, culture, value.Number, rounded.Number, digits);
@@ -132,18 +134,21 @@ namespace ExcelNumberFormat
                 return text;
             }
 
-            if (!ExcelDateTime.TryConvert(rounded, isDate1904, culture, out var excelDateTime) || !excelDateTime.HasDate(node.Calendar, HasWeekdayName(node)))
+            if (!ExcelDateTime.TryConvert(rounded, isDate1904, culture, out var excelDateTime) || !excelDateTime.HasDate(node.Calendar, HasRealWeekdayName(node)))
                 throw new FormatException("Unexpected date value");
 
             var days = value.Kind == FormatValueKind.DateTime ? value.DateTime.TimeOfDay.TotalDays : value.Number;
             return FormatDate(excelDateTime, node, culture, days, days, digits);
         }
 
-        private static bool HasWeekdayName(Section node)
+        /// <summary>
+        /// Whether a code of the section shows the real weekday after B2.
+        /// </summary>
+        private static bool HasRealWeekdayName(Section node)
         {
             foreach (var token in node.DateTokens)
             {
-                if (token.Kind == DateTokenKind.Weekday)
+                if (token.PrefixName == HijriPrefixName.RealWeekday)
                     return true;
             }
 
@@ -377,18 +382,22 @@ namespace ExcelNumberFormat
                         break;
 
                     case DateTokenKind.Month:
-                        if (token.Digits == 3)
+                        if (token.PrefixName == HijriPrefixName.RealWeekday)
                         {
-                            result.Append(GetDateNames(node, culture).AbbreviatedMonthNames[month - 1]);
+                            result.Append(LocaleCode.GetHijriPrefixNames().GetDayName(date.AdjustedDateTime.DayOfWeek));
+                        }
+                        else if (token.Digits == 3)
+                        {
+                            result.Append(GetDateNames(node, token, culture).AbbreviatedMonthNames[month - 1]);
                         }
                         else if (token.Digits == 4)
                         {
-                            result.Append(GetDateNames(node, culture).MonthNames[month - 1]);
+                            result.Append(GetDateNames(node, token, culture).MonthNames[month - 1]);
                         }
                         else if (token.Digits == 5)
                         {
                             // Excel shows nothing for a first letter that takes two UTF-16 code units
-                            var initial = GetDateNames(node, culture).MonthNames[month - 1][0];
+                            var initial = GetDateNames(node, token, culture).MonthNames[month - 1][0];
                             if (!char.IsSurrogate(initial))
                                 result.Append(initial);
                         }
@@ -404,7 +413,14 @@ namespace ExcelNumberFormat
                         break;
 
                     case DateTokenKind.Weekday:
-                        AppendWeekday(result, date.DayOfWeek, token.Digits, node, culture);
+                        var dayOfWeek = token.PrefixName switch
+                        {
+                            HijriPrefixName.RealWeekday => date.AdjustedDateTime.DayOfWeek,
+                            HijriPrefixName.WeekdayOfMonth => (DayOfWeek)(Math.Min(month, DaysPerWeek) - 1),
+                            _ => date.DayOfWeek,
+                        };
+                        var dayNames = GetDateNames(node, token, culture);
+                        result.Append(token.Digits == 3 ? dayNames.GetAbbreviatedDayName(dayOfWeek) : dayNames.GetDayName(dayOfWeek));
                         break;
 
                     case DateTokenKind.Hour:
@@ -502,20 +518,15 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// The names of months and weekdays of the calendar or the locale in a [$-XXX] code, or of the culture if the format has none.
+        /// The names of months and weekdays for a code of a section: those of the calendar or the locale in a [$-XXX] code, or of the culture if the format has none.
+        /// After B2 they are Arabic where Excel does not show the names of the locale code.
         /// </summary>
-        private static DateTimeFormatInfo GetDateNames(Section node, CultureInfo culture)
+        private static DateTimeFormatInfo GetDateNames(Section node, DateToken token, CultureInfo culture)
         {
-            return LocaleCode.GetDateNames(node.Lcid, node.TagIndex) ?? culture.DateTimeFormat;
-        }
+            if (token.PrefixName > HijriPrefixName.Locale)
+                return LocaleCode.GetHijriPrefixNames();
 
-        /// <summary>
-        /// Appends the weekday of "ddd", "dddd", "aaa" or "aaaa".
-        /// </summary>
-        private static void AppendWeekday(StringBuilder result, DayOfWeek dayOfWeek, int digits, Section node, CultureInfo culture)
-        {
-            var names = GetDateNames(node, culture);
-            result.Append(digits == 3 ? names.GetAbbreviatedDayName(dayOfWeek) : names.GetDayName(dayOfWeek));
+            return LocaleCode.GetDateNames(node.Lcid, node.TagIndex, node.Calendar == DateCalendar.HijriPrefix) ?? culture.DateTimeFormat;
         }
 
         /// <summary>

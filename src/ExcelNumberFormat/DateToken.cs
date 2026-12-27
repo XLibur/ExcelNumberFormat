@@ -39,13 +39,14 @@ namespace ExcelNumberFormat
     /// </summary>
     internal readonly struct DateToken
     {
-        public DateToken(DateTokenKind kind, int digits = 0, string text = null, int secondsPerUnit = 0, int yearOffset = 0)
+        public DateToken(DateTokenKind kind, int digits = 0, string text = null, int secondsPerUnit = 0, int yearOffset = 0, HijriPrefixName prefixName = HijriPrefixName.None)
         {
             SecondsPerUnit = secondsPerUnit;
             YearOffset = yearOffset;
             Kind = kind;
             Digits = digits;
             Text = text;
+            PrefixName = prefixName;
         }
 
         public DateTokenKind Kind { get; }
@@ -72,6 +73,11 @@ namespace ExcelNumberFormat
         public int YearOffset { get; }
 
         /// <summary>
+        /// The name that a weekday code or the name of a month shows after B2.
+        /// </summary>
+        public HijriPrefixName PrefixName { get; }
+
+        /// <summary>
         /// Whether the token is a "y" or "b" code.
         /// </summary>
         public static bool IsYearCode(string token)
@@ -83,8 +89,9 @@ namespace ExcelNumberFormat
         /// Classifies the tokens of a date section. Sets <paramref name="containsAmPm"/> if the section uses a 12 hour clock.
         /// Excel's rule, found by testing Excel 16: the calendar of the locale code <paramref name="lcid"/> changes the year of the year codes after the code.
         /// The first <paramref name="yearCodesBeforeLocale"/> year codes come before it, or all of them without a locale code. There "y" is the usual year and "b" the Thai year.
+        /// After B2, <paramref name="prefixState"/> is the state that the names of the section start in.
         /// </summary>
-        public static DateToken[] Create(List<string> tokens, int lcid, int yearCodesBeforeLocale, out bool containsAmPm)
+        public static DateToken[] Create(List<string> tokens, int lcid, int yearCodesBeforeLocale, out bool containsAmPm, HijriPrefixState prefixState = HijriPrefixState.None)
         {
             containsAmPm = ContainsAmPm(tokens);
             var isMinute = FindMinutes(tokens);
@@ -202,7 +209,57 @@ namespace ExcelNumberFormat
             if (largestTimeUnit != null)
                 SetElapsedTime(result, largestTimeUnit.Value);
 
+            if (prefixState != HijriPrefixState.None)
+                SetPrefixNames(result, prefixState);
+
             return result;
+        }
+
+        /// <summary>
+        /// Sets the name that each weekday code and each name of a month shows after B2. Excel's rule, found by testing Excel 16 and likely a defect of it:
+        /// "mmm" is always the Arabic name of the month, and so is the name of a month that is the first date code. After one of these, a weekday code shows the weekday that has the number of the month.
+        /// A weekday code that is the first date code shows the real weekday, and then so do the weekday codes, "mmmm" and "mmmmm" after it.
+        /// After a number or a time, and with a language that Excel knows, a weekday code and "mmmm" show the names of the locale code. An elapsed time and a literal are no date code here.
+        /// </summary>
+        private static void SetPrefixNames(DateToken[] tokens, HijriPrefixState state)
+        {
+            const int AbbreviatedDigits = 3;
+            for (var i = 0; i < tokens.Length; i++)
+            {
+                var token = tokens[i];
+                HijriPrefixName name;
+                if (token.Kind == DateTokenKind.Weekday)
+                {
+                    name = state switch
+                    {
+                        HijriPrefixState.Month => HijriPrefixName.WeekdayOfMonth,
+                        HijriPrefixState.Date => HijriPrefixName.Locale,
+                        _ => HijriPrefixName.RealWeekday,
+                    };
+                    if (name == HijriPrefixName.RealWeekday)
+                        state = HijriPrefixState.Weekday;
+                }
+                else if (token.Kind == DateTokenKind.Month && token.Digits >= AbbreviatedDigits)
+                {
+                    name = token.Digits == AbbreviatedDigits ? HijriPrefixName.ArabicMonth : state switch
+                    {
+                        HijriPrefixState.Weekday => HijriPrefixName.RealWeekday,
+                        HijriPrefixState.Date => HijriPrefixName.Locale,
+                        _ => HijriPrefixName.ArabicMonth,
+                    };
+                    if (name == HijriPrefixName.ArabicMonth)
+                        state = HijriPrefixState.Month;
+                }
+                else
+                {
+                    if (state == HijriPrefixState.Start && NeedsDate(token))
+                        state = HijriPrefixState.Date;
+
+                    continue;
+                }
+
+                tokens[i] = new DateToken(token.Kind, token.Digits, prefixName: name);
+            }
         }
 
         /// <summary>

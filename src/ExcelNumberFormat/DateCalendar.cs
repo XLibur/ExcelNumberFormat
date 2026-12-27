@@ -14,7 +14,7 @@
         /// <summary>The Hijri calendar, see <see cref="HijriCalendar"/>.</summary>
         Hijri,
 
-        /// <summary>The Hijri calendar of the B2 prefix. Excel shows no name of a weekday in it from the year 9000 on.</summary>
+        /// <summary>The Hijri calendar of the B2 prefix without a calendar in a locale code. Excel shows no real weekday in it from the year 9000 on.</summary>
         HijriPrefix,
 
         /// <summary>A calendar that the library does not know, for which it shows no date.</summary>
