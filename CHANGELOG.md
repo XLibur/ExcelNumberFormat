@@ -21,6 +21,7 @@
 
 - **A language tag that ends with `x-gannen` shows the first year of a Japanese era as `元`.** Excel does so for a year code after the era as `gg` or `ggg`, so 43600 with `[$-ja-JP-x-gannen]ggge` was `令和1` and is now `令和元`. After `g`, or with no era before it, the year stays `1` ([XLibur/ExcelNumberFormat#110](https://github.com/XLibur/ExcelNumberFormat/issues/110)).
 - **A `y` code after a `g` code shows the year of the Japanese era.** Excel shows it with two digits where the section has the Japanese era, so 43600 with `[$-411]ggg yyyy` was `令和 2019` and is now `令和 01`. A `y` code before the era stays the usual year ([XLibur/ExcelNumberFormat#110](https://github.com/XLibur/ExcelNumberFormat/issues/110)).
+- **The calendars 06 and 17 of a locale code show the names of the Hijri months.** The library showed the name of the month of the usual calendar, so 43831 with `[$-60409]d mmmm yyyy` was `6 January 1441` and is now `6 Jamada El Oula 1441`. Excel has names for each language in these calendars, also for the weekdays, as `AlArbia'a` for English and `الأربعاء` for Arabic. Without a language that Excel knows the names are Arabic. The names of the 835 locale ids that Excel 16 knows were recorded for both calendars and are part of the library ([XLibur/ExcelNumberFormat#110](https://github.com/XLibur/ExcelNumberFormat/issues/110)).
 
 ## v1.3.0 - 2026-12-25
 

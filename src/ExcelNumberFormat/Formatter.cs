@@ -379,16 +379,16 @@ namespace ExcelNumberFormat
                     case DateTokenKind.Month:
                         if (token.Digits == 3)
                         {
-                            result.Append(GetDateNames(node, culture).AbbreviatedMonthNames[date.Month - 1]);
+                            result.Append(GetDateNames(node, culture).AbbreviatedMonthNames[month - 1]);
                         }
                         else if (token.Digits == 4)
                         {
-                            result.Append(GetDateNames(node, culture).MonthNames[date.Month - 1]);
+                            result.Append(GetDateNames(node, culture).MonthNames[month - 1]);
                         }
                         else if (token.Digits == 5)
                         {
                             // Excel shows nothing for a first letter that takes two UTF-16 code units
-                            var initial = GetDateNames(node, culture).MonthNames[date.Month - 1][0];
+                            var initial = GetDateNames(node, culture).MonthNames[month - 1][0];
                             if (!char.IsSurrogate(initial))
                                 result.Append(initial);
                         }

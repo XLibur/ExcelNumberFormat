@@ -70,6 +70,11 @@ namespace ExcelNumberFormat
         private static readonly ConcurrentDictionary<int, DateTimeFormatInfo> Formats = new ConcurrentDictionary<int, DateTimeFormatInfo>();
 
         /// <summary>
+        /// The names of a calendar, by the index of its values in <see cref="CalendarNames.Rows"/>, or in one of the two other tables, which have a key below 0.
+        /// </summary>
+        private static readonly ConcurrentDictionary<int, DateTimeFormatInfo> CalendarFormats = new ConcurrentDictionary<int, DateTimeFormatInfo>();
+
+        /// <summary>
         /// The index in <see cref="LocaleNames.Tags"/> of the longest tag that Excel knows and that the locale of a locale code starts with, or <see cref="NoTag"/>.
         /// Excel takes a tag in any case, and it drops the parts that it does not know from the end: ja-XX is ja.
         /// </summary>
@@ -135,9 +140,82 @@ namespace ExcelNumberFormat
                     return GetDateTimeFormat(language is KoreanLanguage or KoreanNeutralLanguage ? KoreanLanguage : EnglishLanguage);
                 case ThaiCalendar:
                     return GetDateTimeFormat(ThaiLanguage);
+                case HijriCalendarId:
+                case HijriTabularCalendarId:
+                    return GetCalendarNames(GetCalendar(lcid), language, tagIndex);
                 default:
                     return GetDateTimeFormat(lcid, tagIndex);
             }
+        }
+
+        /// <summary>
+        /// The names of months and weekdays of a calendar that has names of its own, or null if Excel shows the names of the culture.
+        /// A language that Excel knows has the names of its row, or else those that most languages share. Other ids have the names of the calendar without a language.
+        /// </summary>
+        private static DateTimeFormatInfo GetCalendarNames(int calendar, int language, int tagIndex)
+        {
+            var row = FindCalendarRow(calendar, language);
+            if (row >= 0)
+                return CalendarNames.Rows[row + 2] == CalendarNames.CultureNames ? null : CalendarFormats.GetOrAdd(row + 2, CreateCalendarNames);
+
+            // A language tag with a locale id has the names of the id
+            var isKnown = language == 0 ? tagIndex != NoTag : FindRow(language) >= 0;
+            var defaults = isKnown ? CalendarNames.KnownLanguageRows : CalendarNames.NoLanguageRows;
+            for (var i = 0; i < defaults.Length; i += CalendarNames.DefaultRowLength)
+            {
+                // The keys of the two tables are below 0 and differ in their lowest bit
+                if (defaults[i] == calendar)
+                    return CalendarFormats.GetOrAdd(~(i * 2 + (isKnown ? 1 : 0)), CreateCalendarNames);
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The names at a key of <see cref="CalendarFormats"/>.
+        /// </summary>
+        private static DateTimeFormatInfo CreateCalendarNames(int key)
+        {
+            var rows = CalendarNames.Rows;
+            var index = key;
+            if (key < 0)
+            {
+                rows = (~key & 1) != 0 ? CalendarNames.KnownLanguageRows : CalendarNames.NoLanguageRows;
+                index = (~key >> 1) + 1;
+            }
+
+            return new DateTimeFormatInfo()
+            {
+                AbbreviatedMonthNames = SplitMonths(CalendarNames.Months[rows[index]]),
+                MonthNames = SplitMonths(CalendarNames.Months[rows[index + 1]]),
+                AbbreviatedDayNames = CalendarNames.Days[rows[index + 2]].Split('|'),
+                DayNames = CalendarNames.Days[rows[index + 3]].Split('|')
+            };
+        }
+
+        /// <summary>
+        /// The index in <see cref="CalendarNames.Rows"/> of the row for a calendar and a locale id, or -1 if there is none.
+        /// </summary>
+        private static int FindCalendarRow(int calendar, int language)
+        {
+            var rows = CalendarNames.Rows;
+            var low = 0;
+            var high = rows.Length / CalendarNames.RowLength - 1;
+            while (low <= high)
+            {
+                var middle = (low + high) / 2;
+                var row = middle * CalendarNames.RowLength;
+                var order = rows[row] != calendar ? rows[row] - calendar : rows[row + 1] - language;
+                if (order == 0)
+                    return row;
+
+                if (order < 0)
+                    low = middle + 1;
+                else
+                    high = middle - 1;
+            }
+
+            return -1;
         }
 
         /// <summary>
@@ -326,8 +404,8 @@ namespace ExcelNumberFormat
         private static string[] SplitMonths(string names)
         {
             var months = new string[MonthsPerYear + 1];
-            names.Split('|').CopyTo(months, 0);
             months[MonthsPerYear] = string.Empty;
+            names.Split('|').CopyTo(months, 0);
             return months;
         }
     }

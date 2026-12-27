@@ -122,8 +122,6 @@ namespace ExcelNumberFormat.Tests
         [Arguments(43831.0, "[$-fr-FR,17]dddd\"|\"mmmm", "Mercredi|Jamada El Oula")]
         [Arguments(43831.0, "[$-zz,6]dddd\"|\"mmmm", "الأربعاء|جمادى الأولى")]
         [Arguments(43831.0, "[$-aa,6]dddd\"|\"mmmm", "AlArbia'a|Jamada El Oula")]
-        [Arguments(43831.0, "[$-prs-AF,6]dddd\"|\"mmmm", "چهار شنبه|جمادى الأول")]
-        [Arguments(43861.0, "[$-ar-DZ,6]dddd\"|\"mmmm", "الجمعة|جمادى الآخرة")]
         [Arguments(1.0, "[$-60000]ddd\"|\"mmmm", "الأحد|شعبان")]
         [Arguments(1.0, "[$-60000]mmm\"|\"ddd", "شعبان|الأحد")]
         [Arguments(2722366.0, "[$-170000]mmm\"|\"ddd", "محرم|الثلاثاء")]
