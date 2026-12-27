@@ -1234,5 +1234,39 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Excel rounds the value once to the most digits of a fraction of a second in the section. A fraction with fewer digits drops the others. Recorded with Excel 16
+        [Test]
+        [Arguments(43600.0, "ss.00General.0", "00.000.500022434.0")]
+        [Arguments(12345.678912, "ss.00General.0", "38.000.180001534.0")]
+        [Arguments(45000.123456789, "ss.00General.0", "46.6767.15697153.6")]
+        [Arguments(43600.0, "ss.0General.00", "00.00.500022434.00")]
+        [Arguments(12345.678912, "ss.0General.00", "38.00.180001534.00")]
+        [Arguments(45000.123456789, "ss.0General.00", "46.667.15697153.67")]
+        [Arguments(43600.0, "ss.000General.00", "00.0000.499770977.00")]
+        [Arguments(12345.678912, "ss.000General.00", "37.997997.2998763.99")]
+        [Arguments(45000.123456789, "ss.000General.00", "46.667667.0692619.66")]
+        [Arguments(43600.0, "ss.000\"|\"General\"|\"ss.0", "00.000|0.499770977|00.0")]
+        [Arguments(12345.678912, "ss.000\"|\"General\"|\"ss.0", "37.997|997.2998763|37.9")]
+        [Arguments(45000.123456789, "ss.000\"|\"General\"|\"ss.0", "46.667|667.0692619|46.6")]
+        [Arguments(43600.0, "ss.00\"|\"ss.0\"|\"General", "00.00|00.0|0.500022434")]
+        [Arguments(12345.678912, "ss.00\"|\"ss.0\"|\"General", "38.00|38.0|0.180001534")]
+        [Arguments(45000.123456789, "ss.00\"|\"ss.0\"|\"General", "46.67|46.6|67.15697153")]
+        [Arguments(43600.0, "ss.0\"|\"ss.00\"|\"General", "00.0|00.00|0.500022434")]
+        [Arguments(12345.678912, "ss.0\"|\"ss.00\"|\"General", "38.0|38.00|0.180001534")]
+        [Arguments(45000.123456789, "ss.0\"|\"ss.00\"|\"General", "46.6|46.67|67.15697153")]
+        [Arguments(43600.0, "d.00\"|\"General.0", "15.00|0.500022434.0")]
+        [Arguments(12345.678912, "d.00\"|\"General.0", "18.00|0.180001534.0")]
+        [Arguments(45000.123456789, "d.00\"|\"General.0", "15.67|67.15697153.6")]
+        [Arguments(43600.0, "ss.000\"|\"ss.0\"|\"General\"|\"ss", "00.000|00.0|0.499770977|00")]
+        [Arguments(12345.678912, "ss.000\"|\"ss.0\"|\"General\"|\"ss", "37.997|37.9|997.2998763|37")]
+        [Arguments(45000.123456789, "ss.000\"|\"ss.0\"|\"General\"|\"ss", "46.667|46.6|667.0692619|46")]
+        [Arguments(12345.678912, "[mm]:ss.000\"|\"ss.0", "17777777:37.997|37.9")]
+        [Arguments(12345.678912, "ss.00\"|\"[h]\"|\"ss.0", "38.00|4|38.0")]
+        [Arguments(12345.678912, "[s].000\"|\".0\"|\"General", "1066666657.997|.9|997.2998763")]
+        public async Task SecondsRoundToTheMostDigitsOfTheSection(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
