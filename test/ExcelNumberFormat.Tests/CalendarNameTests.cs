@@ -131,5 +131,120 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // After B2 the names of the months are those of the Hijri calendar in Arabic. A weekday before any other date code is the real weekday, where 1 January 1900 is a Monday. After a number or a time it is the weekday of Excel. After the name of a weekday, mmmm and mmmmm show that name. After the name of a month, a weekday shows the name of the weekday with the number of the month, and Saturday from the month 7 on
+        [Test]
+        [Arguments(43831.3, "B2d mmmm yyyy", "6 جمادى الأولى 1441")]
+        [Arguments(43831.3, "B2dddd, d mmmm yyyy", "الأربعاء, 6 الأربعاء 1441")]
+        [Arguments(1.0, "B2ddd", "الإثنين")]
+        [Arguments(1.0, "B2d\"|\"ddd", "29|الأحد")]
+        [Arguments(59.0, "B2aaaa", "الأربعاء")]
+        [Arguments(59.0, "B2m\"|\"ddd", "10|الثلاثاء")]
+        [Arguments(0.0, "B2dddd", "الإثنين")]
+        [Arguments(0.5, "B2d\"|\"ddd", "29|السبت")]
+        [Arguments(61.0, "B2ddd\"|\"d", "الخميس|29")]
+        [Arguments(1.0, "B2\"x\"ddd", "xالإثنين")]
+        [Arguments(1.0, "B2h\"|\"ddd", "0|الأحد")]
+        [Arguments(2.0, "B2mmmm", "رمضان")]
+        [Arguments(62.0, "B2mmm", "ذو القعدة")]
+        [Arguments(43861.0, "B2mmmmm", "ج")]
+        [Arguments(43831.3, "B2mmmm\"|\"dddd", "جمادى الأولى|الخميس")]
+        [Arguments(43861.0, "B2mmmm\"|\"dddd", "جمادى الثانية|الجمعة")]
+        [Arguments(45000.0, "B2mmmm\"|\"dddd", "شعبان|السبت")]
+        [Arguments(43681.0, "B2mmmm\"|\"dddd\"|\"m\"|\"d", "ذو الحجة|السبت|12|3")]
+        [Arguments(44071.0, "B2mmmm\"|\"dddd\"|\"m\"|\"d", "محرم|الأحد|1|10")]
+        [Arguments(1.0, "B2dddd\"|\"mmmm", "الإثنين|الإثنين")]
+        [Arguments(1.0, "B2dddd\"|\"mmm", "الإثنين|شعبان")]
+        [Arguments(43831.3, "B2ddd\"|\"mmmm", "الأربعاء|الأربعاء")]
+        [Arguments(1.0, "B2aaaa\"|\"mmm", "الإثنين|شعبان")]
+        [Arguments(1.0, "B2dddd\"|\"mmmm\"|\"mmm\"|\"mmmmm", "الإثنين|الإثنين|شعبان|ش")]
+        [Arguments(1.0, "B2dddd\"|\"mmmmm", "الإثنين|الإثنين")]
+        [Arguments(1.0, "B2d\"|\"mmmm\"|\"dddd", "29|شعبان|الأحد")]
+        [Arguments(1.0, "B2d\"|\"dddd\"|\"mmmm", "29|الأحد|شعبان")]
+        [Arguments(1.0, "B2d\"|\"mmm\"|\"ddd\"|\"mmm", "29|شعبان|السبت|شعبان")]
+        [Arguments(43831.3, "B2mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmm\"|\"mmm", "جمادى الأولى|جمادى الأولى|الخميس|الخميس|جمادى الأولى|جمادى الأولى")]
+        [Arguments(1.0, "B2ddd\"|\"mmmm\"|\"mmm\"|\"ddd\"|\"mmmm\"|\"mmmmm", "الإثنين|الإثنين|شعبان|السبت|شعبان|ش")]
+        [Arguments(1.0, "B2d\"|\"ddd\"|\"mmm\"|\"ddd\"|\"mmmm", "29|الأحد|شعبان|السبت|شعبان")]
+        [Arguments(1.0, "B2g\"|\"ddd", "|الأحد")]
+        [Arguments(0.5, "B2AM/PM\"|\"ddd", "PM|السبت")]
+        [Arguments(1.0, "B2[h]\"|\"ddd", "24|الإثنين")]
+        [Arguments(30.0, "B2[m]\"|\"ddd", "43200|الثلاثاء")]
+        [Arguments(1.0, "B2e\"|\"ddd", "1317|الأحد")]
+        [Arguments(1.0, "B2g\"|\"mmm\"|\"ddd", "|شعبان|السبت")]
+        [Arguments(1.0, "B2g\"|\"mmmm\"|\"ddd", "|شعبان|الأحد")]
+        [Arguments(1.0, "B2ddd;ddd", "الإثنين")]
+        [Arguments(1.0, "B2[Red]ddd", "الإثنين")]
+        [Arguments(43831.0, "B2d-mmm-yy", "6-جمادى الأولى-41")]
+        [Arguments(1.0, "B2mmmmmm\"|\"ddd", "شعبان|السبت")]
+        [Arguments(1.0, "B2ddddd\"|\"mmmm", "الإثنين|الإثنين")]
+        [Arguments(1.0, "[Red]B2ddd\"|\"mmmm", "الإثنين|الإثنين")]
+        public async Task B2ShowsArabicNames(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel shows ##### from the Hijri year 9000 on, which starts on the day 2722366, only for the real weekday, which a locale code with a language and a code before the weekday do not show
+        [Test]
+        [Arguments(2722366.0, "B2d\"|\"ddd", "1|الثلاثاء")]
+        [Arguments(2958465.0, "B2mmm\"|\"ddd", "ربيع الثاني|الأربعاء")]
+        [Arguments(2722366.0, "B2ddd\"|\"mmmm", "2722366")]
+        [Arguments(2722365.0, "B2ddd\"|\"mmmm", "الإثنين|الإثنين")]
+        [Arguments(2722366.0, "B2mmmm", "محرم")]
+        [Arguments(2958465.0, "B2d\"|\"mmmm\"|\"dddd", "3|ربيع الثاني|الجمعة")]
+        [Arguments(2722366.5, "B2mmmm\"|\"d\"|\"dddd", "محرم|1|الأحد")]
+        [Arguments(2722366.0, "B2[$-409]ddd\"|\"mmmm", "AthThulatha|Muharram")]
+        [Arguments(2958465.0, "B2[$€]mmmm\"|\"ddd", "€ربيع الثاني|الأربعاء")]
+        [Arguments(2722366.0, "B2[$€]ddd\"|\"mmmm", "2722366")]
+        public async Task B2HasNoRealWeekdayFromTheYear9000(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // A locale code with a language that Excel knows, anywhere in the section, shows the names of the language in the calendar 06 and the weekday of Excel. Only mmm stays Arabic, and after it so do the other names
+        [Test]
+        [Arguments(1.0, "B2[$-409]ddd\"|\"mmmm", "AlAhad|Sha'ban")]
+        [Arguments(1.0, "B2[$-409]mmmm\"|\"ddd", "Sha'ban|AlAhad")]
+        [Arguments(1.0, "B2[$-0409]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "8|Sha'ban|شعبان|السبت|السبت|ش")]
+        [Arguments(43831.0, "B2[$-040C]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "5|Jamada El Oula|جمادى الأولى|الخميس|الخميس|ج")]
+        [Arguments(43831.0, "B2[$-040C]dddd\"|\"mmmm", "mercredi|Jamada El Oula")]
+        [Arguments(43861.0, "B2[$-0429]mmmm\"|\"dddd", "جمادی الثانی|جمعه")]
+        [Arguments(1.0, "B2[$-0401]dddd\"|\"mmmm", "الأحد|شعبان")]
+        [Arguments(1.0, "B2[$-401]mmm\"|\"ddd", "شعبان|السبت")]
+        [Arguments(1.0, "B2[$€]ddd\"|\"mmmm", "€الإثنين|الإثنين")]
+        [Arguments(1.0, "B2[$€]mmmm\"|\"ddd", "€شعبان|السبت")]
+        [Arguments(1.0, "B2[$€]d\"|\"ddd", "€29|الأحد")]
+        [Arguments(1.0, "B2[$-0]ddd\"|\"mmmm", "الإثنين|الإثنين")]
+        [Arguments(1.0, "B2[$-1]mmm\"|\"ddd", "شعبان|السبت")]
+        [Arguments(1.0, "B2[$-FFF]ddd\"|\"mmmm", "الإثنين|الإثنين")]
+        [Arguments(1.0, "B2[$-zz]ddd\"|\"mmmm", "الإثنين|الإثنين")]
+        [Arguments(1.0, "B2ddd\"|\"mmmm[$-409]", "AlAhad|Sha'ban")]
+        [Arguments(1.0, "B2mmm\"|\"ddd[$-409]", "شعبان|السبت")]
+        [Arguments(1.0, "B2ddd[$-409]\"|\"mmmm", "AlAhad|Sha'ban")]
+        [Arguments(1.0, "B2[$-1000000]ddd\"|\"mmmm", "الإثنين|الإثنين")]
+        [Arguments(1.0, "B2[$-60000]ddd\"|\"mmmm", "الأحد|شعبان")]
+        [Arguments(1.0, "B2[$-60000]mmm\"|\"ddd", "شعبان|السبت")]
+        [Arguments(43831.0, "B2[$-170000]mmm\"|\"ddd", "جمادى الأولى|الخميس")]
+        [Arguments(1.0, "B2[$-409][Red]ddd\"|\"mmmm", "AlAhad|Sha'ban")]
+        [Arguments(1.0, "B2[$-ar-SA]dddd\"|\"mmmm", "الأحد|شعبان")]
+        [Arguments(43831.0, "B2[$-fr-FR]dddd\"|\"mmmm", "mercredi|Jamada El Oula")]
+        [Arguments(43831.0, "B2[$-0C00]dddd\"|\"mmmm", "AlArbia'a|Jamada El Oula")]
+        [Arguments(43831.0, "B2[$-0411]mmmm\"|\"dddd", "Jamada El Oula|AlArbia'a")]
+        public async Task B2WithALocaleCodeShowsTheNamesOfTheLanguage(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // In the 1904 date system the weekday of Excel is the real weekday
+        [Test]
+        [Arguments(0.0, "B2ddd", "الجمعة")]
+        [Arguments(1.0, "B2d\"|\"ddd", "14|السبت")]
+        [Arguments(60.0, "B2ddd", "الثلاثاء")]
+        [Arguments(43831.0, "B2mmmm\"|\"dddd", "جمادى الثانية|الجمعة")]
+        [Arguments(30.0, "B2dddd\"|\"mmmm", "الأحد|الأحد")]
+        [Arguments(59.0, "B2d\"|\"m\"|\"yyyy\"|\"ddd", "13|12|1321|الإثنين")]
+        public async Task B2ShowsArabicNamesIn1904(double value, string format, string expected)
+        {
+            await Test(value, format, expected, isDate1904: true);
+        }
     }
 }
