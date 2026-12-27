@@ -88,5 +88,50 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // The calendars 06 and 17 show the names of the Hijri months. Each language has its own names, most have the same, and without a language that Excel knows they are Arabic
+        [Test]
+        [Arguments(43831.0, "[$-060401]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|5|6|جمادى الأولى|جمادى الأولى|ج|الأربعاء|الأربعاء||||1441")]
+        [Arguments(43861.0, "[$-060409]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|6|6|Jamada El Thaniah|Jamada El Thaniah|J|AlJumaa|AlJumaa||||1441")]
+        [Arguments(44191.0, "[$-06040C]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1442|5|12|Jamada El Oula|Jamada El Oula|J|samedi|sam.||||1442")]
+        [Arguments(43831.0, "[$-060429]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|5|6|جمادی الاول|جمادی الاول|ج|چهارشنبه|چهارشنبه||||1441")]
+        [Arguments(43861.0, "[$-060420]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|6|6|جمادى الثانی|جمادى الثانی|ج|جمعه|جمعه||||1441")]
+        [Arguments(43831.0, "[$-060C01]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|5|6|جمادى الأولى|جمادى الأولى|ج|الأربعاء|الأربعاء||||1441")]
+        [Arguments(43861.0, "[$-060C01]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|6|6|جمادى الآخرة|جمادى الآخرة|ج|الجمعة|الجمعة||||1441")]
+        [Arguments(43831.0, "[$-060000]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|5|6|جمادى الأولى|جمادى الأولى|ج|الأربعاء|الأربعاء||||1441")]
+        [Arguments(43831.0, "[$-060001]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|5|6|جمادى الأولى|جمادى الأولى|ج|الأربعاء|الأربعاء||||1441")]
+        [Arguments(43831.0, "[$-060FFF]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|5|6|جمادى الأولى|جمادى الأولى|ج|الأربعاء|الأربعاء||||1441")]
+        [Arguments(43831.0, "[$-060C00]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|5|6|Jamada El Oula|Jamada El Oula|J|AlArbia'a|AlArbia'a||||1441")]
+        [Arguments(43831.0, "[$-060845]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|5|6|জুমাদা-আল-উলা|জুমাদা-আল-উলা|জ|বুধবার|বুধ.||||1441")]
+        [Arguments(43831.0, "[$-060411]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|5|6|Jamada El Oula|Jamada El Oula|J|AlArbia'a|AlArbia'a||||1441")]
+        [Arguments(43831.0, "[$-170401]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|5|6|جمادى الأولى|جمادى الأولى|ج|الأربعاء|الأربعاء||||1441")]
+        [Arguments(43861.0, "[$-170409]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|6|6|Jamada El Thaniah|Jamada El Thaniah|J|AlJumaa|AlJumaa||||1441")]
+        [Arguments(43831.0, "[$-17040C]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|5|6|Jamada El Oula|Jamada El Oula|J|Mercredi|Mercredi||||1441")]
+        [Arguments(43831.0, "[$-170429]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|5|6|جمادى الأولى|جمادى الأولى|ج|چهار شنبه|چهار شنبه||||1441")]
+        [Arguments(43831.0, "[$-170000]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|5|6|جمادى الأولى|جمادى الأولى|ج|الأربعاء|الأربعاء||||1441")]
+        [Arguments(43831.0, "[$-170463]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|5|6|جمادى الأولى|جمادى الأولى|ج|الأربعاء|الأربعاء||||1441")]
+        [Arguments(43831.0, "[$-170420]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|5|6|Jamada El Oula|Jamada El Oula|J|AlArbia'a|AlArbia'a||||1441")]
+        [Arguments(43831.0, "[$-06003F]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "5|Мамыр|Мам|Сәрсенбі|Сәр|М")]
+        [Arguments(44191.0, "[$-06041F]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "5|Cemaziyelevvel|Cemaziyelevvel|Cumartesi|Cmt|C")]
+        [Arguments(43861.0, "[$-063009]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "6|Jamadil Akhir|Jak|Friday|Fri|J")]
+        [Arguments(43831.0, "[$-060014]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "5|جمادى الأولى|جمادى الأولى|الأربعاء|الأربعاء|ج")]
+        [Arguments(43831.0, "[$-060400]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "5|Jamada El Oula|Jamada El Oula|AlArbia'a|AlArbia'a|J")]
+        [Arguments(43831.0, "[$-061000]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "5|جمادى الأولى|جمادى الأولى|الأربعاء|الأربعاء|ج")]
+        [Arguments(43861.0, "[$-ar-SA,6]dddd\"|\"mmmm", "الجمعة|جمادى الثانية")]
+        [Arguments(43831.0, "[$-fr-FR,6]dddd\"|\"mmmm", "mercredi|Jamada El Oula")]
+        [Arguments(43831.0, "[$-fr-FR,17]dddd\"|\"mmmm", "Mercredi|Jamada El Oula")]
+        [Arguments(43831.0, "[$-zz,6]dddd\"|\"mmmm", "الأربعاء|جمادى الأولى")]
+        [Arguments(43831.0, "[$-aa,6]dddd\"|\"mmmm", "AlArbia'a|Jamada El Oula")]
+        [Arguments(43831.0, "[$-prs-AF,6]dddd\"|\"mmmm", "چهار شنبه|جمادى الأول")]
+        [Arguments(43861.0, "[$-ar-DZ,6]dddd\"|\"mmmm", "الجمعة|جمادى الآخرة")]
+        [Arguments(1.0, "[$-60000]ddd\"|\"mmmm", "الأحد|شعبان")]
+        [Arguments(1.0, "[$-60000]mmm\"|\"ddd", "شعبان|الأحد")]
+        [Arguments(2722366.0, "[$-170000]mmm\"|\"ddd", "محرم|الثلاثاء")]
+        [Arguments(0.0, "[$-60409]ddd\"|\"mmmm", "AsSabt|Sha'ban")]
+        [Arguments(2958465.0, "[$-60401]mmm\"|\"ddd", "ربيع الثاني|الجمعة")]
+        public async Task HijriCalendarsOfALocaleCodeHaveTheirOwnNames(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
