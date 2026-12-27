@@ -409,7 +409,6 @@ namespace ExcelNumberFormat
             }
 
             var hasCalendarPrefix = calendarPosition >= 0;
-            var isCalendarText = false;
             if (hasCalendarPrefix)
             {
                 hasDateParts |= HasSubSecond(tokens);
@@ -421,8 +420,6 @@ namespace ExcelNumberFormat
 
                 if (tokens.Count == 0)
                     tokens.Add("\"\"");
-
-                isCalendarText = !hasDateParts;
             }
 
             if (tokens.Count == 0)
@@ -452,19 +449,10 @@ namespace ExcelNumberFormat
                 return null;
             }
 
-            // An AM/PM after a number does not make a date, but follows the number
-            var hasAmPmAfterNumber = hasDateParts && IsNumberWithAmPm(tokens);
+            // An AM/PM after a number does not make a date, but follows the number. After B1 or B2 it always makes a date, which has no number
+            var hasAmPmAfterNumber = hasDateParts && !hasCalendarPrefix && IsNumberWithAmPm(tokens);
             if (hasAmPmAfterNumber)
-            {
-                // Excel takes no number after B1 or B2, also with an AM/PM
-                if (hasCalendarPrefix)
-                {
-                    syntaxError = true;
-                    return null;
-                }
-
                 hasDateParts = false;
-            }
 
             if (CountItems(tokens, hasDateParts, calendarPosition) > MaxItems)
             {
@@ -473,7 +461,7 @@ namespace ExcelNumberFormat
             }
 
             // After a B1 without a date code a . or / is only text
-            for (var i = 0; isCalendarText && i < tokens.Count; i++)
+            for (var i = 0; hasCalendarPrefix && !hasDateParts && i < tokens.Count; i++)
             {
                 if (tokens[i] == "." || tokens[i] == "/")
                     tokens[i] = "\\" + tokens[i];
