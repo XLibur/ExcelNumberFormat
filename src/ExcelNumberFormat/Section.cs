@@ -12,6 +12,10 @@ namespace ExcelNumberFormat
 
         public Condition Condition { get; set; }
 
+        public List<string> WrittenTokens { get; set; }
+
+        public bool IsWrittenAsDate { get; set; }
+
         /// <summary>
         /// Whether a negative number shows here without its minus sign. Set by the parser, as it depends on the other sections.
         /// </summary>

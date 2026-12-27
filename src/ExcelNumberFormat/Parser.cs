@@ -55,7 +55,7 @@ namespace ExcelNumberFormat
                 }
             }
 
-            if (!AreSectionsValid(sections))
+            if (!AreSectionsValid(sections) || !FitsCompiled(sections))
                 syntaxError = true;
 
             // Excel shows a number that misses the condition of a lone section as General, as if "[<0]0.00" were "[<0]0.00;General".
@@ -86,6 +86,25 @@ namespace ExcelNumberFormat
                 if (HasSystemFormat(sections[i]))
                     sections[i] = CreateSystemSection(sections[i], kind);
             }
+        }
+
+        private static bool FitsCompiled(List<Section> sections)
+        {
+            var size = 0;
+            var hasTextSection = false;
+            var startsWithGeneral = false;
+            for (var i = 0; i < sections.Count; i++)
+            {
+                var compiled = CompiledSection.Measure(sections[i].WrittenTokens, sections[i].IsWrittenAsDate, size);
+                if (compiled.Overflows)
+                    return false;
+
+                size += compiled.StoredSize;
+                hasTextSection |= compiled.HasTextPlaceholder;
+                startsWithGeneral |= i == 0 && compiled.IsBareGeneral;
+            }
+
+            return size + CompiledSection.ImpliedSize(sections.Count, hasTextSection, startsWithGeneral) <= CompiledSection.Capacity;
         }
 
         private static bool HasSystemFormat(Section section)
@@ -227,6 +246,7 @@ namespace ExcelNumberFormat
             {
                 Type = SectionType.Text,
                 SectionIndex = index,
+                WrittenTokens = new List<string>(),
                 GeneralTextDateDurationParts = new List<string>()
             };
         }
@@ -251,15 +271,22 @@ namespace ExcelNumberFormat
             string token;
             string previous = null;
             List<string> tokens = new List<string>();
+            var parts = new List<string>();
             var endedCommas = new SortedSet<int>();
 
             syntaxError = false;
             var calendarPrefix = ReadCalendarPrefix(reader);
             var calendarPosition = calendarPrefix == '\0' ? -1 : 0;
+            if (calendarPosition == 0)
+                parts.Add(CompiledSection.CalendarPrefix);
+
             var hasHijriPrefix = calendarPrefix == '2';
             var hasOnlyBrackets = true;
             while ((token = ReadToken(reader, out syntaxError)) != null)
             {
+                if (token != ";")
+                    parts.Add(TrimElapsedTime(token));
+
                 if (token.Length > 0 && token[0] == '[' && hasOnlyBrackets && !Token.IsDatePart(token))
                 {
                     // Of the brackets, only a locale code adds a token below. Excel takes a B1 in one place only. A later one is read as a "b" and a digit, which no section can have
@@ -268,6 +295,7 @@ namespace ExcelNumberFormat
                         // After a locale code a B2 is a B1
                         var isLocale = token[1] == '$';
                         calendarPosition = tokens.Count + (isLocale ? 1 : 0);
+                        parts.Add(CompiledSection.CalendarPrefix);
                         hasHijriPrefix = calendarPrefix == '2' && !hasLocale && !isLocale;
                     }
                 }
@@ -482,6 +510,8 @@ namespace ExcelNumberFormat
             var section = new Section()
             {
                 SectionIndex = index,
+                WrittenTokens = parts,
+                IsWrittenAsDate = hasDateParts,
                 Color = color,
                 Condition = condition,
                 Lcid = lcid,
