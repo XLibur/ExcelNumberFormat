@@ -246,5 +246,28 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected, isDate1904: true);
         }
+
+        // The calendar 17 is the Um Al Qura calendar in the Hijri years 1318 to 1450, where its months start on other days than those of the calendar 06. Outside these years both show the same date
+        [Test]
+        [Arguments(149.0, "[$-170409]yyyy\"|\"m\"|\"d", "1318|1|29")]
+        [Arguments(150.0, "[$-170409]yyyy\"|\"m\"|\"d", "1318|2|1")]
+        [Arguments(121.0, "[$-170409]yyyy\"|\"m\"|\"d", "1318|1|1")]
+        [Arguments(62.0, "[$-170409]yyyy\"|\"m\"|\"d", "1317|11|1")]
+        [Arguments(43891.0, "[$-170409]yyyy\"|\"m\"|\"d", "1441|7|6")]
+        [Arguments(47251.0, "[$-170409]yyyy\"|\"m\"|\"d", "1450|12|29")]
+        [Arguments(47252.0, "[$-170409]yyyy\"|\"m\"|\"d", "1451|1|1")]
+        [Arguments(30000.0, "[$-170409]yyyy\"|\"m\"|\"d", "1402|4|24")]
+        [Arguments(1.0, "[$-170409]yyyy\"|\"m\"|\"d", "1317|8|29")]
+        [Arguments(59.0, "[$-170409]yyyy\"|\"m\"|\"d", "1317|10|28")]
+        [Arguments(2958465.0, "[$-170409]yyyy\"|\"m\"|\"d", "9666|4|3")]
+        [Arguments(47854.0, "[$-170409]yyyy\"|\"m\"|\"d", "1452|9|13")]
+        [Arguments(64523.0, "[$-170409]yyyy\"|\"m\"|\"d", "1499|9|27")]
+        [Arguments(150.0, "[$-060409]yyyy\"|\"m\"|\"d", "1318|1|30")]
+        [Arguments(43891.0, "[$-170401]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|7|6|رجب|رجب|ر|الأحد|الأحد||||1441")]
+        [Arguments(43891.0, "[$-060401]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1441|7|7|رجب|رجب|ر|الأحد|الأحد||||1441")]
+        public async Task Calendar17IsUmAlQura(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
