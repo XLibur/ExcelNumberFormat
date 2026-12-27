@@ -224,7 +224,8 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Number of fractional second digits requested by a ".0" token, or 0 if there is none. Excel supports up to 3.
+        /// The most fractional second digits that a ".0" token of the section requests, or 0 if there is none. Excel supports up to 3.
+        /// Excel rounds the value once to these digits. A token with fewer digits drops the others.
         /// </summary>
         static int GetFractionDigits(List<string> tokens)
         {
@@ -232,7 +233,7 @@ namespace ExcelNumberFormat
             foreach (var token in tokens)
             {
                 if (Token.IsSubSecond(token))
-                    digits = Math.Min(token.Length - 1, 3);
+                    digits = Math.Max(digits, Math.Min(token.Length - 1, 3));
             }
 
             return digits;
