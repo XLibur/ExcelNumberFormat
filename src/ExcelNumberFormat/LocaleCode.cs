@@ -76,7 +76,7 @@ namespace ExcelNumberFormat
         private static readonly ConcurrentDictionary<int, DateTimeFormatInfo> Formats = new ConcurrentDictionary<int, DateTimeFormatInfo>();
 
         /// <summary>
-        /// The names of a calendar, by the index of its values in <see cref="CalendarNames.Rows"/>, or in one of the two other tables, which have a key below 0.
+        /// The names of a calendar, by the key that <see cref="GetCalendarNames(int, int, bool)"/> makes of their table, their index in it and the kind of year.
         /// </summary>
         private static readonly ConcurrentDictionary<int, DateTimeFormatInfo> CalendarFormats = new ConcurrentDictionary<int, DateTimeFormatInfo>();
 
