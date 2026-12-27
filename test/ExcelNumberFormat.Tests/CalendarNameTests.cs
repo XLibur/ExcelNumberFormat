@@ -354,5 +354,35 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // The comma that ends the language of x-gannen is the first one after the dash. A comma in the symbol before the dash does not end it
+        [Test]
+        [Arguments(43600.0, "[$a,-ja-JP-x-gannen]ggge", "a,令和元")]
+        [Arguments(43600.0, "[$a,b-ja-JP-x-gannen]ggge", "a,b令和元")]
+        [Arguments(43600.0, "[$a-ja-JP-x-gannen]ggge", "a令和元")]
+        public async Task GannenAppliesAfterASymbolWithAComma(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel shows the character 0 for five m codes in a month 13 without a name, and the codes after it follow
+        [Test]
+        [Arguments(44820.0, "[$-080000]mmmmm yyyy", "\0 5782")]
+        [Arguments(44820.0, "[$-080000]mmmmm\"|\"yyyy\"|\"mmmmm\"|\"d", "\0|5782|\0|20")]
+        [Arguments(44820.0, "[$-080000]yyyy mmmmm", "5782 \0")]
+        public async Task MonthWithoutANameShowsTheCharacter0(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Excel has no date before 1900. A DateTime before the first day of the Saka or the Persian calendar still shows its time, as it does in the Hebrew calendar
+        [Test]
+        [Arguments("[$-80409]h:mm")]
+        [Arguments("[$-100409]h:mm")]
+        [Arguments("[$-160409]h:mm")]
+        public async Task DateBeforeTheCalendarShowsItsTime(string format)
+        {
+            await Test(new System.DateTime(1, 1, 1, 13, 30, 0), format, "13:30");
+        }
     }
 }
