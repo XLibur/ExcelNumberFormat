@@ -109,6 +109,7 @@ namespace ExcelNumberFormat
                 case DateCalendar.Unknown:
                     return false;
                 case DateCalendar.Hijri:
+                case DateCalendar.UmAlQura:
                     return AdjustDaysPost <= 0 && HijriCalendar.TryGetDate(AdjustedDateTime, out _, out _, out _);
                 case DateCalendar.HijriPrefix:
                     return AdjustDaysPost <= 0 && HijriCalendar.TryGetDate(AdjustedDateTime, out var year, out _, out _)
@@ -124,6 +125,9 @@ namespace ExcelNumberFormat
         public void GetDate(DateCalendar calendar, out int year, out int month, out int day)
         {
             if (calendar is DateCalendar.Hijri or DateCalendar.HijriPrefix && HijriCalendar.TryGetDate(AdjustedDateTime, out year, out month, out day))
+                return;
+
+            if (calendar == DateCalendar.UmAlQura && UmAlQuraCalendar.TryGetDate(AdjustedDateTime, out year, out month, out day))
                 return;
 
             year = Year;

@@ -45,7 +45,7 @@ namespace ExcelNumberFormat
         private const int LastRealDateCalendar = 0x13;
         private const int KoreanNamesCalendar = 0x14;
         private const int PersianCalendar = 0x16;
-        private const int HijriTabularCalendarId = 0x17;
+        private const int UmAlQuraCalendarId = 0x17;
 
         /// <summary>
         /// The Thai calendar counts from 543 BC.
@@ -145,7 +145,7 @@ namespace ExcelNumberFormat
                 case ThaiCalendar:
                     return GetDateTimeFormat(ThaiLanguage);
                 case HijriCalendarId:
-                case HijriTabularCalendarId:
+                case UmAlQuraCalendarId:
                     return GetCalendarNames(GetCalendar(lcid), language, tagIndex);
                 default:
                     return GetDateTimeFormat(lcid, tagIndex);
@@ -173,6 +173,7 @@ namespace ExcelNumberFormat
                 case DateCalendar.HijriPrefix:
                     return IsKnownLanguage(lcid & 0xFFFF, tagIndex) ? HijriPrefixState.Date : HijriPrefixState.Start;
                 case DateCalendar.Hijri:
+                case DateCalendar.UmAlQura:
                     return HijriPrefixState.Date;
                 default:
                     return HijriPrefixState.None;
@@ -302,7 +303,7 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// The calendar for the year, the number of the month and the day of a section. The calendars 06 and 17 of a locale code are the Hijri calendar,
+        /// The calendar for the year, the number of the month and the day of a section. The calendar 06 of a locale code is the Hijri calendar, the calendar 17 is the Um Al Qura calendar,
         /// and so is B2, here <paramref name="hasHijriPrefix"/>, without a calendar in the locale code. The calendar 01 is that of Excel, also after B2.
         /// After B2, the library does not know what Excel shows for another calendar.
         /// Excel shows real dates for the calendars 08 to 0C, 0E to 13 and 16. Of these, 09 to 0C are the usual calendar. The library has no other calendar for the rest.
@@ -317,8 +318,9 @@ namespace ExcelNumberFormat
                 case ExcelCalendarId:
                     return DateCalendar.Excel;
                 case HijriCalendarId:
-                case HijriTabularCalendarId:
                     return DateCalendar.Hijri;
+                case UmAlQuraCalendarId:
+                    return DateCalendar.UmAlQura;
             }
 
             if (hasHijriPrefix)

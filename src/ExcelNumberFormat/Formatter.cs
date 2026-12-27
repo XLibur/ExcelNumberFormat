@@ -343,7 +343,7 @@ namespace ExcelNumberFormat
                 date.GetDate(node.Calendar, out year, out month, out day);
 
             // The eras are those of the usual calendar
-            var hasJapaneseEras = !(node.Calendar is DateCalendar.Hijri or DateCalendar.HijriPrefix) && LocaleCode.HasJapaneseEras(lcid);
+            var hasJapaneseEras = !(node.Calendar is DateCalendar.Hijri or DateCalendar.UmAlQura or DateCalendar.HijriPrefix) && LocaleCode.HasJapaneseEras(lcid);
 
             // Excel shows the first year of an era as a name only after the era as "gg" or "ggg"
             var hasFirstYearName = false;
