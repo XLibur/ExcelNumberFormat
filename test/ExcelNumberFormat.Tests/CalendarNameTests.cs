@@ -52,5 +52,40 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // After a "g" code, a "y" code shows the year of the Japanese era with two digits. A "b" code does not
+        [Test]
+        [Arguments(43600.0, "[$-411]gggyyyy", "令和01")]
+        [Arguments(43585.0, "[$-411]ggg yyyy", "平成 31")]
+        [Arguments(1.0, "[$-411]ggg yyyy", "明治 33")]
+        [Arguments(43831.0, "[$-411]ggg yy", "令和 02")]
+        [Arguments(43600.0, "[$-411]g yyyy", "R 01")]
+        [Arguments(43600.0, "[$-411]gg yyyy e", "令 01 1")]
+        [Arguments(43600.0, "[$-411]yyyy ggg", "2019 令和")]
+        [Arguments(43600.0, "[$-411]e yyyy", "1 2019")]
+        [Arguments(43600.0, "[$-411]yyyy g yyyy", "2019 R 01")]
+        [Arguments(43600.0, "[$-411]g\"x\"yyyy", "Rx01")]
+        [Arguments(43600.0, "[$-411]ggg d yyyy yy", "令和 15 01 01")]
+        [Arguments(43600.0, "[$-ja]gggyyyy", "令和01")]
+        [Arguments(43600.0, "[$-11]ggg yyyy", "令和 01")]
+        [Arguments(43600.0, "ggg yyyy[$-411]", "令和 01")]
+        [Arguments(43600.0, "yyyy[$-411]ggg yyyy", "2019令和 01")]
+        [Arguments(43600.0, "yyyy ggg[$-30411] yyyy", "01 令和 01")]
+        [Arguments(43600.0, "[$-411]ggg yyyy b", "令和 01 19")]
+        [Arguments(43600.0, "[$-411]ggg bbbb", "令和 2019")]
+        [Arguments(43600.0, "[$-30411]bb ggg bb yyyy", "19 令和 19 01")]
+        [Arguments(43600.0, "[$-409]ggg yyyy", " 2019")]
+        [Arguments(43600.0, "[$-10411]ggg yyyy", " 2019")]
+        [Arguments(43600.0, "[$-70411]ggg yyyy", " 2019")]
+        [Arguments(43600.0, "[$-ja-JP-x-gannen]gggyyyy", "令和元")]
+        [Arguments(43831.0, "[$-ja-JP-x-gannen]gggyyyy", "令和02")]
+        [Arguments(43600.0, "[$-ja-JP-x-gannen]g yyyy", "R 01")]
+        [Arguments(43600.0, "[$-ja-JP-x-gannen]gg yyyy", "令 元")]
+        [Arguments(43600.0, "[$-ja-JP-x-gannen]yyyy e ggg e yyyy", "2019 1 令和 元 元")]
+        [Arguments(43600.0, "[$-ja-JP-x-gannen,3]yyyy ggg yyyy", "01 令和 元")]
+        public async Task YearAfterAnEraIsTheYearOfTheJapaneseEra(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
