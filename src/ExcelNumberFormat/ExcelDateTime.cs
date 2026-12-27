@@ -9,6 +9,8 @@ namespace ExcelNumberFormat
     /// </summary>
     internal class ExcelDateTime
     {
+        private static readonly PersianCalendar PersianCalendar = new PersianCalendar();
+
         /// <summary>
         /// The closest .NET DateTime to the specified excel date. 
         /// </summary>
@@ -129,6 +131,14 @@ namespace ExcelNumberFormat
 
             if (calendar == DateCalendar.UmAlQura && UmAlQuraCalendar.TryGetDate(AdjustedDateTime, out year, out month, out day))
                 return;
+
+            if (calendar == DateCalendar.Persian)
+            {
+                year = PersianCalendar.GetYear(AdjustedDateTime);
+                month = PersianCalendar.GetMonth(AdjustedDateTime);
+                day = PersianCalendar.GetDayOfMonth(AdjustedDateTime);
+                return;
+            }
 
             year = Year;
             month = Month;

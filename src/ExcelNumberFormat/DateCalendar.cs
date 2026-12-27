@@ -17,6 +17,9 @@
         /// <summary>The Um Al Qura calendar, see <see cref="UmAlQuraCalendar"/>. It is a Hijri calendar with other days in some years.</summary>
         UmAlQura,
 
+        /// <summary>The Persian calendar, as .NET counts it. It has real dates.</summary>
+        Persian,
+
         /// <summary>The Hijri calendar of the B2 prefix without a calendar in a locale code. Excel shows no real weekday in it from the year 9000 on.</summary>
         HijriPrefix,
 

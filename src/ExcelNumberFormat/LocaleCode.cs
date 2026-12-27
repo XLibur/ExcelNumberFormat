@@ -146,6 +146,7 @@ namespace ExcelNumberFormat
                     return GetDateTimeFormat(ThaiLanguage);
                 case HijriCalendarId:
                 case UmAlQuraCalendarId:
+                case PersianCalendar:
                     return GetCalendarNames(GetCalendar(lcid), language, tagIndex);
                 default:
                     return GetDateTimeFormat(lcid, tagIndex);
@@ -306,7 +307,8 @@ namespace ExcelNumberFormat
         /// The calendar for the year, the number of the month and the day of a section. The calendar 06 of a locale code is the Hijri calendar, the calendar 17 is the Um Al Qura calendar,
         /// and so is B2, here <paramref name="hasHijriPrefix"/>, without a calendar in the locale code. The calendar 01 is that of Excel, also after B2.
         /// After B2, the library does not know what Excel shows for another calendar.
-        /// Excel shows real dates for the calendars 08 to 0C, 0E to 13 and 16. Of these, 09 to 0C are the usual calendar. The library has no other calendar for the rest.
+        /// The calendar 16 is the Persian calendar.
+        /// Excel shows real dates for the calendars 08 to 0C, 0E to 13 and 16. Of these, 09 to 0C are the usual calendar. The library has no other calendar for 08 and 0E to 13.
         /// </summary>
         public static DateCalendar GetDateCalendar(int lcid, bool hasHijriPrefix)
         {
@@ -321,6 +323,8 @@ namespace ExcelNumberFormat
                     return DateCalendar.Hijri;
                 case UmAlQuraCalendarId:
                     return DateCalendar.UmAlQura;
+                case PersianCalendar when !hasHijriPrefix:
+                    return DateCalendar.Persian;
             }
 
             if (hasHijriPrefix)
