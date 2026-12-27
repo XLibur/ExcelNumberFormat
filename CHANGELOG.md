@@ -19,6 +19,7 @@
 
 ### 🐛 Bug Fixes
 
+- **A format that does not fit in the 255 bytes of Excel is invalid.** Excel compiles each section into 255 bytes and starts no part of it after byte 246. It then stores all sections of the format in 255 bytes. A literal character takes 3 bytes, quoted text takes 2 bytes for each character and 2 more, and a date code takes 1. So Excel takes `\a` 83 times and not 84 times, and `"a"` 62 times and not 63 times. The library accepted any format of up to 255 characters. A number, a thousands separator, an exponent, a fraction, a condition, a locale code, AM/PM and an elapsed time take more bytes, and a format with fewer than four sections stores up to 2 bytes for those it does not have. The limits were found by bisection with Excel 16 and tested on 87,780 random formats ([XLibur/ExcelNumberFormat#112](https://github.com/XLibur/ExcelNumberFormat/issues/112)).
 - **After an elapsed time, an `m` before a second is the month.** Excel shows the minute only for the first `m` after an hour then. The library did this after `[m]` only, so 45000.76 with `[h]"|"m"|"m"|"s` was `1080018|14|14|24` and is now `1080018|14|3|24` ([XLibur/ExcelNumberFormat#112](https://github.com/XLibur/ExcelNumberFormat/issues/112)).
 
 ## v1.3.0 - 2026-12-25
