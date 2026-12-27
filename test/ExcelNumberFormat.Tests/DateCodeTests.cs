@@ -239,6 +239,24 @@ namespace ExcelNumberFormat.Tests
             await Test(Morning, format, expected);
         }
 
+        /// <summary>
+        /// After an elapsed time, an m before a second is a month unless it is the first m after an hour. Recorded with Excel 16.
+        /// </summary>
+        [Test]
+        [Arguments("[h]\"|\"m\"|\"m\"|\"s", "1080018|14|3|24")]
+        [Arguments("[h]\"|\"m\"|\"s\"|\"m\"|\"s", "1080018|14|24|3|24")]
+        [Arguments("[h]\"|\"d\"|\"m\"|\"m\"|\"s", "1080018|15|14|3|24")]
+        [Arguments("[h]\"|\"s\"|\"m\"|\"m\"|\"s", "1080018|24|14|3|24")]
+        [Arguments("[s]\"|\"m\"|\"m\"|\"s", "24|35280|3|24")]
+        [Arguments("[s]\"|\"m\"|\"m\"|\"s\"|\"h", "24|14|3|24|588")]
+        [Arguments("[s]\"|\"d\"|\"m\"|\"m\"|\"s", "24|15|35280|3|24")]
+        [Arguments("[h]\"|\"m\"|\"s", "1080018|14|24")]
+        [Arguments("[s]\"|\"d\"|\"m\"|\"s", "24|15|35280|24")]
+        public async Task MonthBeforeASecondAfterAnElapsedTime(string format, string expected)
+        {
+            await Test(45000.76, format, expected);
+        }
+
         [Test]
         public async Task SystemLongDateRoundsToTheSecond()
         {
