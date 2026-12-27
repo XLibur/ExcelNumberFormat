@@ -20,6 +20,9 @@
         /// <summary>The Persian calendar, as .NET counts it. It has real dates.</summary>
         Persian,
 
+        /// <summary>The Hebrew calendar, see <see cref="HebrewCalendar"/>. It has real dates.</summary>
+        Hebrew,
+
         /// <summary>The Saka calendar, see <see cref="SakaCalendar"/>. It has real dates.</summary>
         Saka,
 

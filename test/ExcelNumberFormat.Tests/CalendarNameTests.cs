@@ -320,7 +320,8 @@ namespace ExcelNumberFormat.Tests
             await Test(value, format, expected);
         }
 
-        // The calendar 08 is the Hebrew calendar. A leap year has 13 months, and the names after the month 6 move up in a common year. Five m codes show the whole name of a Hebrew month. Without a language that Excel knows the names are those of the culture for the number of the month, and the month 13 has none
+        // The calendar 08 is the Hebrew calendar. A leap year has 13 months, and the names after the month 6 move up in a common year. Five m codes show the whole name of a Hebrew month. Without a language that Excel knows the names are those of the culture for the number of the month, and the month 13 has none.
+        // A locale that starts with x- is a tag without a language. Excel does not read it as a locale id, as it does y-409-409, whose third byte is 08
         [Test]
         [Arguments(0.0, "[$-080409]yyyy\"|\"m\"|\"d", "5660|5|1")]
         [Arguments(59.0, "[$-080409]yyyy\"|\"m\"|\"d", "5660|6|29")]
@@ -347,6 +348,8 @@ namespace ExcelNumberFormat.Tests
         [Arguments(43921.0, "[$-080000]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "7|July|Jul|Tuesday|Tue|J")]
         [Arguments(43921.0, "[$-085C0A]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "7|AdarII|AdarII|Yom Shlishi|Yom Shlishi|AdarII")]
         [Arguments(44610.0, "[$-085C0A]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "6|Adar|Adar|Yom Shishi|Yom Shishi|Adar")]
+        [Arguments(43831.0, "[$-x-409-409]yyyy\"|\"m\"|\"mmmm", "2020|1|January")]
+        [Arguments(43831.0, "[$-y-409-409]yyyy\"|\"m\"|\"mmmm", "5780|4|April")]
         public async Task Calendar08IsTheHebrewCalendar(double value, string format, string expected)
         {
             await Test(value, format, expected);

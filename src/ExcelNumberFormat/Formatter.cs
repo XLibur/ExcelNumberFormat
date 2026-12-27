@@ -388,18 +388,15 @@ namespace ExcelNumberFormat
                         }
                         else if (token.Digits == 3)
                         {
-                            result.Append(GetDateNames(node, token, culture).AbbreviatedMonthNames[month - 1]);
+                            result.Append(GetDateNames(node, token, culture, year).AbbreviatedMonthNames[month - 1]);
                         }
                         else if (token.Digits == 4)
                         {
-                            result.Append(GetDateNames(node, token, culture).MonthNames[month - 1]);
+                            result.Append(GetDateNames(node, token, culture, year).MonthNames[month - 1]);
                         }
                         else if (token.Digits == 5)
                         {
-                            // Excel shows nothing for a first letter that takes two UTF-16 code units
-                            var initial = GetDateNames(node, token, culture).MonthNames[month - 1][0];
-                            if (!char.IsSurrogate(initial))
-                                result.Append(initial);
+                            AppendMonthInitial(result, GetDateNames(node, token, culture, year).MonthNames[month - 1], HasHebrewNames(node));
                         }
                         else
                         {
@@ -419,7 +416,7 @@ namespace ExcelNumberFormat
                             HijriPrefixName.WeekdayOfMonth => (DayOfWeek)(Math.Min(month, DaysPerWeek) - 1),
                             _ => date.DayOfWeek,
                         };
-                        var dayNames = GetDateNames(node, token, culture);
+                        var dayNames = GetDateNames(node, token, culture, year);
                         result.Append(token.Digits == 3 ? dayNames.GetAbbreviatedDayName(dayOfWeek) : dayNames.GetDayName(dayOfWeek));
                         break;
 
@@ -521,12 +518,42 @@ namespace ExcelNumberFormat
         /// The names of months and weekdays for a code of a section: those of the calendar or the locale in a [$-XXX] code, or of the culture if the format has none.
         /// After B2 they are Arabic where Excel does not show the names of the locale code.
         /// </summary>
-        private static DateTimeFormatInfo GetDateNames(Section node, DateToken token, CultureInfo culture)
+        private static DateTimeFormatInfo GetDateNames(Section node, DateToken token, CultureInfo culture, int year)
         {
             if (token.PrefixName > HijriPrefixName.Locale)
                 return LocaleCode.GetHijriPrefixNames();
 
-            return LocaleCode.GetDateNames(node.Lcid, node.TagIndex, node.Calendar == DateCalendar.HijriPrefix) ?? culture.DateTimeFormat;
+            var isCommonYear = node.Calendar == DateCalendar.Hebrew && !HebrewCalendar.IsLeapYear(year);
+            return LocaleCode.GetDateNames(node.Lcid, node.TagIndex, node.Calendar == DateCalendar.HijriPrefix, isCommonYear) ?? culture.DateTimeFormat;
+        }
+
+        /// <summary>
+        /// Whether a code shows a name of the Hebrew calendar, and not a name of the culture for the number of the month.
+        /// </summary>
+        private static bool HasHebrewNames(Section node)
+        {
+            return node.Calendar == DateCalendar.Hebrew && LocaleCode.GetDateNames(node.Lcid, node.TagIndex, false, false) != null;
+        }
+
+        /// <summary>
+        /// Appends what "mmmmm" shows for the name of a month: its first letter, or the whole name of a Hebrew month.
+        /// </summary>
+        private static void AppendMonthInitial(StringBuilder result, string name, bool hasWholeName)
+        {
+            if (hasWholeName)
+            {
+                result.Append(name);
+            }
+            else if (name.Length == 0)
+            {
+                // Excel shows the end of the text for a month 13 that has no name
+                result.Append('\0');
+            }
+            else if (!char.IsSurrogate(name[0]))
+            {
+                // Excel shows nothing for a first letter that takes two UTF-16 code units
+                result.Append(name[0]);
+            }
         }
 
         /// <summary>

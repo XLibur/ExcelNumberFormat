@@ -1286,6 +1286,7 @@ namespace ExcelNumberFormat
                 return 0;
 
             const int LanguageBits = 16;
+            const string PrivatePrefix = "x-";
             var locale = token.Substring(dash + 1);
             var comma = locale.IndexOf(',');
             var language = comma < 0 ? locale : locale.Substring(0, comma);
@@ -1295,7 +1296,13 @@ namespace ExcelNumberFormat
 
             tagIndex = LocaleCode.FindTag(language);
             if (comma < 0)
-                return tagIndex == LocaleCode.NoTag ? ParseLocaleId(locale) : LocaleCode.GetLcid(tagIndex);
+            {
+                if (tagIndex != LocaleCode.NoTag)
+                    return LocaleCode.GetLcid(tagIndex);
+
+                // A text that starts with the private part is a tag without a language and no locale id, so [$-x-409-409] selects no calendar
+                return locale.StartsWith(PrivatePrefix, StringComparison.OrdinalIgnoreCase) ? 0 : ParseLocaleId(locale);
+            }
 
             var languageId = tagIndex == LocaleCode.NoTag ? 0 : LocaleCode.GetLcid(tagIndex);
             return languageId | unchecked(ParseLocaleId(locale.Substring(comma + 1)) << LanguageBits);

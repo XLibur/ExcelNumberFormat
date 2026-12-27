@@ -132,6 +132,12 @@ namespace ExcelNumberFormat
             if (calendar == DateCalendar.UmAlQura && UmAlQuraCalendar.TryGetDate(AdjustedDateTime, out year, out month, out day))
                 return;
 
+            if (calendar == DateCalendar.Hebrew)
+            {
+                HebrewCalendar.GetDate(AdjustedDateTime, out year, out month, out day);
+                return;
+            }
+
             if (calendar == DateCalendar.Saka)
             {
                 SakaCalendar.GetDate(AdjustedDateTime, out year, out month, out day);
