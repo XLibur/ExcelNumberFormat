@@ -14,7 +14,19 @@
         /// <summary>The Hijri calendar, see <see cref="HijriCalendar"/>.</summary>
         Hijri,
 
-        /// <summary>The Hijri calendar of the B2 prefix. Excel shows no name of a weekday in it from the year 9000 on.</summary>
+        /// <summary>The Um Al Qura calendar, see <see cref="UmAlQuraCalendar"/>. It is a Hijri calendar with other days in some years.</summary>
+        UmAlQura,
+
+        /// <summary>The Persian calendar, as .NET counts it. It has real dates.</summary>
+        Persian,
+
+        /// <summary>The Hebrew calendar, see <see cref="HebrewCalendar"/>. It has real dates.</summary>
+        Hebrew,
+
+        /// <summary>The Saka calendar, see <see cref="SakaCalendar"/>. It has real dates.</summary>
+        Saka,
+
+        /// <summary>The Hijri calendar of the B2 prefix without a calendar in a locale code. Excel shows no real weekday in it from the year 9000 on.</summary>
         HijriPrefix,
 
         /// <summary>A calendar that the library does not know, for which it shows no date.</summary>

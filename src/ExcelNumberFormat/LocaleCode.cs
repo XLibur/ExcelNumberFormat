@@ -38,14 +38,20 @@ namespace ExcelNumberFormat
         private const int TaiwanCalendar = 4;
         private const int HijriCalendarId = 6;
         private const int ThaiCalendar = 7;
+        private const int HebrewCalendarId = 8;
         private const int FirstRealDateCalendar = 8;
         private const int FrenchCalendar = 9;
         private const int ArabicCalendar = 0x0A;
         private const int EnglishCalendar = 0x0D;
+        private const int SakaCalendarId = 0x10;
         private const int LastRealDateCalendar = 0x13;
         private const int KoreanNamesCalendar = 0x14;
         private const int PersianCalendar = 0x16;
-        private const int HijriTabularCalendarId = 0x17;
+        private const int UmAlQuraCalendarId = 0x17;
+
+        private const int ExplicitRows = 0;
+        private const int KnownLanguageRows = 1;
+        private const int NoLanguageRows = 2;
 
         /// <summary>
         /// The Thai calendar counts from 543 BC.
@@ -68,6 +74,11 @@ namespace ExcelNumberFormat
         private const int FirstTagKey = 0x10000;
 
         private static readonly ConcurrentDictionary<int, DateTimeFormatInfo> Formats = new ConcurrentDictionary<int, DateTimeFormatInfo>();
+
+        /// <summary>
+        /// The names of a calendar, by the key that <see cref="GetCalendarNames(int, int, bool)"/> makes of their table, their index in it and the kind of year.
+        /// </summary>
+        private static readonly ConcurrentDictionary<int, DateTimeFormatInfo> CalendarFormats = new ConcurrentDictionary<int, DateTimeFormatInfo>();
 
         /// <summary>
         /// The index in <see cref="LocaleNames.Tags"/> of the longest tag that Excel knows and that the locale of a locale code starts with, or <see cref="NoTag"/>.
@@ -108,10 +119,15 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// The names of months and weekdays for a language tag or a locale id, or null if the culture's own apply. Some calendars have names of their own, whatever the language.
+        /// After B2, here <paramref name="hasHijriPrefix"/>, a locale code without a calendar has the names of the calendar 06.
+        /// The names of the Hebrew calendar depend on <paramref name="isCommonYear"/>, whether the year has 12 months.
         /// </summary>
-        public static DateTimeFormatInfo GetDateNames(int lcid, int tagIndex)
+        public static DateTimeFormatInfo GetDateNames(int lcid, int tagIndex, bool hasHijriPrefix, bool isCommonYear)
         {
             var language = lcid & 0xFFFF;
+            if (hasHijriPrefix)
+                return GetCalendarNames(HijriCalendarId, language, tagIndex);
+
             switch (GetCalendar(lcid))
             {
                 case 0x02:
@@ -135,9 +151,150 @@ namespace ExcelNumberFormat
                     return GetDateTimeFormat(language is KoreanLanguage or KoreanNeutralLanguage ? KoreanLanguage : EnglishLanguage);
                 case ThaiCalendar:
                     return GetDateTimeFormat(ThaiLanguage);
+                case HebrewCalendarId:
+                    return GetCalendarNames(HebrewCalendarId, language, tagIndex, isCommonYear);
+                case HijriCalendarId:
+                case UmAlQuraCalendarId:
+                case SakaCalendarId:
+                case PersianCalendar:
+                    return GetCalendarNames(GetCalendar(lcid), language, tagIndex);
                 default:
                     return GetDateTimeFormat(lcid, tagIndex);
             }
+        }
+
+        /// <summary>
+        /// The Arabic names of months and weekdays that Excel shows after B2 where the names of the locale code do not apply.
+        /// </summary>
+        public static DateTimeFormatInfo GetHijriPrefixNames()
+        {
+            return GetCalendarNames(HijriCalendarId, 0, NoTag);
+        }
+
+        /// <summary>
+        /// The state that the names of a section after B2 start in, see <see cref="DateToken.SetPrefixNames"/>. The names of B2 apply in the Hijri calendar only.
+        /// </summary>
+        public static HijriPrefixState GetHijriPrefixState(int lcid, int tagIndex, DateCalendar calendar, bool hasHijriPrefix)
+        {
+            if (!hasHijriPrefix)
+                return HijriPrefixState.None;
+
+            switch (calendar)
+            {
+                case DateCalendar.HijriPrefix:
+                    return IsKnownLanguage(lcid & 0xFFFF, tagIndex) ? HijriPrefixState.Date : HijriPrefixState.Start;
+                case DateCalendar.Hijri:
+                case DateCalendar.UmAlQura:
+                    return HijriPrefixState.Date;
+                default:
+                    return HijriPrefixState.None;
+            }
+        }
+
+        /// <summary>
+        /// The names of months and weekdays of a calendar that has names of its own, or null if Excel shows the names of the culture.
+        /// A language that Excel knows has the names of its row, or else those that most languages share. Other ids have the names of the calendar without a language.
+        /// </summary>
+        private static DateTimeFormatInfo GetCalendarNames(int calendar, int language, int tagIndex, bool isCommonYear = false)
+        {
+            var row = FindCalendarRow(calendar, language);
+            if (row >= 0)
+                return CalendarNames.Rows[row + 2] == CalendarNames.CultureNames ? null : GetCalendarNames(ExplicitRows, row + 2, isCommonYear);
+
+            // A language tag with a locale id has the names of the id
+            var isKnown = language == 0 ? tagIndex != NoTag : FindRow(language) >= 0;
+            var defaults = isKnown ? CalendarNames.KnownLanguageRows : CalendarNames.NoLanguageRows;
+            for (var i = 0; i < defaults.Length; i += CalendarNames.DefaultRowLength)
+            {
+                if (defaults[i] == calendar)
+                    return GetCalendarNames(isKnown ? KnownLanguageRows : NoLanguageRows, i + 1, isCommonYear);
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The names whose indexes start at <paramref name="index"/> in a table of <see cref="CalendarNames"/>.
+        /// The key of <see cref="CalendarFormats"/> has the kind of year in its lowest bit and the table in the two bits above it.
+        /// </summary>
+        private static DateTimeFormatInfo GetCalendarNames(int table, int index, bool isCommonYear)
+        {
+            return CalendarFormats.GetOrAdd(((index << 2 | table) << 1) | (isCommonYear ? 1 : 0), CreateCalendarNames);
+        }
+
+        /// <summary>
+        /// The names at a key of <see cref="CalendarFormats"/>.
+        /// </summary>
+        private static DateTimeFormatInfo CreateCalendarNames(int key)
+        {
+            var isCommonYear = (key & 1) != 0;
+            var index = key >> 3;
+            var rows = ((key >> 1) & 3) switch
+            {
+                KnownLanguageRows => CalendarNames.KnownLanguageRows,
+                NoLanguageRows => CalendarNames.NoLanguageRows,
+                _ => CalendarNames.Rows,
+            };
+            return new DateTimeFormatInfo()
+            {
+                AbbreviatedMonthNames = SplitCalendarMonths(CalendarNames.Months[rows[index]], isCommonYear),
+                MonthNames = SplitCalendarMonths(CalendarNames.Months[rows[index + 1]], isCommonYear),
+                AbbreviatedDayNames = CalendarNames.Days[rows[index + 2]].Split('|'),
+                DayNames = CalendarNames.Days[rows[index + 3]].Split('|')
+            };
+        }
+
+        /// <summary>
+        /// The names of the months of a calendar. The Hebrew calendar can have a 14th name, which is that of the month 6 in a common year.
+        /// The names after the month 7 of a leap year then move up in a common year, which has one month Adar and not two.
+        /// </summary>
+        private static string[] SplitCalendarMonths(string names, bool isCommonYear)
+        {
+            const int FirstAdar = 5;
+            var parts = names.Split('|');
+            var months = new string[MonthsPerYear + 1];
+            months[MonthsPerYear] = string.Empty;
+            if (parts.Length <= months.Length)
+            {
+                parts.CopyTo(months, 0);
+                return months;
+            }
+
+            if (!isCommonYear)
+            {
+                Array.Copy(parts, months, months.Length);
+                return months;
+            }
+
+            Array.Copy(parts, months, FirstAdar);
+            months[FirstAdar] = parts[months.Length];
+            Array.Copy(parts, FirstAdar + 2, months, FirstAdar + 1, MonthsPerYear - FirstAdar - 1);
+            return months;
+        }
+
+        /// <summary>
+        /// The index in <see cref="CalendarNames.Rows"/> of the row for a calendar and a locale id, or -1 if there is none.
+        /// </summary>
+        private static int FindCalendarRow(int calendar, int language)
+        {
+            var rows = CalendarNames.Rows;
+            var low = 0;
+            var high = rows.Length / CalendarNames.RowLength - 1;
+            while (low <= high)
+            {
+                var middle = (low + high) / 2;
+                var row = middle * CalendarNames.RowLength;
+                var order = rows[row] != calendar ? rows[row] - calendar : rows[row + 1] - language;
+                if (order == 0)
+                    return row;
+
+                if (order < 0)
+                    low = middle + 1;
+                else
+                    high = middle - 1;
+            }
+
+            return -1;
         }
 
         /// <summary>
@@ -193,10 +350,11 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// The calendar for the year, the number of the month and the day of a section. The calendars 06 and 17 of a locale code are the Hijri calendar,
+        /// The calendar for the year, the number of the month and the day of a section. The calendar 06 of a locale code is the Hijri calendar, the calendar 17 is the Um Al Qura calendar,
         /// and so is B2, here <paramref name="hasHijriPrefix"/>, without a calendar in the locale code. The calendar 01 is that of Excel, also after B2.
         /// After B2, the library does not know what Excel shows for another calendar.
-        /// Excel shows real dates for the calendars 08 to 0C, 0E to 13 and 16. Of these, 09 to 0C are the usual calendar. The library has no other calendar for the rest.
+        /// The calendar 08 is the Hebrew calendar, 10 is the Saka calendar and 16 is the Persian calendar.
+        /// Excel shows real dates for the calendars 08 to 0C, 0E to 13 and 16. Of these, 09 to 0C are the usual calendar. The library has no other calendar for 0E, 0F and 11 to 13.
         /// </summary>
         public static DateCalendar GetDateCalendar(int lcid, bool hasHijriPrefix)
         {
@@ -208,8 +366,15 @@ namespace ExcelNumberFormat
                 case ExcelCalendarId:
                     return DateCalendar.Excel;
                 case HijriCalendarId:
-                case HijriTabularCalendarId:
                     return DateCalendar.Hijri;
+                case UmAlQuraCalendarId:
+                    return DateCalendar.UmAlQura;
+                case HebrewCalendarId when !hasHijriPrefix:
+                    return DateCalendar.Hebrew;
+                case SakaCalendarId when !hasHijriPrefix:
+                    return DateCalendar.Saka;
+                case PersianCalendar when !hasHijriPrefix:
+                    return DateCalendar.Persian;
             }
 
             if (hasHijriPrefix)
@@ -326,8 +491,8 @@ namespace ExcelNumberFormat
         private static string[] SplitMonths(string names)
         {
             var months = new string[MonthsPerYear + 1];
-            names.Split('|').CopyTo(months, 0);
             months[MonthsPerYear] = string.Empty;
+            names.Split('|').CopyTo(months, 0);
             return months;
         }
     }

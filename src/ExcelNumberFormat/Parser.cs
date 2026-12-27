@@ -266,6 +266,7 @@ namespace ExcelNumberFormat
             var lcid = 0;
             var yearCodesBeforeLocale = 0;
             var hasLocale = false;
+            var hasFirstYearName = false;
             var tagIndex = LocaleCode.NoTag;
             string token;
             string previous = null;
@@ -371,6 +372,7 @@ namespace ExcelNumberFormat
                         kind = HasValidLocale(expression) && HasValidPrivatePart(expression) ? BracketKinds.Locale : BracketKinds.None;
                         tokens.Add("\"" + parseCurrencySymbol + "\"");
                         lcid = ParseLcid(expression, out tagIndex);
+                        hasFirstYearName = HasFirstYearName(expression);
                         hasLocale = true;
                     }
                     else if (IsNumeralShape(expression))
@@ -514,6 +516,7 @@ namespace ExcelNumberFormat
                 Condition = condition,
                 Lcid = lcid,
                 TagIndex = tagIndex,
+                HasFirstYearName = hasFirstYearName,
                 Calendar = LocaleCode.GetDateCalendar(lcid, hasHijriPrefix),
                 HasNumeralShape = (bracketKinds & BracketKinds.NumeralShape) != 0
             };
@@ -523,7 +526,8 @@ namespace ExcelNumberFormat
                 ParseMilliseconds(tokens, out var dateParts);
                 section.Type = hasDurationParts ? SectionType.Duration : SectionType.Date;
                 section.GeneralTextDateDurationParts = dateParts;
-                section.DateTokens = DateToken.Create(dateParts, lcid, yearCodesBeforeLocale, out var dateContainsAmPm);
+                var prefixState = LocaleCode.GetHijriPrefixState(lcid, tagIndex, section.Calendar, hasHijriPrefix);
+                section.DateTokens = DateToken.Create(dateParts, lcid, yearCodesBeforeLocale, out var dateContainsAmPm, prefixState);
                 section.DateContainsAmPm = dateContainsAmPm;
                 return section;
             }
@@ -1268,6 +1272,22 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
+        /// Whether the language of [$symbol-locale], the text from its first dash up to the next comma, ends with the part x-gannen after another part. Excel takes it in any case and with any language.
+        /// </summary>
+        private static bool HasFirstYearName(string token)
+        {
+            const string FirstYearPart = "-x-gannen";
+            var dash = token.IndexOf('-');
+            if (dash < 0)
+                return false;
+
+            var comma = token.IndexOf(',', dash);
+            var end = comma < 0 ? token.Length : comma;
+            var start = end - FirstYearPart.Length;
+            return start > dash && string.Compare(token, start, FirstYearPart, 0, FirstYearPart.Length, StringComparison.OrdinalIgnoreCase) == 0;
+        }
+
+        /// <summary>
         /// The locale of [$symbol-locale] can be a language tag such as ja-JP, where a part of only "x" starts the private part, as in x-sysdate.
         /// Excel's rule, found by testing Excel 16: it rejects more than 8 characters after the first "x-", whatever they are. A comma ends the tag, and the text after it has no limit.
         /// </summary>
@@ -1300,6 +1320,7 @@ namespace ExcelNumberFormat
                 return 0;
 
             const int LanguageBits = 16;
+            const string PrivatePrefix = "x-";
             var locale = token.Substring(dash + 1);
             var comma = locale.IndexOf(',');
             var language = comma < 0 ? locale : locale.Substring(0, comma);
@@ -1309,7 +1330,13 @@ namespace ExcelNumberFormat
 
             tagIndex = LocaleCode.FindTag(language);
             if (comma < 0)
-                return tagIndex == LocaleCode.NoTag ? ParseLocaleId(locale) : LocaleCode.GetLcid(tagIndex);
+            {
+                if (tagIndex != LocaleCode.NoTag)
+                    return LocaleCode.GetLcid(tagIndex);
+
+                // A text that starts with the private part is a tag without a language and no locale id, so [$-x-409-409] selects no calendar
+                return locale.StartsWith(PrivatePrefix, StringComparison.OrdinalIgnoreCase) ? 0 : ParseLocaleId(locale);
+            }
 
             var languageId = tagIndex == LocaleCode.NoTag ? 0 : LocaleCode.GetLcid(tagIndex);
             return languageId | unchecked(ParseLocaleId(locale.Substring(comma + 1)) << LanguageBits);

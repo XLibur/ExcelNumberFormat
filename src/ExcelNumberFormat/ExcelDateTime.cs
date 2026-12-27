@@ -9,6 +9,8 @@ namespace ExcelNumberFormat
     /// </summary>
     internal class ExcelDateTime
     {
+        private static readonly PersianCalendar PersianCalendar = new PersianCalendar();
+
         /// <summary>
         /// The closest .NET DateTime to the specified excel date. 
         /// </summary>
@@ -98,8 +100,8 @@ namespace ExcelNumberFormat
         /// Whether a calendar has this date. Only the calendar of Excel has 29 February 1900. Excel shows ##### for it in the others.
         /// </summary>
         /// <param name="calendar">The calendar of the section.</param>
-        /// <param name="hasWeekdayName">Whether the section shows the name of a weekday.</param>
-        public bool HasDate(DateCalendar calendar, bool hasWeekdayName)
+        /// <param name="hasRealWeekdayName">Whether the section shows the real weekday after B2. Excel shows ##### for it from the Hijri year 9000 on.</param>
+        public bool HasDate(DateCalendar calendar, bool hasRealWeekdayName)
         {
             const int FirstPrefixYearWithoutWeekdayNames = 9000;
             switch (calendar)
@@ -109,10 +111,11 @@ namespace ExcelNumberFormat
                 case DateCalendar.Unknown:
                     return false;
                 case DateCalendar.Hijri:
+                case DateCalendar.UmAlQura:
                     return AdjustDaysPost <= 0 && HijriCalendar.TryGetDate(AdjustedDateTime, out _, out _, out _);
                 case DateCalendar.HijriPrefix:
                     return AdjustDaysPost <= 0 && HijriCalendar.TryGetDate(AdjustedDateTime, out var year, out _, out _)
-                        && !(hasWeekdayName && year >= FirstPrefixYearWithoutWeekdayNames);
+                        && !(hasRealWeekdayName && year >= FirstPrefixYearWithoutWeekdayNames);
                 default:
                     return AdjustDaysPost <= 0;
             }
@@ -125,6 +128,26 @@ namespace ExcelNumberFormat
         {
             if (calendar is DateCalendar.Hijri or DateCalendar.HijriPrefix && HijriCalendar.TryGetDate(AdjustedDateTime, out year, out month, out day))
                 return;
+
+            if (calendar == DateCalendar.UmAlQura && UmAlQuraCalendar.TryGetDate(AdjustedDateTime, out year, out month, out day))
+                return;
+
+            if (calendar == DateCalendar.Hebrew)
+            {
+                HebrewCalendar.GetDate(AdjustedDateTime, out year, out month, out day);
+                return;
+            }
+
+            if (calendar == DateCalendar.Saka && SakaCalendar.TryGetDate(AdjustedDateTime, out year, out month, out day))
+                return;
+
+            if (calendar == DateCalendar.Persian && AdjustedDateTime >= PersianCalendar.MinSupportedDateTime)
+            {
+                year = PersianCalendar.GetYear(AdjustedDateTime);
+                month = PersianCalendar.GetMonth(AdjustedDateTime);
+                day = PersianCalendar.GetDayOfMonth(AdjustedDateTime);
+                return;
+            }
 
             year = Year;
             month = Month;
