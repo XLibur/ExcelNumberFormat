@@ -403,5 +403,41 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // After an era, the y codes of the Japanese language show the year of the calendar with four digits, as "e" does, also in a calendar without eras. Recorded with Excel 16
+        [Test]
+        [Arguments(43600.0, "[$-ja,7]ggge yyyy", "2019 2019")]
+        [Arguments(43600.0, "[$-70411]ggge yyyy", "2019 2019")]
+        [Arguments(43600.0, "[$-ja,5]ggge yyyy", "2019 2019")]
+        [Arguments(43831.3, "[$-70411]gyyyy", "2020")]
+        [Arguments(43831.3, "[$-70411]ggyy", "2020")]
+        [Arguments(43831.3, "[$-70411]gggy", "2020")]
+        [Arguments(43831.3, "[$-50411]gyyyy", "2020")]
+        [Arguments(43831.3, "[$-70411]gbbbb", "2563")]
+        [Arguments(43831.3, "[$-70411]eyyyy", "20202563")]
+        [Arguments(43831.3, "[$-70409]gyyyy", "2563")]
+        [Arguments(43831.3, "ggg[$-70411]yyyy", "2020")]
+        [Arguments(43831.3, "ggg[$-70409]yyyy", "2563")]
+        [Arguments(43831.3, "yyyy\"|\"ggg[$-70411]\"|\"yyyy", "2020||2020")]
+        [Arguments(43831.3, "[$-10411]yyyy\"|\"yy\"|\"bbbb\"|\"e\"|\"g\"|\"yyyy\"|\"yy\"|\"bbbb\"|\"bb\"|\"e\"|\"d", "2020|20|2020|2020||2020|2020|2020|20|2020|1")]
+        [Arguments(43831.3, "[$-10011]yyyy\"|\"yy\"|\"bbbb\"|\"e\"|\"g\"|\"yyyy\"|\"yy\"|\"bbbb\"|\"bb\"|\"e\"|\"d", "2020|20|2020|2020||2020|2020|2020|20|2020|1")]
+        [Arguments(43831.3, "[$-20411]yyyy\"|\"yy\"|\"bbbb\"|\"e\"|\"g\"|\"yyyy\"|\"yy\"|\"bbbb\"|\"bb\"|\"e\"|\"d", "2020|20|2020|2020||2020|2020|2020|20|2020|1")]
+        [Arguments(43831.3, "[$-50011]yyyy\"|\"yy\"|\"bbbb\"|\"e\"|\"g\"|\"yyyy\"|\"yy\"|\"bbbb\"|\"bb\"|\"e\"|\"d", "4353|53|2020|2020||2020|2020|2020|20|2020|1")]
+        [Arguments(43831.3, "[$-60411]yyyy\"|\"yy\"|\"bbbb\"|\"e\"|\"g\"|\"yyyy\"|\"yy\"|\"bbbb\"|\"bb\"|\"e\"|\"d", "1441|41|1441|1441||1441|1441|1441|41|1441|6")]
+        [Arguments(43831.3, "[$-70011]yyyy\"|\"yy\"|\"bbbb\"|\"e\"|\"g\"|\"yyyy\"|\"yy\"|\"bbbb\"|\"bb\"|\"e\"|\"d", "2563|63|2563|2020||2020|2020|2563|63|2020|1")]
+        [Arguments(43831.3, "[$-80411]yyyy\"|\"yy\"|\"bbbb\"|\"e\"|\"g\"|\"yyyy\"|\"yy\"|\"bbbb\"|\"bb\"|\"e\"|\"d", "5780|80|5780|5780||5780|5780|5780|80|5780|4")]
+        [Arguments(43831.3, "[$-D0411]yyyy\"|\"yy\"|\"bbbb\"|\"e\"|\"g\"|\"yyyy\"|\"yy\"|\"bbbb\"|\"bb\"|\"e\"|\"d", "2020|20|2020|2020||2020|2020|2020|20|2020|1")]
+        [Arguments(43831.3, "[$-100411]yyyy\"|\"yy\"|\"bbbb\"|\"e\"|\"g\"|\"yyyy\"|\"yy\"|\"bbbb\"|\"bb\"|\"e\"|\"d", "1941|41|1941|1941||1941|1941|1941|41|1941|11")]
+        [Arguments(43831.3, "[$-140411]yyyy\"|\"yy\"|\"bbbb\"|\"e\"|\"g\"|\"yyyy\"|\"yy\"|\"bbbb\"|\"bb\"|\"e\"|\"d", "2020|20|2020|2020||2020|2020|2020|20|2020|1")]
+        [Arguments(43831.3, "[$-170411]yyyy\"|\"yy\"|\"bbbb\"|\"e\"|\"g\"|\"yyyy\"|\"yy\"|\"bbbb\"|\"bb\"|\"e\"|\"d", "1441|41|1441|1441||1441|1441|1441|41|1441|6")]
+        [Arguments(43831.3, "[$-870411]yyyy\"|\"yy\"|\"bbbb\"|\"e\"|\"g\"|\"yyyy\"|\"yy\"|\"bbbb\"|\"bb\"|\"e\"|\"d", "2563|63|2563|2020||2020|2020|2563|63|2020|1")]
+        [Arguments(43831.3, "[$-ja,87]yyyy\"|\"yy\"|\"bbbb\"|\"e\"|\"g\"|\"yyyy\"|\"yy\"|\"bbbb\"|\"bb\"|\"e\"|\"d", "2563|63|2563|2020||2020|2020|2563|63|2020|1")]
+        [Arguments(43831.3, "[$-D0409]yyyy\"|\"yy\"|\"bbbb\"|\"e\"|\"g\"|\"yyyy\"|\"yy\"|\"bbbb\"|\"bb\"|\"e\"|\"d", "2020|20|2020|2020||2020|20|2020|20|2020|1")]
+        [Arguments(43831.3, "[$-70409]yyyy\"|\"yy\"|\"bbbb\"|\"e\"|\"g\"|\"yyyy\"|\"yy\"|\"bbbb\"|\"bb\"|\"e\"|\"d", "2563|63|2563|2020||2563|63|2563|63|2020|1")]
+        [Arguments(43831.3, "[$-50412]yyyy\"|\"yy\"|\"bbbb\"|\"e\"|\"g\"|\"yyyy\"|\"yy\"|\"bbbb\"|\"bb\"|\"e\"|\"d", "4353|53|2020|2020||4353|53|2020|20|2020|1")]
+        public async Task YearAfterAnEraInACalendarWithoutEras(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
