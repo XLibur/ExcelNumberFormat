@@ -295,5 +295,29 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // The calendar 10 is the Saka calendar. Its year starts on 22 March, or on 21 March in a leap year, and is 78 years behind. It has real dates, and names of the months as the Persian calendar has
+        [Test]
+        [Arguments(0.0, "[$-100409]yyyy\"|\"m\"|\"d", "1821|10|11")]
+        [Arguments(59.0, "[$-100409]yyyy\"|\"m\"|\"d", "1821|12|9")]
+        [Arguments(60.0, "[$-100409]yyyy\"|\"m\"|\"d", "60")]
+        [Arguments(61.0, "[$-100409]yyyy\"|\"m\"|\"d", "1821|12|10")]
+        [Arguments(81.0, "[$-100409]yyyy\"|\"m\"|\"d", "1821|12|30")]
+        [Arguments(82.0, "[$-100409]yyyy\"|\"m\"|\"d", "1822|1|1")]
+        [Arguments(111.0, "[$-100409]yyyy\"|\"m\"|\"d", "1822|1|30")]
+        [Arguments(112.0, "[$-100409]yyyy\"|\"m\"|\"d", "1822|2|1")]
+        [Arguments(446.0, "[$-100409]yyyy\"|\"m\"|\"d", "1822|12|30")]
+        [Arguments(447.0, "[$-100409]yyyy\"|\"m\"|\"d", "1823|1|1")]
+        [Arguments(52707.0, "[$-100409]yyyy\"|\"m\"|\"d", "1966|1|31")]
+        [Arguments(2958465.0, "[$-100409]yyyy\"|\"m\"|\"d", "9921|10|10")]
+        [Arguments(43831.0, "[$-100409]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1941|10|11|Pausa|Pausa|P|Budhavara|Budh||||1941")]
+        [Arguments(43831.0, "[$-100401]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1941|10|11|पौसा|पौसा|प|बुधवार|बुधवार||||1941")]
+        [Arguments(43831.0, "[$-100000]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "1941|10|11|October|Oct|O|Wednesday|Wed||||1941")]
+        [Arguments(43921.0, "[$-100439]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "1|चैत्र|चैत्र|मंगलवार|मंगलवार|च")]
+        [Arguments(43981.0, "[$-100001]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "3|March|Mar|Saturday|Sat|M")]
+        public async Task Calendar10IsTheSakaCalendar(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
