@@ -384,5 +384,24 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(new System.DateTime(1, 1, 1, 13, 30, 0), format, "13:30");
         }
+
+        // The last "x-" of a locale code starts its private part. A locale with one is a tag and no locale id. Recorded with Excel 16
+        [Test]
+        [Arguments(43600.0, "[$-ja-JP-x-a-x-gannen]ggge", "令和元")]
+        [Arguments(43600.0, "[$-ja-x-gannen-x-gannen]ggge", "令和元")]
+        [Arguments(43600.0, "[$-ja-JP-x-gannen-x-foo]ggge", "令和1")]
+        [Arguments(43600.0, "[$-ja-JP-x-sysdate-x-gannen]ggge", "令和元")]
+        [Arguments(43600.0, "[$-411-x-a]ggge", "2019")]
+        [Arguments(43600.0, "[$-409-x-a]ggge", "2019")]
+        [Arguments(43600.0, "[$-foo-x-1]ggge", "2019")]
+        [Arguments(43600.0, "[$-411-x-foo-x-a]ggge", "2019")]
+        [Arguments(43600.0, "[$-40411-x-411]d mmmm ggge yyyy", "15 May 2019 2019")]
+        [Arguments(43600.0, "[$-7-x-30411]d mmmm ggge yyyy", "15 May 2019 2019")]
+        [Arguments(43600.0, "[$-409-x-409]d mmmm ggge yyyy", "15 May 2019 2019")]
+        [Arguments(43600.0, "[$-80409-x-foo]d mmmm ggge yyyy", "15 May 2019 2019")]
+        public async Task PrivatePartStartsAtTheLastX(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
