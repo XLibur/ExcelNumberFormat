@@ -138,13 +138,10 @@ namespace ExcelNumberFormat
                 return;
             }
 
-            if (calendar == DateCalendar.Saka)
-            {
-                SakaCalendar.GetDate(AdjustedDateTime, out year, out month, out day);
+            if (calendar == DateCalendar.Saka && SakaCalendar.TryGetDate(AdjustedDateTime, out year, out month, out day))
                 return;
-            }
 
-            if (calendar == DateCalendar.Persian)
+            if (calendar == DateCalendar.Persian && AdjustedDateTime >= PersianCalendar.MinSupportedDateTime)
             {
                 year = PersianCalendar.GetYear(AdjustedDateTime);
                 month = PersianCalendar.GetMonth(AdjustedDateTime);

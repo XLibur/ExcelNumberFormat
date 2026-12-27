@@ -21,15 +21,19 @@ namespace ExcelNumberFormat
         private const int LongMonths = 5;
 
         /// <summary>
-        /// Converts a date of the usual calendar.
+        /// Converts a date of the usual calendar. Returns false for a date before the Saka year 1.
         /// </summary>
-        public static void GetDate(DateTime date, out int year, out int month, out int day)
+        public static bool TryGetDate(DateTime date, out int year, out int month, out int day)
         {
+            year = month = day = 0;
             var startYear = date.Year;
-            var start = GetFirstDay(startYear);
-            if (date < start)
-                start = GetFirstDay(--startYear);
+            if (date < GetFirstDay(startYear))
+                startYear--;
 
+            if (startYear <= YearOffset)
+                return false;
+
+            var start = GetFirstDay(startYear);
             year = startYear - YearOffset;
             var dayOfYear = (date.Date - start).Days;
             var firstMonth = DateTime.IsLeapYear(startYear) ? DaysPerLongMonth : DaysPerShortMonth;
@@ -37,7 +41,7 @@ namespace ExcelNumberFormat
             {
                 month = 1;
                 day = dayOfYear + 1;
-                return;
+                return true;
             }
 
             dayOfYear -= firstMonth;
@@ -45,12 +49,13 @@ namespace ExcelNumberFormat
             {
                 month = 2 + dayOfYear / DaysPerLongMonth;
                 day = dayOfYear % DaysPerLongMonth + 1;
-                return;
+                return true;
             }
 
             dayOfYear -= LongMonths * DaysPerLongMonth;
             month = 2 + LongMonths + dayOfYear / DaysPerShortMonth;
             day = dayOfYear % DaysPerShortMonth + 1;
+            return true;
         }
 
         private static DateTime GetFirstDay(int year)

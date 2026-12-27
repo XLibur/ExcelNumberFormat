@@ -1242,15 +1242,19 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Whether the language of [$symbol-locale], the text up to its first comma, ends with the part x-gannen after another part. Excel takes it in any case and with any language.
+        /// Whether the language of [$symbol-locale], the text from its first dash up to the next comma, ends with the part x-gannen after another part. Excel takes it in any case and with any language.
         /// </summary>
         private static bool HasFirstYearName(string token)
         {
             const string FirstYearPart = "-x-gannen";
-            var comma = token.IndexOf(',');
+            var dash = token.IndexOf('-');
+            if (dash < 0)
+                return false;
+
+            var comma = token.IndexOf(',', dash);
             var end = comma < 0 ? token.Length : comma;
             var start = end - FirstYearPart.Length;
-            return start > token.IndexOf('-') && string.Compare(token, start, FirstYearPart, 0, FirstYearPart.Length, StringComparison.OrdinalIgnoreCase) == 0;
+            return start > dash && string.Compare(token, start, FirstYearPart, 0, FirstYearPart.Length, StringComparison.OrdinalIgnoreCase) == 0;
         }
 
         /// <summary>
