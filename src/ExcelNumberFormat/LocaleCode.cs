@@ -146,7 +146,7 @@ namespace ExcelNumberFormat
                 case KoreanNamesCalendar:
                     return IsKnownLanguage(language, tagIndex) ? Formats.GetOrAdd(KoreanNamesKey, CreateKoreanNames) : null;
                 case JapaneseCalendar:
-                    return GetDateTimeFormat(language is JapaneseLanguage or JapaneseNeutralLanguage ? JapaneseLanguage : EnglishLanguage);
+                    return GetDateTimeFormat(IsJapanese(lcid) ? JapaneseLanguage : EnglishLanguage);
                 case KoreanCalendar:
                     return GetDateTimeFormat(language is KoreanLanguage or KoreanNeutralLanguage ? KoreanLanguage : EnglishLanguage);
                 case ThaiCalendar:
@@ -330,7 +330,15 @@ namespace ExcelNumberFormat
         public static bool HasJapaneseEras(int lcid)
         {
             var calendar = GetCalendar(lcid);
-            return calendar == JapaneseCalendar || (calendar == 0 && (lcid & 0xFFFF) is JapaneseLanguage or JapaneseNeutralLanguage);
+            return calendar == JapaneseCalendar || (calendar == 0 && IsJapanese(lcid));
+        }
+
+        /// <summary>
+        /// Whether the language is Japanese, in any calendar.
+        /// </summary>
+        public static bool IsJapanese(int lcid)
+        {
+            return (lcid & 0xFFFF) is JapaneseLanguage or JapaneseNeutralLanguage;
         }
 
         /// <summary>
