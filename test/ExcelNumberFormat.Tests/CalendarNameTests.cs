@@ -435,6 +435,9 @@ namespace ExcelNumberFormat.Tests
         [Arguments(43831.3, "[$-D0409]yyyy\"|\"yy\"|\"bbbb\"|\"e\"|\"g\"|\"yyyy\"|\"yy\"|\"bbbb\"|\"bb\"|\"e\"|\"d", "2020|20|2020|2020||2020|20|2020|20|2020|1")]
         [Arguments(43831.3, "[$-70409]yyyy\"|\"yy\"|\"bbbb\"|\"e\"|\"g\"|\"yyyy\"|\"yy\"|\"bbbb\"|\"bb\"|\"e\"|\"d", "2563|63|2563|2020||2563|63|2563|63|2020|1")]
         [Arguments(43831.3, "[$-50412]yyyy\"|\"yy\"|\"bbbb\"|\"e\"|\"g\"|\"yyyy\"|\"yy\"|\"bbbb\"|\"bb\"|\"e\"|\"d", "4353|53|2020|2020||4353|53|2020|20|2020|1")]
+        [Arguments(43600.0, "B2[$-411]ggg yy", " 1440")]
+        [Arguments(43600.0, "B2[$-411]yy ggg yy", "40  1440")]
+        [Arguments(43600.0, "B2[$-409]ggg yy", " 40")]
         public async Task YearAfterAnEraInACalendarWithoutEras(double value, string format, string expected)
         {
             await Test(value, format, expected);
