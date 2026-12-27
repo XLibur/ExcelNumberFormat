@@ -1003,5 +1003,51 @@ namespace ExcelNumberFormat.Tests
         {
             await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
         }
+
+        /// <summary>
+        /// Excel takes some private parts only after a language tag that it knows, such as x-gannen, and others only without one, such as x-euro1. A locale id is no tag. The last "x-" starts the part. Recorded with Excel 16.
+        /// </summary>
+        [Test]
+        [Arguments("[$-x-gannen]ggge", false)]
+        [Arguments("[$-411-x-gannen]ggge", false)]
+        [Arguments("[$-409-x-Gannen]ggge", false)]
+        [Arguments("[$-zz-ZZ-x-gannen]ggge", false)]
+        [Arguments("[$-ja_JP-x-gannen]ggge", false)]
+        [Arguments("[$-x-y-x-gannen]ggge", false)]
+        [Arguments("[$-ja -x-gannen]ggge", false)]
+        [Arguments("[$-x-gannen,3]ggge", false)]
+        [Arguments("[$-411-x-gannen,3]ggge", false)]
+        [Arguments("[$-ja-JP-x-gannen-foo]ggge", false)]
+        [Arguments("[$-ja-JP-x-gannen]ggge", true)]
+        [Arguments("[$-en-US-x-gannen]ggge", true)]
+        [Arguments("[$-ko-KR-x-gannen]ggge", true)]
+        [Arguments("[$-x-gannenx]ggge", true)]
+        [Arguments("[$-x-genlower]ggge", false)]
+        [Arguments("[$-411-x-genupper]ggge", false)]
+        [Arguments("[$-zz-x-genlower]ggge", false)]
+        [Arguments("[$-x-nomlower]d mmmm ggge", false)]
+        [Arguments("[$-de-x-genlower]ggge", true)]
+        [Arguments("[$-x-nomupper]d mmmm ggge", true)]
+        [Arguments("[$-ja-JP-x-nomupper]d mmmm ggge", true)]
+        [Arguments("[$-x-euro1]d mmmm ggge", true)]
+        [Arguments("[$-411-x-euro2]d mmmm ggge", true)]
+        [Arguments("[$-ja-JP-x-euro1]d mmmm ggge", false)]
+        [Arguments("[$-ru-x-EUro2]d mmmm ggge", false)]
+        [Arguments("[$-x-euro3]d mmmm ggge", true)]
+        [Arguments("[$-ja-JP-x-euro3]d mmmm ggge", true)]
+        [Arguments("[$-x-a-x-b-x-abcdefghi]ggge", false)]
+        [Arguments("[$-x-abcdefghi-x-a]ggge", true)]
+        [Arguments("[$-x-gannen-x-a]ggge", true)]
+        [Arguments("[$-ja-JP-x-abcdefghi-x-foo]ggge", true)]
+        [Arguments("[$x-x-gannen]0", false)]
+        [Arguments("[$¥-x-gannen]ggge", false)]
+        [Arguments("[$-x-gannen]0", false)]
+        [Arguments("[$-411-x-gannen]\"x\"", false)]
+        [Arguments("[$€-de-x-euro2]0", false)]
+        [Arguments("[$€-x-euro2]0", true)]
+        public async Task PrivatePartThatNeedsALanguageOrNone(string format, bool isValid)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
     }
 }
