@@ -102,5 +102,37 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Only an upper case E starts an exponent, and it needs a number. Checked with Excel 16
+        [Test]
+        [Arguments("0e+0")]
+        [Arguments("0.0e+0")]
+        [Arguments("0e-0")]
+        [Arguments("#e+0")]
+        [Arguments("0e+")]
+        [Arguments("e+0")]
+        [Arguments("e+1")]
+        [Arguments("1e+")]
+        [Arguments(".e+")]
+        [Arguments("%e+")]
+        [Arguments("e+%")]
+        [Arguments("@e+")]
+        [Arguments("e+@")]
+        [Arguments("0;0;0;e+")]
+        [Arguments("B1e+0")]
+        [Arguments("E+")]
+        [Arguments("E-")]
+        [Arguments(",E+")]
+        [Arguments("E+.mmm")]
+        [Arguments("E+m")]
+        [Arguments("yyyyE+")]
+        [Arguments("GeneralE+")]
+        [Arguments("E-General")]
+        [Arguments("B2GeneralE-")]
+        [Arguments("[$€-407]E++General")]
+        public async Task RejectsAnExponentWhereExcelDoes(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
     }
 }

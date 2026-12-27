@@ -60,7 +60,7 @@ namespace ExcelNumberFormat.Tests
         [Test]
         public async Task TestEraYearBeforeSeparator()
         {
-            // "e-" and "e+" are exponents in a number, but an era year and a literal in a date
+            // "e-" and "e+" are an era year and a literal
             await Test(new DateTime(2021, 3, 4), "[$-411]e-m-d", "3-3-4");
             await Test(new DateTime(2021, 3, 4), "[$-411]e+m", "3+3");
             await Test(new DateTime(2021, 3, 4), "[$-411]e/m/d", "3/3/4");
@@ -112,6 +112,40 @@ namespace ExcelNumberFormat.Tests
         [Arguments(408.49, "[$-404]ggg", "")]
         [Arguments(408.49, "[$-411]g", "M")]
         public async Task EraIsEmptyOutsideJapan(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        /// <summary>
+        /// In "e+" and "e-" a lower case e is the year and the sign is a literal, also without another date code. Recorded with Excel 16.
+        /// </summary>
+        [Test]
+        [Arguments(45000.76, "e+", "2023+")]
+        [Arguments(45000.76, "e-", "2023-")]
+        [Arguments(45000.76, "e+m", "2023+3")]
+        [Arguments(45000.76, ",e+", ",2023+")]
+        [Arguments(45000.76, "e+\"a\"", "2023+a")]
+        [Arguments(45000.76, "xe+", "x2023+")]
+        [Arguments(45000.76, "_xe+", " 2023+")]
+        [Arguments(45000.76, "e+AM/PM", "2023+PM")]
+        [Arguments(45000.76, "AM/PMe+", "PM2023+")]
+        [Arguments(45000.76, "ee+", "2023+")]
+        [Arguments(45000.76, "aaae+", "Wed2023+")]
+        [Arguments(45000.76, "e+.0", "2023+.0")]
+        [Arguments(45000.76, "e+/", "2023+/")]
+        [Arguments(45000.76, "[h]e+m", "10800182023+14")]
+        [Arguments(45000.76, "e+[$-411]", "5+")]
+        [Arguments(45000.76, "B2e+", "1444+")]
+        [Arguments(45000.76, "[Red]e+", "2023+")]
+        [Arguments(45000.76, "[$€-407]e-", "€2023-")]
+        [Arguments(45000.76, ";;e+ ", "")]
+        [Arguments(45000.76, "[<5]e+", "45000.76")]
+        [Arguments(45000.76, "0;e+", "45001")]
+        [Arguments(45000.76, "e+[h]", "2023+588")]
+        [Arguments(43600.0, "[$€-407]e-,/General", "€2019-,/0.499999803")]
+        [Arguments(5.0, "e+;_x[<=-1.5]", "1900+")]
+        [Arguments(43600.0, "e+.mmm", "2019+.May")]
+        public async Task LowerCaseEIsTheYearBeforeASign(double value, string format, string expected)
         {
             await Test(value, format, expected);
         }
