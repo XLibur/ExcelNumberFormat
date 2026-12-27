@@ -20,6 +20,7 @@
 ### 🐛 Bug Fixes
 
 - **A language tag that ends with `x-gannen` shows the first year of a Japanese era as `元`.** Excel does so for a year code after the era as `gg` or `ggg`, so 43600 with `[$-ja-JP-x-gannen]ggge` was `令和1` and is now `令和元`. After `g`, or with no era before it, the year stays `1` ([XLibur/ExcelNumberFormat#110](https://github.com/XLibur/ExcelNumberFormat/issues/110)).
+- **A `y` code after a `g` code shows the year of the Japanese era.** Excel shows it with two digits where the section has the Japanese era, so 43600 with `[$-411]ggg yyyy` was `令和 2019` and is now `令和 01`. A `y` code before the era stays the usual year ([XLibur/ExcelNumberFormat#110](https://github.com/XLibur/ExcelNumberFormat/issues/110)).
 
 ## v1.3.0 - 2026-12-25
 

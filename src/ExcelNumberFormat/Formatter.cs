@@ -342,6 +342,9 @@ namespace ExcelNumberFormat
 
             // Excel shows the first year of an era as a name only after the era as "gg" or "ggg"
             var hasFirstYearName = false;
+
+            // After an era, "yyyy" and "yy" show the year of the era, as they do anywhere in the Japanese calendar
+            var hasJapaneseYears = LocaleCode.HasJapaneseYears(lcid);
             var result = StringBuilderCache.Acquire();
             foreach (var token in node.DateTokens)
             {
@@ -351,7 +354,7 @@ namespace ExcelNumberFormat
                 {
                     case DateTokenKind.Year:
                         var shownYear = year + token.YearOffset;
-                        if (LocaleCode.HasJapaneseYears(lcid) && JapaneseEra.TryGet(date.AdjustedDateTime, out var japaneseEra))
+                        if (hasJapaneseYears && JapaneseEra.TryGet(date.AdjustedDateTime, out var japaneseEra))
                             AppendEraYear(result, date.Year - japaneseEra.StartYear + 1, 2, hasFirstYearName);
                         else
                             AppendPadded(result, token.Digits == 2 ? shownYear % 100 : shownYear, token.Digits);
@@ -418,6 +421,7 @@ namespace ExcelNumberFormat
                             result.Append(token.Digits == 1 ? japaneseEra.Initial : token.Digits == 2 ? japaneseEra.ShortName : japaneseEra.Name);
 
                         hasFirstYearName |= node.HasFirstYearName && token.Digits > 1;
+                        hasJapaneseYears |= hasJapaneseEras;
                         break;
 
                     case DateTokenKind.EraYear:
