@@ -19,11 +19,12 @@ namespace ExcelNumberFormat
             return token.Length > 1 && token[0] == '.' && token[1] == '0';
         }
 
+        /// <summary>
+        /// The exponent of a number. Excel takes only an upper case E: the "e" of "e+" is the year, and the sign after it is a literal.
+        /// </summary>
         public static bool IsExponent(string token)
         {
-            return
-                (string.Compare(token, "e+", StringComparison.OrdinalIgnoreCase) == 0) ||
-                (string.Compare(token, "e-", StringComparison.OrdinalIgnoreCase) == 0);
+            return token is "E+" or "E-";
         }
 
         public static bool IsLiteral(string token)
@@ -163,8 +164,8 @@ namespace ExcelNumberFormat
                 case 'b':
                     return true;
                 case 'e':
-                    // Era year. "e+" and "e-" are exponents, and an upper case E is not a date code
-                    return token[0] == 'e' && !IsExponent(token);
+                    // Era year. An upper case E is not a date code
+                    return token[0] == 'e';
                 case 'g':
                     return !IsGeneral(token);
                 case 'a':

@@ -196,18 +196,8 @@ namespace ExcelNumberFormat
                 }
                 else if (Token.IsExponent(token))
                 {
-                    if (isDate)
-                    {
-                        // An era year and a sign as text
-                        Write(1);
-                        Write(CharacterSize);
-                        hasDateCode = true;
-                    }
-                    else
-                    {
-                        Write(3, 5);
-                        number.AddExponent();
-                    }
+                    Write(3, 5);
+                    number.AddExponent();
                 }
                 else if (token == "$" || token == "@" || Token.IsGeneral(token) || token == CalendarPrefix)
                 {

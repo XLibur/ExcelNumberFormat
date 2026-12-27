@@ -499,10 +499,10 @@ namespace ExcelNumberFormat
 
             if (
                 (hasTextPart && (hasNumberPart || hasPercent)) ||
-                (hasGeneralPart && !hasDateParts && hasNumberPart) ||
+                (hasGeneralPart && !hasDateParts && (hasNumberPart || tokens.Exists(Token.IsExponent))) ||
                 (hasDateParts && !DateSection.IsValid(tokens, hasCalendarPrefix)))
             {
-                // Excel accepts General% and AM/PM%, but no other % or digit next to these parts
+                // Excel accepts General% and AM/PM%, but no other %, digit or exponent next to these parts
                 syntaxError = true;
                 return null;
             }
@@ -618,16 +618,8 @@ namespace ExcelNumberFormat
                 if (!isNumberAllowed && token == "0")
                     continue;
 
-                // In a date e+ is a year and a literal
-                var isYearAndLiteral = hasDateParts && Token.IsExponent(token);
-                if (isYearAndLiteral)
-                {
-                    count++;
-                    isAfterLiteral = false;
-                }
-
                 var isNumber = isNumberAllowed && (Token.IsNumberPart(token) || (token == "," && isAfterNumber));
-                var isLiteral = !isNumber && token != "%" && (isYearAndLiteral || Token.IsLiteral(token));
+                var isLiteral = !isNumber && token != "%" && Token.IsLiteral(token);
                 if (!(isNumber && isAfterNumber) && !(isLiteral && isAfterLiteral))
                     count++;
 
@@ -926,8 +918,8 @@ namespace ExcelNumberFormat
 
                 // Symbols
                 reader.ReadOneOf(SymbolCharacters) ||
-                reader.ReadString("e+", true) ||
-                reader.ReadString("e-", true) ||
+                reader.ReadString("E+") ||
+                reader.ReadString("E-") ||
                 reader.ReadString("General", true) ||
 
                 // Date

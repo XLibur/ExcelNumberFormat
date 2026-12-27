@@ -96,15 +96,7 @@ namespace ExcelNumberFormat
             containsAmPm = ContainsAmPm(tokens);
             var isMinute = FindMinutes(tokens);
 
-            // An "e-" or "e+" token turns into two date tokens
-            var size = tokens.Count;
-            for (var i = 0; i < tokens.Count; i++)
-            {
-                if (tokens[i] == "e-" || tokens[i] == "e+")
-                    size++;
-            }
-
-            var result = new DateToken[size];
+            var result = new DateToken[tokens.Count];
             var count = 0;
             var yearCodes = 0;
             DateTokenKind? largestTimeUnit = null;
@@ -155,10 +147,7 @@ namespace ExcelNumberFormat
                         continue;
 
                     case 'e' when token[0] == 'e':
-                        // The tokenizer reads "e-" and "e+" as exponents, but in a date they are an era year and a literal
-                        result[count++] = (new DateToken(DateTokenKind.EraYear, token.Length == 1 || Token.IsExponent(token) ? 1 : 2));
-                        if (Token.IsExponent(token))
-                            result[count++] = (new DateToken(DateTokenKind.Literal, text: token.Substring(1)));
+                        result[count++] = (new DateToken(DateTokenKind.EraYear, token.Length == 1 ? 1 : 2));
                         continue;
                 }
 
