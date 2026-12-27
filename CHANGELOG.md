@@ -17,6 +17,10 @@
 
 - **`TryFormat` tells an error from formatted text.** Excel shows `#VALUE!` or `#####` for an invalid format, such as `[h] AM/PM`, and for a value the format cannot show. `Format()` gives the plain value then, so its result looked like formatted text. `TryFormat()` returns false in these cases and gives the plain value in `result`. It has the same overloads as `Format()`.
 
+### 🐛 Bug Fixes
+
+- **After an elapsed time, an `m` before a second is the month.** Excel shows the minute only for the first `m` after an hour then. The library did this after `[m]` only, so 45000.76 with `[h]"|"m"|"m"|"s` was `1080018|14|14|24` and is now `1080018|14|3|24` ([XLibur/ExcelNumberFormat#112](https://github.com/XLibur/ExcelNumberFormat/issues/112)).
+
 ## v1.3.0 - 2026-12-25
 
 ### 🐛 Bug Fixes
