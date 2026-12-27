@@ -20,6 +20,9 @@
         /// <summary>The Persian calendar, as .NET counts it. It has real dates.</summary>
         Persian,
 
+        /// <summary>The Saka calendar, see <see cref="SakaCalendar"/>. It has real dates.</summary>
+        Saka,
+
         /// <summary>The Hijri calendar of the B2 prefix without a calendar in a locale code. Excel shows no real weekday in it from the year 9000 on.</summary>
         HijriPrefix,
 

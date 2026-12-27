@@ -42,6 +42,7 @@ namespace ExcelNumberFormat
         private const int FrenchCalendar = 9;
         private const int ArabicCalendar = 0x0A;
         private const int EnglishCalendar = 0x0D;
+        private const int SakaCalendarId = 0x10;
         private const int LastRealDateCalendar = 0x13;
         private const int KoreanNamesCalendar = 0x14;
         private const int PersianCalendar = 0x16;
@@ -146,6 +147,7 @@ namespace ExcelNumberFormat
                     return GetDateTimeFormat(ThaiLanguage);
                 case HijriCalendarId:
                 case UmAlQuraCalendarId:
+                case SakaCalendarId:
                 case PersianCalendar:
                     return GetCalendarNames(GetCalendar(lcid), language, tagIndex);
                 default:
@@ -307,8 +309,8 @@ namespace ExcelNumberFormat
         /// The calendar for the year, the number of the month and the day of a section. The calendar 06 of a locale code is the Hijri calendar, the calendar 17 is the Um Al Qura calendar,
         /// and so is B2, here <paramref name="hasHijriPrefix"/>, without a calendar in the locale code. The calendar 01 is that of Excel, also after B2.
         /// After B2, the library does not know what Excel shows for another calendar.
-        /// The calendar 16 is the Persian calendar.
-        /// Excel shows real dates for the calendars 08 to 0C, 0E to 13 and 16. Of these, 09 to 0C are the usual calendar. The library has no other calendar for 08 and 0E to 13.
+        /// The calendar 10 is the Saka calendar and 16 is the Persian calendar.
+        /// Excel shows real dates for the calendars 08 to 0C, 0E to 13 and 16. Of these, 09 to 0C are the usual calendar. The library has no other calendar for 08, 0E, 0F and 11 to 13.
         /// </summary>
         public static DateCalendar GetDateCalendar(int lcid, bool hasHijriPrefix)
         {
@@ -323,6 +325,8 @@ namespace ExcelNumberFormat
                     return DateCalendar.Hijri;
                 case UmAlQuraCalendarId:
                     return DateCalendar.UmAlQura;
+                case SakaCalendarId when !hasHijriPrefix:
+                    return DateCalendar.Saka;
                 case PersianCalendar when !hasHijriPrefix:
                     return DateCalendar.Persian;
             }
