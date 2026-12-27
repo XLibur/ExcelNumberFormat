@@ -319,5 +319,37 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // The calendar 08 is the Hebrew calendar. A leap year has 13 months, and the names after the month 6 move up in a common year. Five m codes show the whole name of a Hebrew month. Without a language that Excel knows the names are those of the culture for the number of the month, and the month 13 has none
+        [Test]
+        [Arguments(0.0, "[$-080409]yyyy\"|\"m\"|\"d", "5660|5|1")]
+        [Arguments(59.0, "[$-080409]yyyy\"|\"m\"|\"d", "5660|6|29")]
+        [Arguments(60.0, "[$-080409]yyyy\"|\"m\"|\"d", "60")]
+        [Arguments(61.0, "[$-080409]yyyy\"|\"m\"|\"d", "5660|6|30")]
+        [Arguments(62.0, "[$-080409]yyyy\"|\"m\"|\"d", "5660|7|1")]
+        [Arguments(267.0, "[$-080409]yyyy\"|\"m\"|\"d", "5660|13|29")]
+        [Arguments(268.0, "[$-080409]yyyy\"|\"m\"|\"d", "5661|1|1")]
+        [Arguments(622.0, "[$-080409]yyyy\"|\"m\"|\"d", "5661|12|29")]
+        [Arguments(623.0, "[$-080409]yyyy\"|\"m\"|\"d", "5662|1|1")]
+        [Arguments(123705.0, "[$-080409]yyyy\"|\"m\"|\"d", "5998|12|29")]
+        [Arguments(43831.0, "[$-080409]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "5780|4|4|Tevet|Tevet|Tevet|Yom Revi'i|Yom Revi'i||||5780")]
+        [Arguments(43831.0, "[$-080401]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "5780|4|4|טבת|טבת|טבת|יום רביעי|ד||||5780")]
+        [Arguments(43831.0, "[$-080000]yyyy\"|\"m\"|\"d\"|\"mmmm\"|\"mmm\"|\"mmmmm\"|\"dddd\"|\"ddd\"|\"g\"|\"gg\"|\"ggg\"|\"e", "5780|4|4|April|Apr|A|Wednesday|Wed||||5780")]
+        [Arguments(44610.0, "[$-080409]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "6|AdarI|AdarI|Yom Shishi|Yom Shishi|AdarI")]
+        [Arguments(44640.0, "[$-080409]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "7|AdarII|AdarII|Yom Rishon|Yom Rishon|AdarII")]
+        [Arguments(44820.0, "[$-080409]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "13|Elul|Elul|Yom Shishi|Yom Shishi|Elul")]
+        [Arguments(44640.0, "[$-08040D]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "7|אדר ב|אדר ב|יום ראשון|א|אדר ב")]
+        [Arguments(44820.0, "[$-080000]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "13|||Friday|Fri|\0")]
+        [Arguments(43891.0, "[$-080409]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "6|Adar|Adar|Yom Rishon|Yom Rishon|Adar")]
+        [Arguments(43921.0, "[$-080409]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "7|Nisan|Nisan|Yom Shlishi|Yom Shlishi|Nisan")]
+        [Arguments(44071.0, "[$-080409]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "12|Elul|Elul|Yom Shishi|Yom Shishi|Elul")]
+        [Arguments(43891.0, "[$-08040D]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "6|אדר|אדר|יום ראשון|א|אדר")]
+        [Arguments(43921.0, "[$-080000]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "7|July|Jul|Tuesday|Tue|J")]
+        [Arguments(43921.0, "[$-085C0A]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "7|AdarII|AdarII|Yom Shlishi|Yom Shlishi|AdarII")]
+        [Arguments(44610.0, "[$-085C0A]m\"|\"mmmm\"|\"mmm\"|\"dddd\"|\"ddd\"|\"mmmmm", "6|Adar|Adar|Yom Shishi|Yom Shishi|Adar")]
+        public async Task Calendar08IsTheHebrewCalendar(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
