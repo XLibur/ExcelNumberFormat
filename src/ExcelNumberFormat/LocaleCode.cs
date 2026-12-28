@@ -244,6 +244,22 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
+        /// The Thai names of months and weekdays.
+        /// </summary>
+        public static DateTimeFormatInfo GetThaiNames()
+        {
+            return GetDateTimeFormat(ThaiLanguage);
+        }
+
+        /// <summary>
+        /// Whether a locale code selects a language that Excel knows, or a calendar with names of its own.
+        /// </summary>
+        public static bool HasDateNames(int lcid, int tagIndex)
+        {
+            return IsKnownLanguage(lcid & 0xFFFF, tagIndex) || GetDateNames(lcid, tagIndex, false, false) != null;
+        }
+
+        /// <summary>
         /// The state that the names of a section after B2 start in, see <see cref="DateToken.SetPrefixNames"/>. The names of B2 apply in the Hijri calendar only.
         /// </summary>
         public static HijriPrefixState GetHijriPrefixState(int lcid, int tagIndex, DateCalendar calendar, bool hasHijriPrefix)

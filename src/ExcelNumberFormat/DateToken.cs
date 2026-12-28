@@ -15,6 +15,15 @@ namespace ExcelNumberFormat
         Second,
         Era,
         EraYear,
+
+        /// <summary>The day in Thai digits, see <see cref="MisreadCode"/>.</summary>
+        ThaiDay,
+
+        /// <summary>The number of the month in Thai digits, see <see cref="MisreadCode"/>.</summary>
+        ThaiMonth,
+
+        /// <summary>The short Thai name of the weekday, see <see cref="MisreadCode"/>.</summary>
+        ThaiWeekday,
         AmPm,
         AmPmShort,
         SubSecond,
@@ -90,8 +99,9 @@ namespace ExcelNumberFormat
         /// Excel's rule, found by testing Excel 16: the calendar of the locale code <paramref name="lcid"/> changes the year of the year codes after the code.
         /// The first <paramref name="yearCodesBeforeLocale"/> year codes come before it, or all of them without a locale code. There "y" is the usual year and "b" the Thai year.
         /// After B2, <paramref name="prefixState"/> is the state that the names of the section start in.
+        /// The locale code comes before the elapsed time of the section if <paramref name="hasLocaleBeforeElapsed"/> is set.
         /// </summary>
-        public static DateToken[] Create(List<string> tokens, int lcid, int yearCodesBeforeLocale, out bool containsAmPm, HijriPrefixState prefixState = HijriPrefixState.None)
+        public static DateToken[] Create(List<string> tokens, int lcid, int yearCodesBeforeLocale, out bool containsAmPm, HijriPrefixState prefixState = HijriPrefixState.None, int tagIndex = LocaleCode.NoTag, bool hasLocaleBeforeElapsed = false)
         {
             containsAmPm = ContainsAmPm(tokens);
             var isMinute = FindMinutes(tokens);
@@ -144,6 +154,17 @@ namespace ExcelNumberFormat
                         var elapsedKind = GetTimeKind(token[1]);
                         result[count++] = (new DateToken(elapsedKind, token.Length - 2));
                         largestTimeUnit = elapsedKind;
+                        if (elapsedKind == DateTokenKind.Hour && i + 1 < tokens.Count && HasAmPmBefore(tokens, i) && !tokens.Exists(IsHour) &&
+                            MisreadCode.TryCreate(tokens[i + 1], lcid, tagIndex, hasLocaleBeforeElapsed, prefixState != HijriPrefixState.None, out var misread))
+                        {
+                            i++;
+                            if (IsYearCode(tokens[i]))
+                                yearCodes++;
+
+                            if (misread != null)
+                                result[count++] = misread.Value;
+                        }
+
                         continue;
 
                     case 'e' when token[0] == 'e':
@@ -191,7 +212,7 @@ namespace ExcelNumberFormat
                 }
             }
 
-            // Runs of commas collapse into one token, so the array can be shorter than the list of tokens
+            // Runs of commas collapse into one token, and a misread code can show nothing, so the array can be shorter than the list of tokens
             if (count < result.Length)
                 Array.Resize(ref result, count);
 
@@ -349,16 +370,18 @@ namespace ExcelNumberFormat
 
         private static bool ContainsAmPm(List<string> tokens)
         {
-            foreach (var token in tokens)
-            {
-                if (string.Equals(token, "am/pm", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(token, "a/p", StringComparison.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-            }
+            return HasAmPmBefore(tokens, tokens.Count);
+        }
 
-            return false;
+        private static bool HasAmPmBefore(List<string> tokens, int position)
+        {
+            var index = tokens.FindIndex(Token.IsAmPm);
+            return index >= 0 && index < position;
+        }
+
+        private static bool IsHour(string token)
+        {
+            return token.Length > 0 && char.ToLowerInvariant(token[0]) == 'h';
         }
     }
 }
