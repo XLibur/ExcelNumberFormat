@@ -138,6 +138,12 @@ namespace ExcelNumberFormat
                 return;
             }
 
+            if (calendar is DateCalendar.JapaneseLunar or DateCalendar.ChineseLunar)
+            {
+                LunarCalendar.GetDate(AdjustedDateTime, calendar == DateCalendar.ChineseLunar, out year, out month, out day);
+                return;
+            }
+
             if (calendar == DateCalendar.Saka && SakaCalendar.TryGetDate(AdjustedDateTime, out year, out month, out day))
                 return;
 

@@ -389,6 +389,10 @@ namespace ExcelNumberFormat
                         {
                             result.Append(LocaleCode.GetHijriPrefixNames().GetDayName(date.AdjustedDateTime.DayOfWeek));
                         }
+                        else if (token.Digits >= 3 && HasHebrewNames(node) && !HebrewCalendar.HasMonthNames(year, LocaleCode.IsHebrew(lcid)))
+                        {
+                            throw new FormatException("A month without a name");
+                        }
                         else if (token.Digits == 3)
                         {
                             result.Append(GetDateNames(node, token, culture, year).AbbreviatedMonthNames[month - 1]);
@@ -527,7 +531,7 @@ namespace ExcelNumberFormat
                 return LocaleCode.GetHijriPrefixNames();
 
             var isCommonYear = node.Calendar == DateCalendar.Hebrew && !HebrewCalendar.IsLeapYear(year);
-            return LocaleCode.GetDateNames(node.Lcid, node.TagIndex, node.Calendar == DateCalendar.HijriPrefix, isCommonYear) ?? culture.DateTimeFormat;
+            return LocaleCode.GetDateNames(node, isCommonYear) ?? culture.DateTimeFormat;
         }
 
         /// <summary>
@@ -544,7 +548,7 @@ namespace ExcelNumberFormat
         /// </summary>
         private static bool HasHebrewNames(Section node)
         {
-            return node.Calendar == DateCalendar.Hebrew && LocaleCode.GetDateNames(node.Lcid, node.TagIndex, false, false) != null;
+            return node.Calendar == DateCalendar.Hebrew && LocaleCode.GetDateNames(node, false) != null;
         }
 
         /// <summary>

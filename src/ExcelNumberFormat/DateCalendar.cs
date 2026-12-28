@@ -26,6 +26,12 @@
         /// <summary>The Saka calendar, see <see cref="SakaCalendar"/>. It has real dates.</summary>
         Saka,
 
+        /// <summary>The lunar calendar of the calendars 0E, 12 and 13, see <see cref="LunarCalendar"/>. It has real dates.</summary>
+        JapaneseLunar,
+
+        /// <summary>The lunar calendar of the calendars 0F and 11, see <see cref="LunarCalendar"/>. It has real dates.</summary>
+        ChineseLunar,
+
         /// <summary>The Hijri calendar of the B2 prefix without a calendar in a locale code. Excel shows no real weekday in it from the year 9000 on.</summary>
         HijriPrefix,
 
