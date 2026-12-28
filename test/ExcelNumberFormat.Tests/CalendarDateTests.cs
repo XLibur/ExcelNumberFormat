@@ -383,5 +383,19 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // One day of some lunar years has a month 14, and Excel shows the name of the month 13 for it
+        [Test]
+        [Arguments(1876.0, "[$-0E0409]yyyy/m/d mmm", "1904/14/1 十二月")]
+        [Arguments(1876.0, "[$-0F0409]mmmm", "十二月")]
+        [Arguments(1876.0, "[$-110409]mmmmm", "十")]
+        [Arguments(1876.0, "[$-120000]mmm", "")]
+        [Arguments(1876.0, "[$-130409]mmmm", "December")]
+        [Arguments(12095.0, "B2[$-140409]mmmm", "정월")]
+        [Arguments(17940.0, "B2[$-0E0000]mmm", "十二月")]
+        public async Task LunarCalendarsHaveMonth14(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
