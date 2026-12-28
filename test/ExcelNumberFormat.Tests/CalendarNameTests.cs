@@ -534,5 +534,52 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // The ids and tags that Excel knows also have the names of a language in the calendars. An id such as 00AA is no language, though the tag aa is one. Recorded with Excel 16
+        [Test]
+        [Arguments(45700.5, "[$-6007F]mmmm mmm d dddd ddd", "Sha'ban Sha'ban 14 AlArbia'a AlArbia'a")]
+        [Arguments(45700.5, "[$-60471]mmmm mmm d dddd ddd", "Sha'ban Sha'ban 14 AlArbia'a AlArbia'a")]
+        [Arguments(45700.5, "[$-61400]mmmm mmm d dddd ddd", "Sha'ban Sha'ban 14 AlArbia'a AlArbia'a")]
+        [Arguments(45700.5, "[$-64C09]mmmm mmm d dddd ddd", "Syaaban Syb 14 Wednesday Wed")]
+        [Arguments(45700.5, "[$-6F409]mmmm mmm d dddd ddd", "Sha'ban Sha'ban 14 AlArbia'a AlArbia'a")]
+        [Arguments(45700.5, "[$-6F866]mmmm mmm d dddd ddd", "Sha'ban Sha'ban 14 AlArbia'a AlArbia'a")]
+        [Arguments(45700.5, "[$-6F48C]mmmm mmm d dddd ddd", "شعبان شعبان 14 چهار شنبه چهار شنبه")]
+        [Arguments(45700.5, "[$-6F892]mmmm mmm d dddd ddd", "شەعبان شەعبان 14 چوارشەممە چوارشەممە")]
+        [Arguments(45700.5, "[$-80471]mmmm mmm d dddd ddd", "Shvat Shvat 14 Yom Revi'i Yom Revi'i")]
+        [Arguments(45700.5, "[$-84C09]mmmm mmm d dddd ddd", "Shvat Shvat 14 Yom Revi'i Yom Revi'i")]
+        [Arguments(45700.5, "[$-100471]mmmm mmm d dddd ddd", "Magha Magha 23 Budhavara Budh")]
+        [Arguments(45700.5, "[$-104C09]mmmm mmm d dddd ddd", "Magha Magha 23 Budhavara Budh")]
+        [Arguments(45700.5, "[$-160471]mmmm mmm d dddd ddd", "بهمن بهمن 24 چهارشنبه چهارشنبه")]
+        [Arguments(45700.5, "[$-164C09]mmmm mmm d dddd ddd", "Bahmān Bahmān 24 Chahārshanbeh Chahārshanbeh")]
+        [Arguments(45700.5, "[$-16F48C]mmmm mmm d dddd ddd", "دلو دلو 24 چهار شنبه چهار شنبه")]
+        [Arguments(45700.5, "[$-170471]mmmm mmm d dddd ddd", "Sha'ban Sha'ban 13 AlArbia'a AlArbia'a")]
+        [Arguments(45700.5, "[$-17F892]mmmm mmm d dddd ddd", "شعبان شعبان 13 چهار شنبه چهار شنبه")]
+        [Arguments(45700.5, "[$-140471]mmmm mmm d dddd ddd", "이월 이월 12 수요일 수")]
+        [Arguments(45700.5, "[$-0471]mmmm mmm d dddd ddd h AM/PM", "February Feb 12 Wednesday Wed 12 PM")]
+        [Arguments(45700.5, "[$-4C09]mmmm mmm d dddd ddd h AM/PM", "February Feb 12 Wednesday Wed 12 PM")]
+        [Arguments(45700.5, "[$-F46B]mmmm mmm d dddd ddd h AM/PM", "Hatun puquy Hat 12 quyllurchaw quy 12 p.m.")]
+        [Arguments(45700.5, "[$-F48C]mmmm mmm d dddd ddd h AM/PM", "فبروری دلو 12 چهار شنبه چهار شنبه 12 ب.ظ.")]
+        [Arguments(45700.5, "[$-F492]mmmm mmm d dddd ddd h AM/PM", "شوبات شوبات 12 چوارشەممە چوارشەممە 12 د.ن")]
+        [Arguments(45700.5, "[$-F501]mmmm mmm d dddd ddd h AM/PM", "[₣ĕьяμªґý !!!] ₣эБ 12 [Шěđлеśđαỳ !!!] Ẅëď 12 P̰̃M]")]
+        [Arguments(45700.5, "[$-F5FE]mmmm mmm d dddd ddd h AM/PM", "2月 2 12 水曜日 水 12 午後")]
+        [Arguments(45366.5, "[$-00AA]mmmm mmm dddd ddd AM/PM", "March Mar Friday Fri PM")]
+        [Arguments(45366.5, "[$-00CA]mmmm mmm dddd ddd AM/PM", "March Mar Friday Fri PM")]
+        [Arguments(45366.5, "[$-00DE]mmmm mmm dddd ddd AM/PM", "March Mar Friday Fri PM")]
+        [Arguments(45366.5, "[$-400AA]mmmm mmm dddd ddd", "March Mar Friday Fri")]
+        [Arguments(45366.5, "[$-400DE]mmmm mmm dddd ddd", "March Mar Friday Fri")]
+        [Arguments(45700.5, "[$-bg,6]mmmm mmm yyyy d dddd ddd", "Sha'ban Sha'ban 1446 14 AlArbia'a AlArbia'a")]
+        [Arguments(45700.5, "[$-bg,8]mmmm mmm yyyy d dddd ddd", "Shvat Shvat 5785 14 Yom Revi'i Yom Revi'i")]
+        [Arguments(45700.5, "[$-bg,10]mmmm mmm yyyy d dddd ddd", "Magha Magha 1946 23 Budhavara Budh")]
+        [Arguments(45700.5, "[$-bg,16]mmmm mmm yyyy d dddd ddd", "بهمن بهمن 1403 24 چهارشنبه چهارشنبه")]
+        [Arguments(45700.5, "[$-bg,17]mmmm mmm yyyy d dddd ddd", "Sha'ban Sha'ban 1446 13 AlArbia'a AlArbia'a")]
+        [Arguments(45700.5, "[$-bg-BG,6]mmmm mmm yyyy d dddd ddd", "Sha'ban Sha'ban 1446 14 AlArbia'a AlArbia'a")]
+        [Arguments(45700.5, "[$-ar,8]mmmm mmm yyyy d dddd ddd", "שבט שבט 5785 14 יום\u00A0רביעי ד")]
+        [Arguments(45700.5, "[$-ar-SA,10]mmmm mmm yyyy d dddd ddd", "माघ माघ 1946 23 बुधवार बुधवार")]
+        [Arguments(45700.5, "[$-ar,16]mmmm mmm yyyy d dddd ddd", "بهمن بهمن 1403 24 چهارشنبه چهارشنبه")]
+        [Arguments(45700.5, "[$-ar,6]mmmm mmm yyyy d dddd ddd", "شعبان شعبان 1446 14 الأربعاء الأربعاء")]
+        public async Task CalendarNamesOfRareLocales(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
