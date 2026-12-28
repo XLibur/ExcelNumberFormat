@@ -24,7 +24,15 @@ namespace ExcelNumberFormat
         /// </summary>
         public static bool IsExponent(string token)
         {
-            return token is "E+" or "E-";
+            return token.Length == 2 && token[1] is '+' or '-' && (token[0] == 'E' || NonAsciiCodes.GetSymbol(token[0]) == 'E');
+        }
+
+        /// <summary>
+        /// A % that scales the number. Excel prints another character that it takes for a % as it is.
+        /// </summary>
+        public static bool IsPercent(string token)
+        {
+            return token.Length == 1 && (token[0] == '%' || NonAsciiCodes.GetSymbol(token[0]) == '%');
         }
 
         public static bool IsLiteral(string token)
@@ -50,7 +58,6 @@ namespace ExcelNumberFormat
                 case ',':
                 case '!':
                 case '&':
-                case '%':
                 case '+':
                 case '-':
                 case '$':
@@ -72,7 +79,7 @@ namespace ExcelNumberFormat
                 case ' ':
                     return true;
                 default:
-                    return IsBareLiteral(token) || IsNonAsciiLiteral(token[0]);
+                    return IsPercent(token) || IsBareLiteral(token) || IsNonAsciiLiteral(token[0]);
             }
         }
 

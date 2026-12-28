@@ -203,7 +203,7 @@ namespace ExcelNumberFormat
                     commas += decimalPoint - 1 - beforePoint;
             }
 
-            var power = 2 * tokens.FindAll(token => token == "%").Count - 3 * commas;
+            var power = 2 * Parser.GetPercentCount(tokens) - 3 * commas;
             return Math.Pow(10, power & 0xFF);
         }
 
