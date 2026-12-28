@@ -59,7 +59,7 @@ namespace ExcelNumberFormat
         /// Prints the tokens, and returns where the text ends that belongs to the fraction, so that a hidden fraction hides it too: up to the last 0 or # before the first ?,
         /// or up to the denominator digits printed before a decimal point. It is the start of the text if there is neither.
         /// </summary>
-        public int Format(List<string> tokens, StringBuilder result)
+        public int Format(List<string> tokens, NumeralSystem numerals, StringBuilder result)
         {
             var fractionEnd = result.Length;
             var firstQuestionMark = tokens.IndexOf("?");
@@ -74,6 +74,7 @@ namespace ExcelNumberFormat
                 if (token == ",")
                     continue;
 
+                var tokenStart = result.Length;
                 var startsRun = token != previous;
                 previous = token;
 
@@ -93,6 +94,7 @@ namespace ExcelNumberFormat
                         FormatZero(token, startsRun, result);
                     }
 
+                    numerals?.ReplaceDigits(result, tokenStart);
                     if (i < hiddenTokens)
                         fractionEnd = result.Length;
                     continue;
@@ -113,7 +115,10 @@ namespace ExcelNumberFormat
                     }
 
                     if (result.Length > start)
+                    {
+                        numerals?.ReplaceDigits(result, start);
                         fractionEnd = result.Length;
+                    }
                 }
 
                 decimals?.EndRun();

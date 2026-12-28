@@ -1409,7 +1409,7 @@ namespace ExcelNumberFormat
         };
 
         /// <summary>
-        /// A row for each tag of <see cref="Tags"/>: its locale id, or 0 if it has none, and the index of its names in each of the arrays below, in the order of the arrays.
+        /// A row for each tag of <see cref="Tags"/>: its locale id, or for a Chinese or Korean tag without one the id whose numerals Excel shows, or else 0, and the index of its names in each of the arrays below, in the order of the arrays.
         /// </summary>
         public static readonly ushort[] TagRows =
         {
@@ -1698,7 +1698,7 @@ namespace ExcelNumberFormat
             0x0053, 75, 79, 79, 79, 37,
             0x004B, 67, 71, 71, 71, 32,
             0x0012, 14, 15, 15, 15, 10,
-            0x0000, 212, 15, 15, 15, 10,
+            0x0012, 212, 15, 15, 15, 10,
             0x0057, 79, 83, 83, 83, 34,
             0x0071, 6, 6, 6, 6, 3,
             0x0060, 88, 92, 92, 92, 3,
@@ -1926,25 +1926,25 @@ namespace ExcelNumberFormat
             0x7804, 1, 1, 1, 1, 1,
             0x7C04, 128, 1, 1, 1, 1,
             0x0804, 1, 1, 142, 1, 1,
-            0x0000, 1, 1, 142, 1, 1,
-            0x0000, 1, 1, 142, 1, 1,
-            0x0000, 1, 1, 142, 1, 1,
-            0x0000, 1, 1, 142, 1, 1,
-            0x0000, 1, 1, 142, 1, 1,
-            0x0000, 128, 1, 142, 1, 1,
+            0x0804, 1, 1, 142, 1, 1,
+            0x0804, 1, 1, 142, 1, 1,
+            0x0804, 1, 1, 142, 1, 1,
+            0x0804, 1, 1, 142, 1, 1,
+            0x0804, 1, 1, 142, 1, 1,
+            0x0804, 128, 1, 142, 1, 1,
             0x7C04, 128, 1, 1, 1, 1,
-            0x0000, 1, 1, 1, 1, 1,
+            0x0804, 1, 1, 1, 1, 1,
             0x0C04, 128, 1, 1, 1, 1,
-            0x0000, 128, 1, 1, 1, 1,
+            0x0C04, 128, 1, 1, 1, 1,
             0x1404, 128, 1, 1, 1, 1,
-            0x0000, 128, 1, 1, 1, 1,
-            0x0000, 128, 1, 1, 1, 1,
+            0x1404, 128, 1, 1, 1, 1,
+            0x1404, 128, 1, 1, 1, 1,
             0x1004, 128, 1, 142, 1, 1,
-            0x0000, 128, 1, 142, 1, 1,
-            0x0000, 128, 1, 142, 1, 1,
+            0x1004, 128, 1, 142, 1, 1,
+            0x1004, 128, 1, 142, 1, 1,
             0x0404, 128, 1, 1, 1, 1,
-            0x0000, 128, 1, 1, 1, 1,
-            0x0000, 128, 1, 1, 1, 1,
+            0x0404, 128, 1, 1, 1, 1,
+            0x0404, 128, 1, 1, 1, 1,
             0x0035, 46, 50, 50, 49, 3,
             0x0000, 6, 6, 6, 6, 3,
         };
