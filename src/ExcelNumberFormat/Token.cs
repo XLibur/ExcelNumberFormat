@@ -20,7 +20,7 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// The exponent of a number. Excel takes only an upper case E: the "e" of "e+" is the year, and the sign after it is a literal.
+        /// The exponent of a number. The "e" of "e+" is the year, and the sign after it is a literal. Excel takes an upper case E and the characters that <see cref="NonAsciiCodes.GetSymbol"/> has for it, also a lower case é.
         /// </summary>
         public static bool IsExponent(string token)
         {

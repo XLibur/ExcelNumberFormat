@@ -736,7 +736,7 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Letters often contain a code by accident. Excel rejects "0E+x", because it allows only one exponent, with a digit on both sides.
+        /// Letters often contain a code by accident. Excel rejects "0E+x", because it allows only one exponent, with a digit or a decimal point on both sides.
         /// </summary>
         private static bool AllowsBareLiterals(List<string> tokens)
         {
