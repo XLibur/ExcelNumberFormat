@@ -12,6 +12,11 @@ namespace ExcelNumberFormat
         private static readonly PersianCalendar PersianCalendar = new PersianCalendar();
 
         /// <summary>
+        /// The calendar 04 counts from 1911.
+        /// </summary>
+        private const int TaiwanYearOffset = 1911;
+
+        /// <summary>
         /// The closest .NET DateTime to the specified excel date. 
         /// </summary>
         public DateTime AdjustedDateTime { get; }
@@ -100,7 +105,7 @@ namespace ExcelNumberFormat
         /// Whether a calendar has this date. Only the calendar of Excel has 29 February 1900. Excel shows ##### for it in the others.
         /// </summary>
         /// <param name="calendar">The calendar of the section.</param>
-        /// <param name="hasRealWeekdayName">Whether the section shows the real weekday after B2. Excel shows ##### for it from the Hijri year 9000 on.</param>
+        /// <param name="hasRealWeekdayName">Whether the section shows the real weekday after B2. Excel shows ##### for it from a year of the calendar on.</param>
         public bool HasDate(DateCalendar calendar, bool hasRealWeekdayName)
         {
             const int FirstPrefixYearWithoutWeekdayNames = 9000;
@@ -116,6 +121,18 @@ namespace ExcelNumberFormat
                 case DateCalendar.HijriPrefix:
                     return AdjustDaysPost <= 0 && HijriCalendar.TryGetDate(AdjustedDateTime, out var year, out _, out _)
                         && !(hasRealWeekdayName && year >= FirstPrefixYearWithoutWeekdayNames);
+                case DateCalendar.ExcelPrefix:
+                    return !(hasRealWeekdayName && AdjustDaysPost > 0);
+                case DateCalendar.JapaneseLunar:
+                case DateCalendar.ChineseLunar:
+                    return AdjustDaysPost <= 0 && !(hasRealWeekdayName && !LunarCalendar.TryGetDayOfWeek(AdjustedDateTime, calendar == DateCalendar.ChineseLunar, out _));
+                case DateCalendar.Hebrew:
+                    HebrewCalendar.GetDate(AdjustedDateTime, out var hebrewYear, out _, out _);
+                    return AdjustDaysPost <= 0 && !(hasRealWeekdayName && hebrewYear >= HebrewCalendar.FirstYearWithoutMonthNames);
+                case DateCalendar.TaiwanPrefix:
+                    return AdjustedDateTime.Year > TaiwanYearOffset;
+                case DateCalendar.KoreanPrefix:
+                    return AdjustDaysPost <= 0 && !(hasRealWeekdayName && AdjustedDateTime.Year + LocaleCode.KoreanYearOffset > DateTime.MaxValue.Year);
                 default:
                     return AdjustDaysPost <= 0;
             }
@@ -138,6 +155,12 @@ namespace ExcelNumberFormat
                 return;
             }
 
+            if (calendar is DateCalendar.JapaneseLunar or DateCalendar.ChineseLunar)
+            {
+                LunarCalendar.GetDate(AdjustedDateTime, calendar == DateCalendar.ChineseLunar, out year, out month, out day);
+                return;
+            }
+
             if (calendar == DateCalendar.Saka && SakaCalendar.TryGetDate(AdjustedDateTime, out year, out month, out day))
                 return;
 
@@ -150,8 +173,35 @@ namespace ExcelNumberFormat
             }
 
             year = Year;
+            if (calendar == DateCalendar.JapanesePrefix && JapaneseEra.TryGet(AdjustedDateTime, out var era))
+                year = Year - era.StartYear + 1;
+            else if (calendar == DateCalendar.TaiwanPrefix)
+                year = Year - TaiwanYearOffset;
+            else if (calendar == DateCalendar.KoreanPrefix)
+                year = Year + LocaleCode.KoreanYearOffset;
+            else if (calendar == DateCalendar.ThaiPrefix)
+                year = Year + LocaleCode.ThaiYearOffset;
+
             month = Month;
-            day = calendar == DateCalendar.Excel ? Day : AdjustedDateTime.Day;
+            day = calendar == DateCalendar.Excel || (calendar == DateCalendar.ExcelPrefix && AdjustDaysPost > 0) ? Day : AdjustedDateTime.Day;
+        }
+
+        /// <summary>
+        /// The weekday that Excel shows after B2 where no names of a locale code apply. On 1 January 1900 it is Monday, where <see cref="DayOfWeek"/> is Sunday.
+        /// The calendar 03 takes the year of the era, here <paramref name="year"/>, as a year of the last era. A 29 February that this year does not have is 1 March.
+        /// </summary>
+        public DayOfWeek GetRealDayOfWeek(DateCalendar calendar, int year)
+        {
+            if (calendar is DateCalendar.JapaneseLunar or DateCalendar.ChineseLunar && LunarCalendar.TryGetDayOfWeek(AdjustedDateTime, calendar == DateCalendar.ChineseLunar, out var dayOfWeek))
+                return dayOfWeek;
+
+            if (calendar == DateCalendar.Hebrew)
+                return HebrewCalendar.GetDayOfWeek(AdjustedDateTime);
+
+            if (calendar != DateCalendar.JapanesePrefix)
+                return AdjustedDateTime.DayOfWeek;
+
+            return new DateTime(JapaneseEra.LastStartYear + year - 1, Month, 1).AddDays(AdjustedDateTime.Day - 1).DayOfWeek;
         }
 
         public int Hour => AdjustedDateTime.Hour;

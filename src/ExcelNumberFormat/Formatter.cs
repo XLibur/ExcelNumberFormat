@@ -124,7 +124,7 @@ namespace ExcelNumberFormat
 
                 // An elapsed time without any other date code has no upper limit
                 ExcelDateTime date = null;
-                if (needsDate && !(ExcelDateTime.TryConvert(rounded, isDate1904, culture, out date) && date.HasDate(node.Calendar, HasRealWeekdayName(node))))
+                if (needsDate && !(ExcelDateTime.TryConvert(rounded, isDate1904, culture, out date) && HasDate(date, node)))
                     throw new FormatException("Unexpected date value");
 
                 var text = FormatDate(date, node, culture, value.Number, rounded.Number, digits);
@@ -134,7 +134,7 @@ namespace ExcelNumberFormat
                 return text;
             }
 
-            if (!ExcelDateTime.TryConvert(rounded, isDate1904, culture, out var excelDateTime) || !excelDateTime.HasDate(node.Calendar, HasRealWeekdayName(node)))
+            if (!ExcelDateTime.TryConvert(rounded, isDate1904, culture, out var excelDateTime) || !HasDate(excelDateTime, node))
                 throw new FormatException("Unexpected date value");
 
             var days = value.Kind == FormatValueKind.DateTime ? value.DateTime.TimeOfDay.TotalDays : value.Number;
@@ -142,17 +142,12 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Whether a code of the section shows the real weekday after B2.
+        /// Whether the calendar of the section has the date, and the real weekday of it if a code shows that after B2.
         /// </summary>
-        private static bool HasRealWeekdayName(Section node)
+        private static bool HasDate(ExcelDateTime date, Section node)
         {
-            foreach (var token in node.DateTokens)
-            {
-                if (token.PrefixName == HijriPrefixName.RealWeekday)
-                    return true;
-            }
-
-            return false;
+            var hasRealWeekdayName = Array.Exists(node.DateTokens, token => token.PrefixName == HijriPrefixName.RealWeekday);
+            return date.HasDate(node.Calendar, hasRealWeekdayName) && !(hasRealWeekdayName && !LocaleCode.HasRealWeekday(node.Lcid));
         }
 
         static string GetGeneralText(FormatValue value, Section node, CultureInfo culture)
@@ -354,6 +349,7 @@ namespace ExcelNumberFormat
 
             // The eras are those of the usual calendar
             var hasJapaneseEras = !(node.Calendar is DateCalendar.Hijri or DateCalendar.UmAlQura or DateCalendar.HijriPrefix) && LocaleCode.HasJapaneseEras(lcid);
+            var isJapanesePrefix = node.Calendar == DateCalendar.JapanesePrefix;
 
             // Excel shows the first year of an era as a name only after the era as "gg" or "ggg"
             var hasFirstYearName = false;
@@ -371,7 +367,11 @@ namespace ExcelNumberFormat
                         // Excel leaves the calendar out of "yy" where date codes show words
                         var hasOffset = !(token.Digits == 2 && numerals != null && numerals.HasDateWords);
                         var shownYear = hasOffset ? year + token.YearOffset : year;
-                        if (hasEraYears && hasJapaneseEras && JapaneseEra.TryGet(date.AdjustedDateTime, out var japaneseEra))
+                        if (isJapanesePrefix)
+                            AppendPrefixYear(result, numerals, () => AppendJapanesePrefixYear(result, year, month, day));
+                        else if (node.Calendar == DateCalendar.TaiwanPrefix)
+                            AppendPrefixYear(result, numerals, () => AppendShortYear(result, year));
+                        else if (hasEraYears && hasJapaneseEras && JapaneseEra.TryGet(date.AdjustedDateTime, out var japaneseEra))
                             AppendEraYear(result, date.Year - japaneseEra.StartYear + 1, 2, hasFirstYearName, numerals);
                         else if (hasEraYears)
                             AppendPadded(result, year, 4, numerals);
@@ -388,7 +388,9 @@ namespace ExcelNumberFormat
                             thaiYear = (thaiYear > 9999 ? thaiYear / 10 : thaiYear) % 100;
                         }
 
-                        if (token.Digits == 2 && numerals != null && numerals.HasWords)
+                        if (token.Digits > 2 && (isJapanesePrefix || node.Calendar == DateCalendar.TaiwanPrefix))
+                            AppendPrefixYear(result, numerals, () => AppendShortYear(result, thaiYear));
+                        else if (token.Digits == 2 && numerals != null && numerals.HasWords)
                             AppendRepeatedYear(result, thaiYear, numerals);
                         else
                             AppendPadded(result, thaiYear, token.Digits, numerals);
@@ -402,11 +404,15 @@ namespace ExcelNumberFormat
                     case DateTokenKind.Month:
                         if (token.PrefixName == HijriPrefixName.RealWeekday)
                         {
-                            result.Append(LocaleCode.GetHijriPrefixNames().GetDayName(date.AdjustedDateTime.DayOfWeek));
+                            result.Append(LocaleCode.GetRealWeekdayNames().GetDayName(date.GetRealDayOfWeek(node.Calendar, year)));
+                        }
+                        else if (token.Digits >= 3 && token.PrefixName != HijriPrefixName.CalendarMonth && HasHebrewNames(node) && !HebrewCalendar.HasMonthNames(year, LocaleCode.IsHebrew(lcid)))
+                        {
+                            throw new FormatException("A month without a name");
                         }
                         else if (token.Digits == 3)
                         {
-                            result.Append(GetDateNames(node, token, culture, year).AbbreviatedMonthNames[month - 1]);
+                            result.Append(GetName(GetDateNames(node, token, culture, year).AbbreviatedMonthNames, month));
                         }
                         else if (token.Digits == 4)
                         {
@@ -414,7 +420,7 @@ namespace ExcelNumberFormat
                         }
                         else if (token.Digits == 5)
                         {
-                            AppendMonthInitial(result, GetMonthName(node, token, culture, year, month), HasHebrewNames(node));
+                            AppendMonthInitial(result, GetMonthName(node, token, culture, year, month), token.PrefixName <= HijriPrefixName.Locale && HasHebrewNames(node));
                         }
                         else
                         {
@@ -430,7 +436,7 @@ namespace ExcelNumberFormat
                     case DateTokenKind.Weekday:
                         var dayOfWeek = token.PrefixName switch
                         {
-                            HijriPrefixName.RealWeekday => date.AdjustedDateTime.DayOfWeek,
+                            HijriPrefixName.RealWeekday => date.GetRealDayOfWeek(node.Calendar, year),
                             HijriPrefixName.WeekdayOfMonth => (DayOfWeek)(Math.Min(month, DaysPerWeek) - 1),
                             _ => date.DayOfWeek,
                         };
@@ -448,8 +454,10 @@ namespace ExcelNumberFormat
 
                     case DateTokenKind.Era:
                         // Excel shows nothing in other locales
-                        if (hasJapaneseEras && JapaneseEra.TryGet(date.AdjustedDateTime, out japaneseEra))
-                            result.Append(token.Digits == 1 ? japaneseEra.Initial : token.Digits == 2 ? japaneseEra.ShortName : japaneseEra.Name);
+                        if (isJapanesePrefix)
+                            AppendEraName(result, JapaneseEra.GetForPrefix(year, month, day), token.Digits);
+                        else if (hasJapaneseEras && JapaneseEra.TryGet(date.AdjustedDateTime, out var japaneseEra))
+                            AppendEraName(result, japaneseEra, token.Digits);
 
                         hasFirstYearName |= node.Variant == LanguageVariant.FirstYearName && token.Digits > 1;
                         hasEraYears |= LocaleCode.IsJapanese(lcid);
@@ -457,7 +465,11 @@ namespace ExcelNumberFormat
 
                     case DateTokenKind.EraYear:
                         // Only the Japanese locale and calendar count years from the start of the era, all others print the year
-                        if (hasJapaneseEras && JapaneseEra.TryGet(date.AdjustedDateTime, out japaneseEra))
+                        if (isJapanesePrefix)
+                            AppendPrefixYear(result, numerals, () => AppendJapanesePrefixYear(result, year, month, day));
+                        else if (node.Calendar == DateCalendar.TaiwanPrefix)
+                            AppendPrefixYear(result, numerals, () => AppendShortYear(result, year));
+                        else if (hasJapaneseEras && JapaneseEra.TryGet(date.AdjustedDateTime, out var japaneseEra))
                             AppendEraYear(result, date.Year - japaneseEra.StartYear + 1, token.Digits, hasFirstYearName, numerals);
                         else
                             AppendPadded(result, year, 4, numerals);
@@ -559,6 +571,40 @@ namespace ExcelNumberFormat
             numerals.ReplaceDigits(result, start);
         }
 
+        private static void AppendPrefixYear(StringBuilder result, NumeralSystem numerals, Action append)
+        {
+            var start = result.Length;
+            append();
+            numerals?.ReplaceDigits(result, start);
+        }
+
+        private static void AppendEraName(StringBuilder result, JapaneseEra era, int digits)
+        {
+            result.Append(digits == 1 ? era.Initial : digits == 2 ? era.ShortName : era.Name);
+        }
+
+        /// <summary>
+        /// Appends the year of the calendar 03 after B2. Excel takes the year of an era, such as 2 for 2020, as a year of the usual calendar and shows the year of its era. The number has no sign and 32 bits, so 2 is 4294965431.
+        /// </summary>
+        private static void AppendJapanesePrefixYear(StringBuilder result, int year, int month, int day)
+        {
+            var eraYear = unchecked((uint)(year - JapaneseEra.GetForPrefix(year, month, day).StartYear + 1));
+            result.Append(eraYear.ToString("00", CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>
+        /// Appends a year of the calendars 03 and 04 after B2. Excel shows a zero and the first digit of a year before 1000, likely a defect of it.
+        /// </summary>
+        private static void AppendShortYear(StringBuilder result, int year)
+        {
+            const int FirstWholeYear = 1000;
+            var text = year.ToString(CultureInfo.InvariantCulture);
+            if (year < FirstWholeYear)
+                result.Append('0').Append(text[0]);
+            else
+                result.Append(text);
+        }
+
         /// <summary>
         /// The date texts of the locale in a [$-XXX] code, or of the culture if the format has none.
         /// </summary>
@@ -569,15 +615,18 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// The names of months and weekdays for a code of a section: those of the calendar or the locale in a [$-XXX] code, or of the culture if the format has none.
-        /// After B2 they are Arabic where Excel does not show the names of the locale code.
+        /// After B2 they are in the language of the calendar where Excel does not show the names of the locale code, and the real weekday is Arabic.
         /// </summary>
         private static DateTimeFormatInfo GetDateNames(Section node, DateToken token, CultureInfo culture, int year)
         {
+            if (token.PrefixName == HijriPrefixName.RealWeekday)
+                return LocaleCode.GetRealWeekdayNames();
+
             if (token.PrefixName > HijriPrefixName.Locale)
-                return LocaleCode.GetHijriPrefixNames();
+                return LocaleCode.GetHijriPrefixNames(node.Lcid);
 
             var isCommonYear = node.Calendar == DateCalendar.Hebrew && !HebrewCalendar.IsLeapYear(year);
-            return LocaleCode.GetDateNames(node.Lcid, node.TagIndex, node.Calendar == DateCalendar.HijriPrefix, isCommonYear) ?? culture.DateTimeFormat;
+            return LocaleCode.GetDateNames(node, isCommonYear) ?? culture.DateTimeFormat;
         }
 
         /// <summary>
@@ -585,8 +634,16 @@ namespace ExcelNumberFormat
         /// </summary>
         private static string GetMonthName(Section node, DateToken token, CultureInfo culture, int year, int month)
         {
-            var name = GetDateNames(node, token, culture, year).MonthNames[month - 1];
-            return node.Calendar == DateCalendar.HijriPrefix ? name : LocaleCode.ChangeMonthCase(name, month, node);
+            var name = GetName(GetDateNames(node, token, culture, year).MonthNames, month);
+            return node.Calendar == DateCalendar.HijriPrefix || token.PrefixName > HijriPrefixName.Locale ? name : LocaleCode.ChangeMonthCase(name, month, node);
+        }
+
+        /// <summary>
+        /// The name of a month. A lunar calendar has a month 14 on one day of some years, such as 18 February 1905. Excel shows the name of the month 13 for it.
+        /// </summary>
+        private static string GetName(string[] names, int month)
+        {
+            return names[Math.Min(month, names.Length) - 1];
         }
 
         /// <summary>
@@ -594,7 +651,7 @@ namespace ExcelNumberFormat
         /// </summary>
         private static bool HasHebrewNames(Section node)
         {
-            return node.Calendar == DateCalendar.Hebrew && LocaleCode.GetDateNames(node.Lcid, node.TagIndex, false, false) != null;
+            return node.Calendar == DateCalendar.Hebrew && LocaleCode.GetDateNames(node, false) != null;
         }
 
         /// <summary>

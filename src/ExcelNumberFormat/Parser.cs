@@ -284,6 +284,7 @@ namespace ExcelNumberFormat
             var variant = LanguageVariant.None;
             var monthCasesIndex = LocaleCode.NoTag;
             var tagIndex = LocaleCode.NoTag;
+            var calendarTagIndex = LocaleCode.NoTag;
             string token;
             string previous = null;
             List<string> tokens = new List<string>();
@@ -404,7 +405,7 @@ namespace ExcelNumberFormat
                     {
                         kind = HasValidLocale(expression) ? BracketKinds.Locale : BracketKinds.None;
                         tokens.Add("\"" + parseCurrencySymbol + "\"");
-                        lcid = ParseLcid(expression, out tagIndex, out variant, out monthCasesIndex);
+                        lcid = ParseLcid(expression, out tagIndex, out variant, out monthCasesIndex, out calendarTagIndex);
                         hasLocale = true;
                     }
                     else if (TryParseNumeralShape(expression, out var parseNumeralShape))
@@ -545,6 +546,7 @@ namespace ExcelNumberFormat
                 TagIndex = tagIndex,
                 Variant = variant,
                 MonthCasesIndex = monthCasesIndex,
+                CalendarTagIndex = calendarTagIndex,
                 Calendar = LocaleCode.GetDateCalendar(lcid, hasHijriPrefix),
                 NumeralShape = numeralShape,
                 HasLongGeneral = numeralShape != 0 && !(numeralShape == 4 && hasLocale)
@@ -1391,11 +1393,12 @@ namespace ExcelNumberFormat
         /// With a comma, the text before it is a tag, and Excel reads the text after it as the number above the 16 bits of the language, which selects the calendar: [$-de,7] is [$-70407].
         /// A text before the comma that is no tag Excel knows selects no language, also if it is a locale id.
         /// </summary>
-        private static int ParseLcid(string token, out int tagIndex, out LanguageVariant variant, out int monthCasesIndex)
+        private static int ParseLcid(string token, out int tagIndex, out LanguageVariant variant, out int monthCasesIndex, out int calendarTagIndex)
         {
             tagIndex = LocaleCode.NoTag;
             variant = LanguageVariant.None;
             monthCasesIndex = LocaleCode.NoTag;
+            calendarTagIndex = LocaleCode.NoTag;
             var dash = token.IndexOf('-');
             if (dash < 0)
                 return 0;
@@ -1413,6 +1416,9 @@ namespace ExcelNumberFormat
             tagIndex = LocaleCode.FindTag(language);
             if (variant != LanguageVariant.None)
                 monthCasesIndex = LocaleCode.FindMonthCases(language);
+
+            if (tagIndex != LocaleCode.NoTag)
+                calendarTagIndex = LocaleCode.FindCalendarTag(language);
 
             if (comma < 0)
             {

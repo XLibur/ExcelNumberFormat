@@ -227,9 +227,10 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// Sets the name that each weekday code and each name of a month shows after B2. Excel's rule, found by testing Excel 16 and likely a defect of it:
-        /// "mmm" is always the Arabic name of the month, and so is the name of a month that is the first date code. After one of these, a weekday code shows the weekday that has the number of the month.
+        /// "mmm" is always the name of the month in the language of the calendar, which is Arabic without a calendar in the locale code, and so is the name of a month that is the first date code. After one of these, a weekday code shows the weekday that has the number of the month.
         /// A weekday code that is the first date code shows the real weekday, and then so do the weekday codes, "mmmm" and "mmmmm" after it.
         /// After a number or a time, and with a language that Excel knows, a weekday code and "mmmm" show the names of the locale code. An elapsed time and a literal are no date code here.
+        /// With a calendar but no language, each weekday code shows the real weekday and each name of a month is that of the calendar.
         /// </summary>
         private static void SetPrefixNames(DateToken[] tokens, HijriPrefixState state)
         {
@@ -246,18 +247,18 @@ namespace ExcelNumberFormat
                         HijriPrefixState.Date => HijriPrefixName.Locale,
                         _ => HijriPrefixName.RealWeekday,
                     };
-                    if (name == HijriPrefixName.RealWeekday)
+                    if (name == HijriPrefixName.RealWeekday && state != HijriPrefixState.NoLanguage)
                         state = HijriPrefixState.Weekday;
                 }
                 else if (token.Kind == DateTokenKind.Month && token.Digits >= AbbreviatedDigits)
                 {
-                    name = token.Digits == AbbreviatedDigits ? HijriPrefixName.ArabicMonth : state switch
+                    name = token.Digits == AbbreviatedDigits ? HijriPrefixName.CalendarMonth : state switch
                     {
                         HijriPrefixState.Weekday => HijriPrefixName.RealWeekday,
                         HijriPrefixState.Date => HijriPrefixName.Locale,
-                        _ => HijriPrefixName.ArabicMonth,
+                        _ => HijriPrefixName.CalendarMonth,
                     };
-                    if (name == HijriPrefixName.ArabicMonth)
+                    if (name == HijriPrefixName.CalendarMonth && state != HijriPrefixState.NoLanguage)
                         state = HijriPrefixState.Month;
                 }
                 else

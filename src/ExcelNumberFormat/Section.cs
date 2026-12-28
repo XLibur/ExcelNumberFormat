@@ -56,6 +56,11 @@ namespace ExcelNumberFormat
         public int MonthCasesIndex { get; set; } = LocaleCode.NoTag;
 
         /// <summary>
+        /// The index in <see cref="CalendarTags.Tags"/> of the language tag, or -1 if the code has no tag or one with an unknown part.
+        /// </summary>
+        public int CalendarTagIndex { get; set; } = LocaleCode.NoTag;
+
+        /// <summary>
         /// The calendar for the year, the number of the month and the day.
         /// </summary>
         public DateCalendar Calendar { get; set; }
