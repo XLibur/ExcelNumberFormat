@@ -4,8 +4,8 @@ namespace ExcelNumberFormat
 {
     /// <summary>
     /// The Hebrew calendar that Excel 16 shows for the calendar 08 of a locale code, found by testing Excel 16. A year has 12 months, or 13 in a leap year,
-    /// and the months 6 and 7 of a leap year are the two months Adar. Excel shows these dates up to the year 5998, which ends on 9 September 2238.
-    /// It shows other dates after it, which the library does not follow. The calendar of .NET ends in the year 5999.
+    /// and the months 6 and 7 of a leap year are the two months Adar. Excel has the years 1585 to 2238 of the usual calendar in a table,
+    /// and repeats them after 2238. So the year 5999 is no true Hebrew year, and it starts again as the year 5345 did. All days up to 31 December 9999 were compared.
     /// </summary>
     internal static class HebrewCalendar
     {
@@ -29,6 +29,22 @@ namespace ExcelNumberFormat
         /// </summary>
         private const int FirstMonthParts = 12084;
 
+        private const int FirstTableYear = 1585;
+
+        private const int LastTableYear = 2238;
+
+        /// <summary>
+        /// The Hebrew year on 1 January of <see cref="FirstTableYear"/>.
+        /// </summary>
+        private const int FirstHebrewTableYear = 5345;
+
+        private const int TableYears = LastTableYear - FirstTableYear + 1;
+
+        /// <summary>
+        /// The first year in which Excel shows no name of a month, but #####.
+        /// </summary>
+        private const int FirstYearWithoutMonthNames = 8263;
+
         private const double AverageDaysPerYear = 365.2468;
 
         /// <summary>
@@ -41,7 +57,27 @@ namespace ExcelNumberFormat
         /// </summary>
         public static void GetDate(DateTime date, out int year, out int month, out int day)
         {
-            var dayNumber = (int)(date.Ticks / TimeSpan.TicksPerDay) + DaysBeforeFirstDate;
+            var repeatedYears = 0;
+            var firstDay = new DateTime(date.Year, 1, 1);
+            var dayOfDateYear = date.DayOfYear - 1;
+            if (date.Year > LastTableYear)
+            {
+                repeatedYears = (date.Year - FirstTableYear) / TableYears * TableYears;
+                firstDay = new DateTime(date.Year - repeatedYears, 1, 1);
+
+                // Excel counts 29 February in each fourth year here, also in 2300, which has none
+                if (date.Month > 2 && date.Year % 4 == 0 && !DateTime.IsLeapYear(date.Year))
+                    dayOfDateYear++;
+            }
+
+            var dayNumber = (int)(firstDay.Ticks / TimeSpan.TicksPerDay) + dayOfDateYear + DaysBeforeFirstDate;
+            var firstDayAfterTable = GetFirstDay(FirstHebrewTableYear + TableYears);
+            if (dayNumber >= firstDayAfterTable && firstDay.Year == LastTableYear)
+            {
+                dayNumber += GetFirstDay(FirstHebrewTableYear) - firstDayAfterTable;
+                repeatedYears += TableYears;
+            }
+
             year = (int)(dayNumber / AverageDaysPerYear) + 1;
             while (GetFirstDay(year) > dayNumber)
                 year--;
@@ -59,14 +95,26 @@ namespace ExcelNumberFormat
             }
 
             day = dayOfYear + 1;
+            year += repeatedYears;
         }
 
         /// <summary>
-        /// Whether a year has 13 months.
+        /// Whether a year has 13 months. After the table of Excel, it is the length of the year that Excel repeats.
         /// </summary>
         public static bool IsLeapYear(int year)
         {
+            if (year >= FirstHebrewTableYear + TableYears)
+                year = FirstHebrewTableYear + (year - FirstHebrewTableYear) % TableYears;
+
             return (LeapYearsPerCycle * year + 1) % YearsPerCycle < LeapYearsPerCycle;
+        }
+
+        /// <summary>
+        /// Whether Excel shows the names of the months of a year. It shows ##### from the year 8263 on, and in the Hebrew language also in each year that 1000 divides, such as 6000.
+        /// </summary>
+        public static bool HasMonthNames(int year, bool isHebrew)
+        {
+            return year < FirstYearWithoutMonthNames && !(isHebrew && year % 1000 == 0);
         }
 
         /// <summary>
