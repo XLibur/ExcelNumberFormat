@@ -1118,5 +1118,22 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments(0.3, "0/0-.00#", "2/7-.000")]
+        [Arguments(0.3, "0/0-.00?", "2/7-.000")]
+        [Arguments(0.3, "0/0-0.000-?", "2/7-0.000-0")]
+        [Arguments(0.3, "./0-0-0#", "2./7-0-0")]
+        [Arguments(0.3, "./0-0-0?", "2./7-0-0 ")]
+        [Arguments(1234.5, "./0-0.0#", "2469./2-0.0")]
+        [Arguments(0.3, "./0-00#0#", "2./7-0000")]
+        [Arguments(0.3, "./000#0#", "3./100000")]
+        [Arguments(1234.5, "./000#0#", "2469./20000")]
+        [Arguments(1234.0625, "./7-.?", "19745./7-6. ")]
+        public async Task TestFractionPlaceholdersAfterPoint(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
