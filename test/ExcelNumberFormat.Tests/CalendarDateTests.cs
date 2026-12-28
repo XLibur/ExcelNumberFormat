@@ -397,5 +397,15 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // The last locale ids of the calendar 16 and the first of the calendar 17 in the table of names
+        [Test]
+        [Arguments(45366.5, "[$-16FC8C]mmmm mmm dddd ddd", "حوت حوت جمعه جمعه")]
+        [Arguments(45366.5, "[$-16FC92]mmmm mmm dddd ddd", "ڕەشەمە ڕەشەمە ھەینی ھەینی")]
+        [Arguments(45366.5, "[$-170001]mmmm dddd", "رمضان الجمعة")]
+        public async Task LocaleIdsAtTheEndOfACalendarHaveTheirNames(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
