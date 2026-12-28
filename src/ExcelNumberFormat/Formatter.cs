@@ -1041,7 +1041,7 @@ namespace ExcelNumberFormat
                 var significantZero = numerator == 0 && !(lastPlaceholder == "#" && firstNumeratorPlaceholder == "0");
                 FormatThousands(SignificantDigits.FromDouble(whole).ToWhole(), format.Fraction.ThousandSeparator, significantZero, format.Fraction.IntegerPart, format.Numerals, culture, result);
 
-                // Excel keeps the usual 0 where a # shows a zero only because the fraction is hidden
+                // Excel keeps the usual 0 where a # shows a zero, also next to a fraction that it shows as in "# ?0/8"
                 if (significantZero && integral == 0 && lastPlaceholder == "#" && format.Numerals != null)
                     result[result.Length - 1] = '0';
 

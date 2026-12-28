@@ -54,13 +54,14 @@ namespace ExcelNumberFormat.Tests
         }
 
         /// <summary>
-        /// A number with placeholders shows digits and no words. Literal digits stay as they are, and so does the 0 that a # shows only because the fraction is hidden.
+        /// A number with placeholders shows digits and no words. Literal digits stay as they are, and so does the 0 that a # shows before a fraction.
         /// </summary>
         [Test]
         [Arguments(1234567.5, "[$-1B000409]10", "1一二三四五六八")]
         [Arguments(10.5, "[$-13000409]# ?/?", "᠑᠐ ᠑/᠒")]
         [Arguments(20.5, "[$-1B000409]# ?/?", "二〇 一/二")]
         [Arguments(0.0, "[$-22000409]# ?/?", "0    ")]
+        [Arguments(0.0, "[$-22000409]# ?0/8", "0  零/捌")]
         [Arguments(0.0, "[$-22000409]0 ?/?", "零    ")]
         [Arguments(0.0, "[$-22000409]? ?/?", "零    ")]
         [Arguments(30.0, "[$-22000409]# ?/?", "參零    ")]
@@ -193,6 +194,10 @@ namespace ExcelNumberFormat.Tests
         [Arguments(10.4231, "[$-1B000409]h\"|\"hh\"|\"mm\"|\"ss\"|\"ss.00\"|\"s.000", "十|十|〇九|十五|十五.八四|十五.八四〇")]
         [Arguments(408.49, "[$x-sysdate]d", "x十一")]
         [Arguments(45000.75, "[$-ru,RU,]d mmmm", "壱拾伍 Март")]
+        [Arguments(43600.76, "[$-1B000411]mmmm", "5月")]
+        [Arguments(45000.75, "[$-ko-kp,1B00]mmmm\"|\"d", "3월|十五")]
+        [Arguments(45000.75, "[$-ko-kp,5]b2mmmm", "3월")]
+        [Arguments(45000.75, "[$-ko-kp,5]mmm\"|\"mmmm\"|\"ddd\"|\"dddd\"|\"d", "3|3월|수|수요일|15")]
         [Arguments(43600.76, "[$-1B070409]yy\"|\"yyyy", "十九|二五六二")]
         [Arguments(43600.76, "[$-1D070409]yy", "６２")]
         [Arguments(43600.76, "[DBNum1][$-50411]yy\"|\"yyyy", "十九|四三五二")]
