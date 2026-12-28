@@ -1100,5 +1100,23 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Each comma that scales the value moves the exponent, so the whole part shows how many there are. Without an integer part Excel shows #####,
+        // because one comma multiplies by 10^253, and the library shows the plain number. Recorded with Excel 16
+        [Test]
+        [Arguments(0.3, "0/0-.,", "0.3")]
+        [Arguments(1234.5, "./0-.,", "1234.5")]
+        [Arguments(0.3, "0/0-.,.0", "0.3")]
+        [Arguments(0.3, "0/0-.,0", "2/7-.0")]
+        [Arguments(0.3, "0/0-.,-.", "2/7-.-.")]
+        [Arguments(0.3, "0%%%%%%%%%%%% 0/0-0,-0", "300000000000000000000000%%%%%%%%%%%% 0/1-0-0")]
+        [Arguments(0.3, "0%%%%%%%%%%%% 0/0-0,.-0", "300000000000000000000000%%%%%%%%%%%% 0/1-0.-0")]
+        [Arguments(0.3, "0%%%%%%%%%%%% 0/0--0,.", "300000000000000000000%%%%%%%%%%%% 0/1--0.")]
+        [Arguments(0.3, "0%%%%%%%%%%%% 0/0-.,.0", "300000000000000000000%%%%%%%%%%%% 0/1-..0")]
+        [Arguments(0.3, "0%%%%%%%%%%%% 0/0-.,,", "300000000000000000%%%%%%%%%%%% 0/1-.")]
+        public async Task TestFractionCommaScale(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
