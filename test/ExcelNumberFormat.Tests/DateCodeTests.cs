@@ -1264,6 +1264,8 @@ namespace ExcelNumberFormat.Tests
         [Arguments("[$-411]AM/PM[h]ggg", "午後58815")]
         [Arguments("[$-0]AM/PM[h]ee", "PM588Wednesday")]
         [Arguments("[$-400]AM/PM[h]ee", "PM588Wed")]
+        [Arguments("[$€]AM/PM[h]e", "€PM58815")]
+        [Arguments("[$€]AM/PM[h]ee", "€PM588Wednesday")]
         [Arguments("[$-60409]AM/PM[h]mmmmm", "PM5889")]
         [Arguments("[$-7041E]AM/PM[h]dddd", "PM58862")]
         [Arguments("AM/PM[h]dddd[$-7041E]", "PM58819")]
