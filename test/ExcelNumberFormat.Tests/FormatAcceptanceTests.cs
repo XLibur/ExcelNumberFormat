@@ -711,6 +711,27 @@ namespace ExcelNumberFormat.Tests
             await Assert.That(new NumberFormat(format).IsValid).IsTrue();
         }
 
+        // A fraction of a second makes an m next to it the minute, and Excel rejects an [s] after a minute. Recorded with Excel 16
+        [Test]
+        [Arguments("dAM/PMm.0AM/PM[s]", false)]
+        [Arguments("m.0[s]", false)]
+        [Arguments("mm.0[ss]", false)]
+        [Arguments("m.0\"x\"[s]", false)]
+        [Arguments(".0m[s]", false)]
+        [Arguments("d.0mAM/PM[s]", false)]
+        [Arguments("mGeneral.00[s]", false)]
+        [Arguments("m.0[s]mmm", false)]
+        [Arguments("mmm.0[s]", true)]
+        [Arguments("AM/PMd.0[s]", true)]
+        [Arguments("mAM/PM[s]", true)]
+        [Arguments("m[s].0", true)]
+        [Arguments("[s]m.0", true)]
+        [Arguments("m.0[h]", true)]
+        public async Task ElapsedSecondsAfterAMinute(string format, bool isValid)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
+        }
+
         /// <summary>
         /// Excel rejects a locale code where nothing follows its first comma, and a language tag that Excel knows with the private part of the system date or time. Recorded with Excel 16.
         /// </summary>

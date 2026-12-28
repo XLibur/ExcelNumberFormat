@@ -280,6 +280,7 @@ namespace ExcelNumberFormat
             var lcid = 0;
             var yearCodesBeforeLocale = 0;
             var hasLocale = false;
+            var hasLocaleBeforeElapsed = false;
             var variant = LanguageVariant.None;
             var monthCasesIndex = LocaleCode.NoTag;
             var tagIndex = LocaleCode.NoTag;
@@ -361,7 +362,12 @@ namespace ExcelNumberFormat
                 if (Token.IsDatePart(token))
                 {
                     hasDateParts |= true;
-                    hasDurationParts |= Token.IsDurationPart(token);
+                    if (Token.IsDurationPart(token))
+                    {
+                        hasDurationParts = true;
+                        hasLocaleBeforeElapsed = hasLocale;
+                    }
+
                     if (!hasLocale && DateToken.IsYearCode(token))
                         yearCodesBeforeLocale++;
 
@@ -552,7 +558,7 @@ namespace ExcelNumberFormat
                 section.Type = hasDurationParts ? SectionType.Duration : SectionType.Date;
                 section.GeneralTextDateDurationParts = dateParts;
                 var prefixState = LocaleCode.GetHijriPrefixState(lcid, tagIndex, section.Calendar, hasHijriPrefix);
-                section.DateTokens = DateToken.Create(dateParts, lcid, yearCodesBeforeLocale, out var dateContainsAmPm, prefixState);
+                section.DateTokens = DateToken.Create(dateParts, lcid, yearCodesBeforeLocale, out var dateContainsAmPm, prefixState, tagIndex, hasLocaleBeforeElapsed);
                 section.DateContainsAmPm = dateContainsAmPm;
                 return section;
             }

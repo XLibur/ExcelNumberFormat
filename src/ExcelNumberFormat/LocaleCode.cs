@@ -275,6 +275,45 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
+        /// The Thai names of months and weekdays.
+        /// </summary>
+        public static DateTimeFormatInfo GetThaiNames()
+        {
+            return GetDateTimeFormat(ThaiLanguage);
+        }
+
+        /// <summary>
+        /// Whether a locale code selects a language that Excel knows, or a calendar with names of its own.
+        /// </summary>
+        public static bool HasDateNames(int lcid, int tagIndex)
+        {
+            if (IsKnownLanguage(lcid & 0xFFFF, tagIndex))
+                return true;
+
+            switch (GetCalendar(lcid))
+            {
+                case EnglishNamesCalendar:
+                case EnglishCalendar:
+                case 0x15:
+                case FrenchCalendar:
+                case ArabicCalendar:
+                case 0x0B:
+                case 0x0C:
+                case JapaneseCalendar:
+                case KoreanCalendar:
+                case ThaiCalendar:
+                case HebrewCalendarId:
+                case HijriCalendarId:
+                case UmAlQuraCalendarId:
+                case SakaCalendarId:
+                case PersianCalendar:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
         /// The state that the names of a section after B2 start in, see <see cref="DateToken.SetPrefixNames"/>.
         /// Some calendars show the same names for each language, also without one.
         /// </summary>
