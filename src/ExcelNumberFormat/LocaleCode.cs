@@ -22,6 +22,7 @@ namespace ExcelNumberFormat
         private const int IraqLanguage = 0x801;
         private const int SaudiLanguage = 0x401;
 
+        private const int EnglishNamesCalendar = 2;
         private const int JapaneseCalendar = 3;
         private const int KoreanCalendar = 5;
         private const int ExcelCalendarId = 1;
@@ -48,6 +49,7 @@ namespace ExcelNumberFormat
         private const int KnownLanguageRows = 1;
         private const int NoLanguageRows = 2;
         private const int TagRows = 3;
+        private const int PrefixRows = 4;
 
         /// <summary>
         /// The Thai calendar counts from 543 BC.
@@ -57,7 +59,7 @@ namespace ExcelNumberFormat
         /// <summary>
         /// The Korean calendar counts from 2333 BC.
         /// </summary>
-        private const int KoreanYearOffset = 2333;
+        public const int KoreanYearOffset = 2333;
 
         /// <summary>
         /// The index of a locale code without a language tag.
@@ -95,10 +97,13 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// The index in <see cref="CalendarTags.Tags"/> of the language tag of a locale code, or <see cref="NoTag"/>. The whole tag has to match, also if <see cref="FindTag(string)"/> finds its first parts.
+        /// The tags mul, und and zxx name no language, and Excel shows the same names for them with any other part.
         /// </summary>
         public static int FindCalendarTag(string locale)
         {
-            var index = Array.BinarySearch(CalendarTags.Tags, locale.ToLowerInvariant(), StringComparer.Ordinal);
+            var tag = locale.ToLowerInvariant();
+            var language = tag.Split('-')[0];
+            var index = Array.BinarySearch(CalendarTags.Tags, language is "mul" or "und" or "zxx" ? language : tag, StringComparer.Ordinal);
             return index < 0 ? NoTag : index;
         }
 
@@ -150,7 +155,7 @@ namespace ExcelNumberFormat
             var calendar = GetCalendar(lcid);
             switch (calendar)
             {
-                case 0x02:
+                case EnglishNamesCalendar:
                 case EnglishCalendar:
                 case 0x15:
                     return GetDateTimeFormat(EnglishLanguage);
@@ -245,30 +250,53 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// The Arabic names of months and weekdays that Excel shows after B2 where the names of the locale code do not apply.
+        /// The names of months and weekdays that Excel shows after B2 where the names of the locale code do not apply. They are in the language of the calendar, which is Arabic without a calendar.
         /// </summary>
-        public static DateTimeFormatInfo GetHijriPrefixNames()
+        public static DateTimeFormatInfo GetHijriPrefixNames(int lcid)
         {
-            return GetDefaultCalendarNames(HijriCalendarId, false, false);
+            var calendar = GetCalendar(lcid);
+            return GetDefaultNames(CalendarNames.PrefixRows, PrefixRows, calendar == 0 ? HijriCalendarId : calendar, false);
         }
 
         /// <summary>
-        /// The state that the names of a section after B2 start in, see <see cref="DateToken.SetPrefixNames"/>. The names of B2 apply in the Hijri calendar only.
+        /// Whether the library knows the real weekday that B2 shows in a calendar without a language. Excel shows ##### for it in the calendars 11 and 12, and a name for one of the six days of the calendar 13.
+        /// </summary>
+        public static bool HasRealWeekday(int lcid)
+        {
+            return !(GetCalendar(lcid) is ChineseEtoCalendar or KoreanEtoCalendar or RokuyouCalendar);
+        }
+
+        /// <summary>
+        /// The Arabic names of weekdays that Excel shows after B2 for the real weekday.
+        /// </summary>
+        public static DateTimeFormatInfo GetRealWeekdayNames()
+        {
+            return GetHijriPrefixNames(0);
+        }
+
+        /// <summary>
+        /// The state that the names of a section after B2 start in, see <see cref="DateToken.SetPrefixNames"/>.
+        /// Some calendars show the same names for each language, also without one.
         /// </summary>
         public static HijriPrefixState GetHijriPrefixState(int lcid, int tagIndex, DateCalendar calendar, bool hasHijriPrefix)
         {
-            if (!hasHijriPrefix)
+            if (!hasHijriPrefix || calendar == DateCalendar.Unknown)
                 return HijriPrefixState.None;
+
+            if (IsKnownLanguage(lcid & 0xFFFF, tagIndex))
+                return HijriPrefixState.Date;
 
             switch (calendar)
             {
                 case DateCalendar.HijriPrefix:
-                    return IsKnownLanguage(lcid & 0xFFFF, tagIndex) ? HijriPrefixState.Date : HijriPrefixState.Start;
+                    return HijriPrefixState.Start;
                 case DateCalendar.Hijri:
                 case DateCalendar.UmAlQura:
+                case DateCalendar.Gregorian:
+                case DateCalendar.ThaiPrefix:
                     return HijriPrefixState.Date;
                 default:
-                    return HijriPrefixState.None;
+                    return HijriPrefixState.NoLanguage;
             }
         }
 
@@ -302,11 +330,19 @@ namespace ExcelNumberFormat
         /// </summary>
         private static DateTimeFormatInfo GetDefaultCalendarNames(int calendar, bool isKnown, bool isCommonYear)
         {
-            var defaults = isKnown ? CalendarNames.KnownLanguageRows : CalendarNames.NoLanguageRows;
-            for (var i = 0; i < defaults.Length; i += CalendarNames.DefaultRowLength)
+            return isKnown ? GetDefaultNames(CalendarNames.KnownLanguageRows, KnownLanguageRows, calendar, isCommonYear)
+                : GetDefaultNames(CalendarNames.NoLanguageRows, NoLanguageRows, calendar, isCommonYear);
+        }
+
+        /// <summary>
+        /// The names of a calendar in a table of <see cref="CalendarNames"/> without locale ids, or null if it has no row there.
+        /// </summary>
+        private static DateTimeFormatInfo GetDefaultNames(ushort[] rows, int table, int calendar, bool isCommonYear)
+        {
+            for (var i = 0; i < rows.Length; i += CalendarNames.DefaultRowLength)
             {
-                if (defaults[i] == calendar)
-                    return GetCalendarNames(isKnown ? KnownLanguageRows : NoLanguageRows, i + 1, isCommonYear);
+                if (rows[i] == calendar)
+                    return GetCalendarNames(table, i + 1, isCommonYear);
             }
 
             return null;
@@ -314,11 +350,11 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// The names whose indexes start at <paramref name="index"/> in a table of <see cref="CalendarNames"/>.
-        /// The key of <see cref="CalendarFormats"/> has the kind of year in its lowest bit and the table in the two bits above it.
+        /// The key of <see cref="CalendarFormats"/> has the kind of year in its lowest bit and the table in the three bits above it.
         /// </summary>
         private static DateTimeFormatInfo GetCalendarNames(int table, int index, bool isCommonYear)
         {
-            return CalendarFormats.GetOrAdd(((index << 2 | table) << 1) | (isCommonYear ? 1 : 0), CreateCalendarNames);
+            return CalendarFormats.GetOrAdd(((index << 3 | table) << 1) | (isCommonYear ? 1 : 0), CreateCalendarNames);
         }
 
         /// <summary>
@@ -327,12 +363,13 @@ namespace ExcelNumberFormat
         private static DateTimeFormatInfo CreateCalendarNames(int key)
         {
             var isCommonYear = (key & 1) != 0;
-            var index = key >> 3;
-            var rows = ((key >> 1) & 3) switch
+            var index = key >> 4;
+            var rows = ((key >> 1) & 7) switch
             {
                 KnownLanguageRows => CalendarNames.KnownLanguageRows,
                 NoLanguageRows => CalendarNames.NoLanguageRows,
                 TagRows => CalendarTags.Names,
+                PrefixRows => CalendarNames.PrefixRows,
                 _ => CalendarNames.Rows,
             };
             return new DateTimeFormatInfo()
@@ -468,43 +505,52 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// The calendar for the year, the number of the month and the day of a section. The calendar 06 of a locale code is the Hijri calendar, the calendar 17 is the Um Al Qura calendar,
-        /// and so is B2, here <paramref name="hasHijriPrefix"/>, without a calendar in the locale code. The calendar 01 is that of Excel, also after B2.
-        /// After B2, the library does not know what Excel shows for another calendar.
+        /// and so is B2, here <paramref name="hasHijriPrefix"/>, without a calendar in the locale code.
         /// The calendar 08 is the Hebrew calendar, 10 is the Saka calendar and 16 is the Persian calendar. The calendars 0E, 0F and 11 to 13 are lunar calendars.
-        /// The calendars 09 to 0C are the usual calendar with real dates.
+        /// The calendars 09 to 0C are the usual calendar with real dates, and the calendar 01 is that of Excel.
+        /// Excel's rule for B2, found by testing Excel 16: it converts the date to the calendar of the locale code, and then shows the result as it does without B2.
+        /// So the year codes add the years of the calendars 05 and 07 again. The calendar 14 is a lunar calendar only there, and other calendars have no date.
         /// </summary>
         public static DateCalendar GetDateCalendar(int lcid, bool hasHijriPrefix)
         {
-            var calendar = GetCalendar(lcid);
-            switch (calendar)
+            switch (GetCalendar(lcid))
             {
                 case 0:
                     return hasHijriPrefix ? DateCalendar.HijriPrefix : DateCalendar.Excel;
                 case ExcelCalendarId:
-                    return DateCalendar.Excel;
+                    return hasHijriPrefix ? DateCalendar.ExcelPrefix : DateCalendar.Excel;
                 case HijriCalendarId:
                     return DateCalendar.Hijri;
                 case UmAlQuraCalendarId:
                     return DateCalendar.UmAlQura;
-                case HebrewCalendarId when !hasHijriPrefix:
+                case HebrewCalendarId:
                     return DateCalendar.Hebrew;
-                case SakaCalendarId when !hasHijriPrefix:
+                case SakaCalendarId:
                     return DateCalendar.Saka;
-                case PersianCalendar when !hasHijriPrefix:
+                case PersianCalendar:
                     return DateCalendar.Persian;
-                case JapaneseLunarCalendar when !hasHijriPrefix:
-                case KoreanEtoCalendar when !hasHijriPrefix:
-                case RokuyouCalendar when !hasHijriPrefix:
+                case JapaneseLunarCalendar:
+                case KoreanEtoCalendar:
+                case RokuyouCalendar:
+                case KoreanNamesCalendar when hasHijriPrefix:
                     return DateCalendar.JapaneseLunar;
-                case ChineseLunarCalendar when !hasHijriPrefix:
-                case ChineseEtoCalendar when !hasHijriPrefix:
+                case ChineseLunarCalendar:
+                case ChineseEtoCalendar:
                     return DateCalendar.ChineseLunar;
+                case >= FrenchCalendar and <= LastFrenchOrArabicCalendar:
+                case EnglishNamesCalendar when hasHijriPrefix:
+                    return DateCalendar.Gregorian;
+                case JapaneseCalendar when hasHijriPrefix:
+                    return DateCalendar.JapanesePrefix;
+                case TaiwanCalendar when hasHijriPrefix:
+                    return DateCalendar.TaiwanPrefix;
+                case KoreanCalendar when hasHijriPrefix:
+                    return DateCalendar.KoreanPrefix;
+                case ThaiCalendar when hasHijriPrefix:
+                    return DateCalendar.ThaiPrefix;
+                default:
+                    return hasHijriPrefix ? DateCalendar.Unknown : DateCalendar.Excel;
             }
-
-            if (hasHijriPrefix)
-                return DateCalendar.Unknown;
-
-            return calendar is >= FrenchCalendar and <= LastFrenchOrArabicCalendar ? DateCalendar.Gregorian : DateCalendar.Excel;
         }
 
         /// <summary>

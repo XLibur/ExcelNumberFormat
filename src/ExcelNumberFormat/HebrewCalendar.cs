@@ -43,7 +43,7 @@ namespace ExcelNumberFormat
         /// <summary>
         /// The first year in which Excel shows no name of a month, but #####.
         /// </summary>
-        private const int FirstYearWithoutMonthNames = 8263;
+        public const int FirstYearWithoutMonthNames = 8263;
 
         private const double AverageDaysPerYear = 365.2468;
 
@@ -96,6 +96,35 @@ namespace ExcelNumberFormat
 
             day = dayOfYear + 1;
             year += repeatedYears;
+        }
+
+        /// <summary>
+        /// The weekday that Excel shows for a date after B2. After its table, it counts 29 February in each fourth year, also in 2300, and takes 31 December of such a year for the day after it if the year that it repeats has none.
+        /// </summary>
+        public static DayOfWeek GetDayOfWeek(DateTime date)
+        {
+            const int DaysPerWeek = 7;
+            if (date.Year <= LastTableYear)
+                return date.DayOfWeek;
+
+            var extraDays = GetSkippedLeapDays(date.Month > 2 ? date.Year : date.Year - 1) - GetSkippedLeapDays(LastTableYear);
+            if (date.Year % 4 == 0 && date.Month == 12 && date.Day == 31)
+            {
+                // The Hebrew date is in the year before the table then, and 1584 has a 29 February
+                var repeatedYear = FirstTableYear + (date.Year - FirstTableYear) % TableYears;
+                if (repeatedYear != LastTableYear && !DateTime.IsLeapYear(repeatedYear))
+                    extraDays++;
+            }
+
+            return (DayOfWeek)(((int)date.DayOfWeek + extraDays) % DaysPerWeek);
+        }
+
+        /// <summary>
+        /// The number of fourth years up to a year that have no 29 February.
+        /// </summary>
+        private static int GetSkippedLeapDays(int year)
+        {
+            return year / 100 - year / 400;
         }
 
         /// <summary>

@@ -629,6 +629,35 @@ namespace ExcelNumberFormat
         };
 
         /// <summary>
+        /// A row for each calendar as <see cref="KnownLanguageRows"/>, with the names that B2 shows where the names of the locale code do not apply.
+        /// The Hebrew names have a month 13, and the month 12 of a common year has the name of the month 12 of a leap year.
+        /// </summary>
+        public static readonly ushort[] PrefixRows =
+        {
+            0x01, 66, 66, 1, 1,
+            0x02, 62, 63, 53, 54,
+            0x03, 62, 63, 53, 54,
+            0x04, 67, 67, 78, 77,
+            0x05, 62, 63, 53, 54,
+            0x06, 1, 1, 1, 1,
+            0x07, 68, 69, 85, 86,
+            0x08, 70, 70, 70, 71,
+            0x09, 71, 72, 2, 3,
+            0x0A, 73, 73, 1, 1,
+            0x0B, 66, 66, 1, 1,
+            0x0C, 74, 74, 1, 1,
+            0x0E, 56, 56, 72, 73,
+            0x0F, 56, 56, 76, 77,
+            0x10, 52, 52, 68, 68,
+            0x11, 56, 56, 76, 77,
+            0x12, 58, 59, 53, 54,
+            0x13, 58, 59, 53, 54,
+            0x14, 57, 57, 74, 75,
+            0x16, 39, 39, 57, 57,
+            0x17, 1, 1, 1, 1,
+        };
+
+        /// <summary>
         /// The names of the months of a calendar, in the order of the calendar.
         /// </summary>
         public static readonly string[] Months =
@@ -699,6 +728,15 @@ namespace ExcelNumberFormat
             "January|February|March|April|May|June|July|August|September|October|November|December",
             "محرم|صفر|ربيع الأول|ربيع الثاني|جماد الأول|جماد الثاني|رجب|شعبان|رمضام|شوال|ذوالقعده|ذوالحجة",
             "ⵜⴰⵄⵛⵓⵔⵜ|ⵉⵎⴹⴼⵔ ⵏ ⵜⵄⵛⵓⵔⵜ|ⵜⵉⵔⵡⴰⵢⵉⵏ|ⵉⵎⴹⴼⵔ ⵏ ⵜⵔⵡⴰⵢⵉⵏ|ⴰⵜⴼⴼⴰⵙ ⵉⵣⵡⴰⵔⵏ|ⴰⵜⴼⴼⴰⵙ ⵡⵉⵙ ⵙⵉⵏ|ⵡⵉⵏ ⵉⴳⵓⵔⵔⴰⵎⵏ|ⵜⴰⵍⵜⵢⵓⵔⵜ|ⵕⵎⴹⴰⵏ|ⵉⵙⵡⵉ|ⴳⵔ ⵍⴰⵄⵢⴰⴷ|ⵜⴰⴼⴰⵙⴽⴰ",
+            "يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر",
+            "一月|二月|三月|四月|五月|六月|七月|八月|九月|十月|十一月|十二月",
+            "ม.ค.|ก.พ.|มี.ค.|เม.ย.|พ.ค.|มิ.ย.|ก.ค.|ส.ค.|ก.ย.|ต.ค.|พ.ย.|ธ.ค.",
+            "มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม",
+            "תשרי|חשון|כסלו|טבת|שבט|אדר|אדר ב|ניסן|אייר|סיון|תמוז|אב|אב",
+            "janv.|févr.|mars|avr.|mai|juin|juil.|août|sept.|oct.|nov.|déc.",
+            "janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre",
+            "كانون الثاني|شباط|آذار|نيسان|أيار|حزيران|تموز|آب|أيلول|تشرين الأول|تشرين الثاني|كانون الأول",
+            "جانفييه|فيفرييه|مارس|أفريل|مي|جوان|جوييه|أوت|سبتمبر|اكتوبر|نوفمبر|ديسمبر",
         };
 
         /// <summary>
@@ -791,6 +829,8 @@ namespace ExcelNumberFormat
             "Àìk|Ajé|Ìṣg|Ọjr|Ọjb|Ẹti|Àbá",
             "Àìkú|Ajé|Ìṣẹ́gun|Ọjọ́'rú|Ọjọ́'bọ̀|Ẹtì|Àbámẹ́ta",
             "ⴰⵚⵉⴹⵢⴰⵙ|ⴰⵢⵏⴰⵙ|ⴰⵙⵉⵏⴰⵙ|ⴰⴽⵕⴰⵙ|ⴰⴽⵡⴰⵙ|ⴰⵙⵉⵎⵡⴰⵙ|ⴰⵙⵉⴹⵢⴰⵙ",
+            "อา.|จ.|อ.|พ.|พฤ.|ศ.|ส.",
+            "อาทิตย์|จันทร์|อังคาร|พุธ|พฤหัสบดี|ศุกร์|เสาร์",
         };
     }
 }

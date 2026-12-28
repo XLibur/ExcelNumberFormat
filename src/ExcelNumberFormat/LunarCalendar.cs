@@ -15,6 +15,8 @@ namespace ExcelNumberFormat
 
         private const int MonthBits = 13;
 
+        private const int DaysPerCommonYear = 365;
+
         /// <summary>
         /// A value for each year from <see cref="FirstYear"/> of the calendars 0E, 12 and 13. The low 13 bits are the months, and the bit of a month is set if the month has 30 days. The lowest bit is the first month.
         /// The bits above them are the days from 1 January to the first day of the lunar year.
@@ -55,9 +57,50 @@ namespace ExcelNumberFormat
         /// </summary>
         public static void GetDate(DateTime date, bool isChinese, out int year, out int month, out int day)
         {
-            const int DaysPerCommonYear = 365;
             var years = isChinese ? ChineseYears : JapaneseYears;
-            var index = GetRemainder(date.Year - FirstYear, years.Length);
+            var dayOfYear = GetDayOfYear(date, years, out var index, out year);
+            month = 1;
+            for (var months = years[index]; ; months >>= 1)
+            {
+                var days = DaysPerShortMonth + (months & 1);
+                if (dayOfYear < days)
+                    break;
+
+                dayOfYear -= days;
+                month++;
+            }
+
+            day = dayOfYear + 1;
+        }
+
+        /// <summary>
+        /// The weekday that Excel shows for a date after B2. It makes the date from the lunar date again, so it has none for a day that is not in the lunar year of the table,
+        /// and that of the day before if the lunar year is the last one of the table.
+        /// </summary>
+        public static bool TryGetDayOfWeek(DateTime date, bool isChinese, out DayOfWeek dayOfWeek)
+        {
+            const int DaysPerWeek = 7;
+            var years = isChinese ? ChineseYears : JapaneseYears;
+            var dayOfYear = GetDayOfYear(date, years, out var index, out _);
+            dayOfWeek = date.DayOfWeek;
+            if (index == years.Length - 1)
+            {
+                if (GetRemainder(date.Year - FirstYear, years.Length) == 0)
+                    dayOfWeek = (DayOfWeek)(((int)dayOfWeek + DaysPerWeek - 1) % DaysPerWeek);
+
+                return true;
+            }
+
+            var daysInYear = DateTime.IsLeapYear(FirstYear + index) ? DaysPerCommonYear + 1 : DaysPerCommonYear;
+            return dayOfYear < daysInYear + (years[index + 1] >> MonthBits) - (years[index] >> MonthBits);
+        }
+
+        /// <summary>
+        /// The number of days before a date in its lunar year, the index of that year in the table and its number.
+        /// </summary>
+        private static int GetDayOfYear(DateTime date, int[] years, out int index, out int year)
+        {
+            index = GetRemainder(date.Year - FirstYear, years.Length);
             year = date.Year;
             var dayOfYear = date.DayOfYear - 1 - (years[index] >> MonthBits);
             if (dayOfYear < 0)
@@ -72,18 +115,7 @@ namespace ExcelNumberFormat
                 dayOfYear = date.DayOfYear - 1 + daysInYear - (years[index] >> MonthBits);
             }
 
-            month = 1;
-            for (var months = years[index]; ; months >>= 1)
-            {
-                var days = DaysPerShortMonth + (months & 1);
-                if (dayOfYear < days)
-                    break;
-
-                dayOfYear -= days;
-                month++;
-            }
-
-            day = dayOfYear + 1;
+            return dayOfYear;
         }
 
         private static int GetRemainder(int value, int divisor)

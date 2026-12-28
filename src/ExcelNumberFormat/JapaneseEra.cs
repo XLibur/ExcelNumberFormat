@@ -46,6 +46,26 @@ namespace ExcelNumberFormat
         };
 
         /// <summary>
+        /// The first year of the last era.
+        /// </summary>
+        public static int LastStartYear => Eras[0].StartYear;
+
+        /// <summary>
+        /// The era of a date of the calendar 03 after B2, where the year is itself a year of an era. Excel takes the first era for the years before it.
+        /// </summary>
+        public static JapaneseEra GetForPrefix(int year, int month, int day)
+        {
+            foreach (var candidate in Eras)
+            {
+                var start = candidate.Start;
+                if (year > start.Year || (year == start.Year && (month > start.Month || (month == start.Month && day >= start.Day))))
+                    return candidate;
+            }
+
+            return Eras[Eras.Length - 1];
+        }
+
+        /// <summary>
         /// Finds the era of a date. Returns false for dates before the Meiji era, which Excel cannot hold.
         /// </summary>
         public static bool TryGet(DateTime date, out JapaneseEra era)

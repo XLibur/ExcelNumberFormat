@@ -12,13 +12,13 @@ namespace ExcelNumberFormat
         /// <summary>The name of the weekday of Excel or of the month, in the names of the locale code.</summary>
         Locale,
 
-        /// <summary>The Arabic name of the month.</summary>
-        ArabicMonth,
+        /// <summary>The name of the month in the language of the calendar, which is Arabic without a calendar in the locale code.</summary>
+        CalendarMonth,
 
         /// <summary>The Arabic name of the real weekday, also for a month code. On 1 January 1900 it is Monday, where the weekday of Excel is Sunday.</summary>
         RealWeekday,
 
-        /// <summary>The Arabic name of the weekday that has the number of the month, and Saturday from the month 7 on.</summary>
+        /// <summary>The name of the weekday that has the number of the month, and Saturday from the month 7 on, in the language of the calendar.</summary>
         WeekdayOfMonth,
     }
 
@@ -33,13 +33,16 @@ namespace ExcelNumberFormat
         /// <summary>No date code yet, in a section without a language that Excel knows.</summary>
         Start,
 
-        /// <summary>A number or a time came first, or the section has a language that Excel knows or a Hijri calendar in its locale code.</summary>
+        /// <summary>A number or a time came first, or the section has a language that Excel knows or a calendar with the same names for each language.</summary>
         Date,
 
         /// <summary>The name of a weekday came first.</summary>
         Weekday,
 
-        /// <summary>An Arabic name of a month was shown.</summary>
+        /// <summary>The name of a month in the language of the calendar was shown.</summary>
         Month,
+
+        /// <summary>The section has a calendar in its locale code, without a language that Excel knows.</summary>
+        NoLanguage,
     }
 }
