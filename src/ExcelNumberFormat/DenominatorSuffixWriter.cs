@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -24,19 +25,14 @@ namespace ExcelNumberFormat
         // The digits the next 0 or # prints before its own zero, even if some of them were printed already
         private int flushLength;
 
-        private bool afterPoint;
-
-        private readonly bool hasPointBeforeSlash;
-
-        // With a decimal point before the slash, the zeros that a 0 printed without a digit to show. Each one makes a later # or ? print a zero.
-        // With the point after the slash instead, Excel makes up for at most one, which the balance tracks.
-        private int extraZeros;
+        // Prints the placeholders after a decimal point, or null before one
+        private DecimalPlaceholderWriter decimals;
 
         // The thousands separator of the integer part, or null if it has none or there is a decimal point before the slash
         private readonly string groupSeparator;
 
         // A decimal point ends the thousands separators
-        private bool IsGrouped => groupSeparator != null && !afterPoint;
+        private bool IsGrouped => groupSeparator != null && decimals == null;
 
         /// <summary>
         /// Whether Excel cannot show the text, and gives ##### instead.
@@ -51,26 +47,26 @@ namespace ExcelNumberFormat
         public DenominatorSuffixWriter(string digits, int unused, int zeros, bool afterPoint, string groupSeparator = null)
         {
             this.groupSeparator = afterPoint ? null : groupSeparator;
-            this.afterPoint = afterPoint;
-            hasPointBeforeSlash = afterPoint;
             this.digits = digits;
             this.unused = unused;
             balance = digits.Length + zeros;
             flushLength = digits.Length;
+            if (afterPoint)
+                decimals = new DecimalPlaceholderWriter(digits, unused);
         }
 
         /// <summary>
         /// Prints the tokens, and returns where the text ends that belongs to the fraction, so that a hidden fraction hides it too: up to the last 0 or # before the first ?,
         /// or up to the denominator digits printed before a decimal point. It is the start of the text if there is neither.
         /// </summary>
-        public int Format(List<string> tokens, StringBuilder result)
+        public int Format(List<string> tokens, NumeralSystem numerals, StringBuilder result)
         {
             var fractionEnd = result.Length;
             var firstQuestionMark = tokens.IndexOf("?");
             var hiddenTokens = firstQuestionMark < 0 ? tokens.Count : firstQuestionMark;
 
-            // Once a ? prints a space, the ? directly after it do too. After the decimal point a # is a ? that leaves out the space.
-            string blankToken = null;
+            // Once a ? prints a space, the ? directly after it do too
+            var continuesBlank = false;
             string previous = null;
             for (var i = 0; i < tokens.Count; i++)
             {
@@ -78,26 +74,27 @@ namespace ExcelNumberFormat
                 if (token == ",")
                     continue;
 
+                var tokenStart = result.Length;
                 var startsRun = token != previous;
                 previous = token;
 
-                if (token == "?" || (token == "#" && afterPoint))
-                {
-                    if (balance == unused && extraZeros == 0)
-                        blankToken = token;
-                    else if (blankToken != token)
-                        blankToken = null;
-
-                    FormatOptionalDigit(blankToken != null, token == "?" ? " " : string.Empty, result);
-                    if (i < hiddenTokens)
-                        fractionEnd = result.Length;
-                    continue;
-                }
-
-                blankToken = null;
                 if (Token.IsPlaceholder(token))
                 {
-                    FormatZero(token, startsRun, result);
+                    if (decimals != null)
+                    {
+                        decimals.Append(token, result);
+                    }
+                    else if (token == "?")
+                    {
+                        continuesBlank = balance == unused || (continuesBlank && !startsRun);
+                        FormatOptionalDigit(continuesBlank, result);
+                    }
+                    else
+                    {
+                        FormatZero(token, startsRun, result);
+                    }
+
+                    numerals?.ReplaceDigits(result, tokenStart);
                     if (i < hiddenTokens)
                         fractionEnd = result.Length;
                     continue;
@@ -105,32 +102,38 @@ namespace ExcelNumberFormat
 
                 if (token == ".")
                 {
-                    if (balance > 0)
+                    var start = result.Length;
+                    if (decimals != null)
+                    {
+                        decimals.Flush(result);
+                    }
+                    else
                     {
                         if (nextDigit < digits.Length)
-                        {
                             FlushDigits(digits.Length - nextDigit, result);
-                            fractionEnd = result.Length;
-                        }
-
-                        balance = 0;
+                        decimals = new DecimalPlaceholderWriter(string.Empty, unused + Math.Max(-balance, 0));
                     }
 
-                    afterPoint = true;
+                    if (result.Length > start)
+                    {
+                        numerals?.ReplaceDigits(result, start);
+                        fractionEnd = result.Length;
+                    }
                 }
 
+                decimals?.EndRun();
                 result.Append(Formatter.GetLiteral(token));
             }
 
             return fractionEnd;
         }
 
-        private void FormatOptionalDigit(bool blank, string blankText, StringBuilder result)
+        private void FormatOptionalDigit(bool blank, StringBuilder result)
         {
             if (blank)
             {
                 balance--;
-                result.Append(blankText);
+                result.Append(' ');
             }
             else if (unused > 0)
             {
@@ -141,11 +144,6 @@ namespace ExcelNumberFormat
             {
                 balance--;
                 result.Append(digits[nextDigit++]);
-            }
-            else if (extraZeros > 0)
-            {
-                extraZeros--;
-                result.Append('0');
             }
             else
             {
@@ -164,38 +162,17 @@ namespace ExcelNumberFormat
                     IsUnprintable = true;
 
                 unused--;
-                if (!afterPoint)
-                    balance--;
-
+                balance--;
                 if (token == "0")
                     result.Append('0');
                 return;
             }
 
-            if (hasPointBeforeSlash && balance == 0)
-            {
-                extraZeros++;
-            }
-            else if (afterPoint)
-            {
-                balance += balance < 0 ? 1 : -1;
-                if (nextDigit < digits.Length)
-                {
-                    result.Append(digits[nextDigit++]);
-                    return;
-                }
-            }
-            else
-            {
-                if (IsGrouped && startsRun && balance < 0)
-                    IsUnprintable = true;
+            if (IsGrouped && startsRun && balance < 0)
+                IsUnprintable = true;
 
-                FlushDigits(flushLength, result);
-                AppendSeparatedZero(result);
-                return;
-            }
-
-            result.Append('0');
+            FlushDigits(flushLength, result);
+            AppendSeparatedZero(result);
         }
 
         /// <summary>

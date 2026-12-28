@@ -6,7 +6,7 @@ namespace ExcelNumberFormat
     /// The characters outside ASCII that Excel does not print as they are when they are not quoted or escaped.
     /// Excel compares each character with its codes by the sort order of Windows, so é is the code letter E, and ٠ is the placeholder 0.
     /// .NET cannot repeat that comparison on every platform, so this is the whole list, found by setting the format 0 with each
-    /// character from U+0080 to U+FFFF after it in Excel 16. The library rejects those that are not in <see cref="DateCodes"/>, though Excel accepts the digits and a few more.
+    /// character from U+0080 to U+FFFF after it in Excel 16. The library rejects those that are not in <see cref="DateCodes"/> or <see cref="Symbols"/>. Excel accepts a few more: seven Thai letters are date codes with Thai digits, and U+204D starts a quoted text.
     /// </summary>
     internal static class NonAsciiCodes
     {
@@ -62,6 +62,28 @@ namespace ExcelNumberFormat
                 "\u249D\u24B7\u24D1")),
         };
 
+        /// <summary>
+        /// The characters that Excel 16 takes for a symbol of a number, such as ٠ for a 0. It does not do so in brackets, in quoted text or after an escape.
+        /// </summary>
+        private static readonly (char Code, SearchValues<char> Characters)[] Symbols =
+        {
+            ('0', SearchValues.Create(
+                "\u0660\u06F0\u07C0\u0966\u09E6\u0A66\u0AE6\u0B66\u0B75\u0BE6\u0C66\u0C78\u0CE6\u0D66\u0ED0\u0F20\u1040\u1090\u17E0\u1810" +
+                "\u1946\u19D0\u1A80\u1A90\u1B50\u1BB0\u1C40\u1C50\u2189\u24FF\u3007\u3358\uA620\uA6EF\uA8D0\uA900\uA9D0\uAA50\uABF0")),
+            ('#', SearchValues.Create("\u061E\u2057")),
+            ('?', SearchValues.Create("\u2047\u2048\u2CFA\u2CFB\u2E18\u2E2E\uA60F")),
+            (';', SearchValues.Create("\u037E")),
+            ('.', SearchValues.Create("\u2024\u2CF9")),
+            ('%', SearchValues.Create("\u204F")),
+            ('$', SearchValues.Create("\u2052")),
+            ('*', SearchValues.Create("\u02C9\u2051\uA673")),
+            ('E', SearchValues.Create(
+                "\u00C8\u00C9\u00CA\u00CB\u00E8\u00E9\u00EA\u00EB\u0112\u0113\u0114\u0115\u0116\u0117\u0118\u0119\u011A\u011B\u018E\u018F" +
+                "\u01DD\u0204\u0205\u0206\u0207\u0228\u0229\u0246\u0247\u0258\u0259\u025A\u0364\u1D31\u1D32\u1D49\u1D4A\u1D92\u1D95\u1E14" +
+                "\u1E15\u1E16\u1E17\u1E18\u1E19\u1E1A\u1E1B\u1E1C\u1E1D\u1EB8\u1EB9\u1EBA\u1EBB\u1EBC\u1EBD\u1EBE\u1EBF\u1EC0\u1EC1\u1EC2" +
+                "\u1EC3\u1EC4\u1EC5\u1EC6\u1EC7\u212E\u212F\u2130\u2140\u2147\u24A0\u24BA\u24D4\u2C78")),
+        };
+
         public static bool Contains(char c) => Characters.Contains(c);
 
         /// <summary>
@@ -69,11 +91,24 @@ namespace ExcelNumberFormat
         /// </summary>
         public static char GetDateCode(char c)
         {
+            return Find(DateCodes, c);
+        }
+
+        /// <summary>
+        /// The symbol that Excel reads a character as, or '\0' if it is not one. It is E for a letter that starts an exponent.
+        /// </summary>
+        public static char GetSymbol(char c)
+        {
+            return Find(Symbols, c);
+        }
+
+        private static char Find((char Code, SearchValues<char> Characters)[] codes, char c)
+        {
             if (Characters.Contains(c))
             {
-                foreach (var (code, letters) in DateCodes)
+                foreach (var (code, characters) in codes)
                 {
-                    if (letters.Contains(c))
+                    if (characters.Contains(c))
                         return code;
                 }
             }

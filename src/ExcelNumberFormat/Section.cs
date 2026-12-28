@@ -66,9 +66,24 @@ namespace ExcelNumberFormat
         public DateCalendar Calendar { get; set; }
 
         /// <summary>
-        /// Whether the section has a numeral shape such as [DBNum1]. General then shows up to 15 digits and no exponent. The digits themselves stay 0 to 9.
+        /// The digit of a numeral shape such as [DBNum1], or 0 if the section has none.
         /// </summary>
-        public bool HasNumeralShape { get; set; }
+        public int NumeralShape { get; set; }
+
+        /// <summary>
+        /// Whether General shows up to 15 digits and no exponent. It does with a numeral shape, except for [DBNum4] in a section that also has a locale code or a currency symbol such as [$€].
+        /// </summary>
+        public bool HasLongGeneral { get; set; }
+
+        /// <summary>
+        /// The digits that the section shows in place of 0 to 9, or null. Set by the parser, as it depends on the first section.
+        /// </summary>
+        public NumeralSystem Numerals { get; set; }
+
+        /// <summary>
+        /// Whether the numeral shape selects <see cref="Numerals"/>, and not the locale id. General with an exponent then keeps the digits 0 to 9.
+        /// </summary>
+        public bool HasNumeralsOfShape { get; set; }
 
         public List<string> GeneralTextDateDurationParts { get; set; }
 

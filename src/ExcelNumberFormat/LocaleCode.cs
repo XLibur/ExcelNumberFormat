@@ -125,7 +125,7 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// The locale id of a language tag, or 0 if it has none.
+        /// The locale id in the row of a language tag, see <see cref="LocaleNames.TagRows"/>, or 0 if it has none.
         /// </summary>
         public static int GetLcid(int tagIndex)
         {

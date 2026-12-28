@@ -20,11 +20,19 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// The exponent of a number. Excel takes only an upper case E: the "e" of "e+" is the year, and the sign after it is a literal.
+        /// The exponent of a number. The "e" of "e+" is the year, and the sign after it is a literal. Excel takes an upper case E and the characters that <see cref="NonAsciiCodes.GetSymbol"/> has for it, also a lower case é.
         /// </summary>
         public static bool IsExponent(string token)
         {
-            return token is "E+" or "E-";
+            return token.Length == 2 && token[1] is '+' or '-' && (token[0] == 'E' || NonAsciiCodes.GetSymbol(token[0]) == 'E');
+        }
+
+        /// <summary>
+        /// A % that scales the number. Excel prints another character that it takes for a % as it is.
+        /// </summary>
+        public static bool IsPercent(string token)
+        {
+            return token.Length == 1 && (token[0] == '%' || NonAsciiCodes.GetSymbol(token[0]) == '%');
         }
 
         public static bool IsLiteral(string token)
@@ -50,7 +58,6 @@ namespace ExcelNumberFormat
                 case ',':
                 case '!':
                 case '&':
-                case '%':
                 case '+':
                 case '-':
                 case '$':
@@ -72,7 +79,7 @@ namespace ExcelNumberFormat
                 case ' ':
                     return true;
                 default:
-                    return IsBareLiteral(token) || IsNonAsciiLiteral(token[0]);
+                    return IsPercent(token) || IsBareLiteral(token) || IsNonAsciiLiteral(token[0]);
             }
         }
 

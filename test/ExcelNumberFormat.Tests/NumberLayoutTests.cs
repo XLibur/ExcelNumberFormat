@@ -221,6 +221,21 @@ namespace ExcelNumberFormat.Tests
             await Test(value, format, expected);
         }
 
+        // The exponent has its digits before a decimal point, also without a placeholder. Recorded with Excel 16
+        [Test]
+        [Arguments(-1.3, "1xE+,,.中", "-1xE,+1.中")]
+        [Arguments(408.4912697209919, "1xE+,,.中", "1xE,+1.中")]
+        [Arguments(0, "1xE+,,.中", "1xE,+0.中")]
+        [Arguments(408.4912697209919, "1xE-,,.中", "1xE,1.中")]
+        [Arguments(408.4912697209919, "0E+.x", "4E+2.x")]
+        [Arguments(0.00123, "0E+x.", "1Ex-3.")]
+        [Arguments(-1.3, "0.0E+.x", "-1.3E+0.x")]
+        [Arguments(408.4912697209919, "0xE+%.", "4xE%+2.")]
+        public async Task ExponentWithOnlyADecimalPoint(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
         // Expected values were recorded with Excel 16
         [Test]
         [Arguments(408.4912697209919, "0:/", "408:/")]
