@@ -182,26 +182,30 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Each % multiplies the value by 100, and each comma between a placeholder and the decimal point, or after the last placeholder, divides it by 1000.
+        /// Each % multiplies the value by 100, and each comma directly before a decimal point or at the end of the last run divides it by 1000.
+        /// A run is digits, placeholders, decimal points and the commas after them. Only a literal ends it, so "0/0-0,.0-0" has no such comma.
         /// Excel, found by testing Excel 16, keeps the power of ten in 8 unsigned bits here, so a lone comma multiplies by 10^253. "?/?,%%" is 10^1.
         /// </summary>
         static double GetScale(List<string> tokens)
         {
-            var decimalPoint = tokens.IndexOf(".", tokens.IndexOf("/"));
-            var last = tokens.FindLastIndex(Token.IsPlaceholderOrDigit);
+            var last = tokens.FindLastIndex(Token.IsNumberPart);
+            var start = tokens.FindLastIndex(last, token => !Token.IsNumberPart(token) && token != ",") + 1;
             var commas = 0;
-            if (last > decimalPoint)
+            var pending = 0;
+            for (var i = tokens.FindIndex(start, Token.IsNumberPart); i < tokens.Count && (tokens[i] == "," || Token.IsNumberPart(tokens[i])); i++)
             {
-                for (var i = last + 1; i < tokens.Count && tokens[i] == ","; i++)
-                    commas++;
+                if (tokens[i] == ",")
+                {
+                    pending++;
+                    continue;
+                }
+
+                if (tokens[i] == ".")
+                    commas += pending;
+                pending = 0;
             }
 
-            if (decimalPoint >= 0)
-            {
-                var beforePoint = tokens.FindLastIndex(decimalPoint - 1, token => token != ",");
-                if (Token.IsPlaceholderOrDigit(tokens[beforePoint]))
-                    commas += decimalPoint - 1 - beforePoint;
-            }
+            commas += pending;
 
             var power = 2 * tokens.FindAll(token => token == "%").Count - 3 * commas;
             return Math.Pow(10, power & 0xFF);
