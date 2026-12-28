@@ -1235,6 +1235,52 @@ namespace ExcelNumberFormat.Tests
             await Test(value, format, expected);
         }
 
+        // After an AM/PM, Excel misreads the code after [h] if the section has no other hour. d then shows the minute and dd the second. Recorded with Excel 16
+        [Test]
+        [Arguments("AM/PM[h]d", "PM58814")]
+        [Arguments("AM/PM[h]yyyy-d", "PM588-15")]
+        [Arguments("AM/PM[h]dd", "PM58824")]
+        [Arguments("AM/PM[h]ddd", "PM58824")]
+        [Arguments("AM/PM[h]dddd", "PM58819")]
+        [Arguments("AM/PM[h]mm", "PM588")]
+        [Arguments("AM/PM[h]s", "PM588/")]
+        [Arguments("AM/PM[h]ss", "PM588:")]
+        [Arguments("AM/PM[h]e", "PM588๑๕")]
+        [Arguments("AM/PM[h]ee", "PM588พ.")]
+        [Arguments("AM/PM[h]g", "PM588")]
+        [Arguments("AM/PM[h]ggg", "PM588๑๕")]
+        [Arguments("AM/PM[h]mmmmm", "PM588๕")]
+        [Arguments("AM/PM[h]aaa", "PM588")]
+        [Arguments("AM/PM[h]bb", "PM588")]
+        [Arguments("AM/PM[h]General", "PM588")]
+        [Arguments("A/P[hh]d", "P58814")]
+        [Arguments("AM/PM[hhhh]d", "PM058814")]
+        [Arguments("dAM/PM.0\"x\"[h]d", "15PM.0x1114")]
+        [Arguments("AM/PM[h]d:mm:ss", "PM58814:14:24")]
+        [Arguments("AM/PM[h][Red]d", "PM58814")]
+        [Arguments("[$-409]AM/PM[h]e", "PM58815")]
+        [Arguments("[$-409]AM/PM[h]ee", "PM588Wed")]
+        [Arguments("[$-411]AM/PM[h]ee", "午後588水")]
+        [Arguments("[$-411]AM/PM[h]ggg", "午後58815")]
+        [Arguments("[$-0]AM/PM[h]ee", "PM588Wednesday")]
+        [Arguments("[$-400]AM/PM[h]ee", "PM588Wed")]
+        [Arguments("[$-60409]AM/PM[h]mmmmm", "PM5889")]
+        [Arguments("[$-7041E]AM/PM[h]dddd", "PM58862")]
+        [Arguments("AM/PM[h]dddd[$-7041E]", "PM58819")]
+        [Arguments("AM/PM[h]e[$-7041E]", "PM588๑๕")]
+        [Arguments("B2AM/PM[h]e", "PM588๑๑")]
+        [Arguments("B2[$-409]AM/PM[h]ee", "PM588AlArbia'a")]
+        [Arguments("AM/PM[h]h", "PM588588")]
+        [Arguments("AM/PM[h]hd", "PM58858815")]
+        [Arguments("A/P[hhh]d|h|m", "P58815|588|14")]
+        [Arguments("AM/PM[m]d", "PM3528015")]
+        [Arguments("AM/PM[m]hd", "PM1458815")]
+        [Arguments("[h]d", "104641815")]
+        public async Task CodeAfterElapsedHoursAndAmPm(string format, string expected)
+        {
+            await Test(43600.76, format, expected);
+        }
+
         // Excel rounds the value once to the most digits of a fraction of a second in the section. A fraction with fewer digits drops the others. Recorded with Excel 16
         [Test]
         [Arguments(43600.0, "ss.00General.0", "00.000.500022434.0")]
