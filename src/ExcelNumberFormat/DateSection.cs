@@ -9,7 +9,7 @@ namespace ExcelNumberFormat
         /// <summary>
         /// Whether Excel accepts a section with a date, time or elapsed time. Excel's rules, found by testing Excel 16:
         /// digits are allowed only as the .0, .00 or .000 of a second, and a % only in a section where AM/PM is the only code.
-        /// A . or / needs a date part, a colon or the B1 of <paramref name="hasCalendarPrefix"/> before it. There is one elapsed time such as [m], with no AM/PM after it, and no hour or time of the same unit before it.
+        /// A . or / needs a date part, a colon or the B1 of <paramref name="hasCalendarPrefix"/> before it. There is one elapsed time such as [m], with no AM/PM after it, and no hour or time of the same unit before it. An [s] has no minute before it either.
         /// </summary>
         public static bool IsValid(List<string> tokens, bool hasCalendarPrefix)
         {
@@ -45,7 +45,8 @@ namespace ExcelNumberFormat
                 var unit = char.ToLowerInvariant(token[0]);
                 if (Token.IsDurationPart(token))
                 {
-                    if (hasElapsedTime || usedUnits.Contains('h') || usedUnits.Contains(char.ToLowerInvariant(token[1])))
+                    var elapsedUnit = char.ToLowerInvariant(token[1]);
+                    if (hasElapsedTime || usedUnits.Contains('h') || usedUnits.Contains(elapsedUnit) || (elapsedUnit == 's' && usedUnits.Contains('m')))
                         return false;
 
                     hasElapsedTime = true;

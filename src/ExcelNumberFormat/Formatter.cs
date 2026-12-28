@@ -464,6 +464,18 @@ namespace ExcelNumberFormat
 
                         break;
 
+                    case DateTokenKind.ThaiDay:
+                        AppendThaiDigits(result, day, token.Digits);
+                        break;
+
+                    case DateTokenKind.ThaiMonth:
+                        AppendThaiDigits(result, month, token.Digits);
+                        break;
+
+                    case DateTokenKind.ThaiWeekday:
+                        result.Append(LocaleCode.GetThaiNames().GetAbbreviatedDayName(date.DayOfWeek));
+                        break;
+
                     case DateTokenKind.AmPm:
                         result.Append(GetAmPmDesignator(date.Hour, node, culture));
                         break;
@@ -513,6 +525,15 @@ namespace ExcelNumberFormat
             }
 
             return StringBuilderCache.GetStringAndRelease(result);
+        }
+
+        private static void AppendThaiDigits(StringBuilder result, int value, int digits)
+        {
+            const int ThaiZero = 0x0E50;
+            var start = result.Length;
+            AppendPadded(result, value, digits);
+            for (var i = start; i < result.Length; i++)
+                result[i] = (char)(result[i] - '0' + ThaiZero);
         }
 
         /// <summary>
