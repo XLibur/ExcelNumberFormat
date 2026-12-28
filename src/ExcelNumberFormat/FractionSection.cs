@@ -16,7 +16,7 @@ namespace ExcelNumberFormat
         public List<string> IntegerSuffix { get; set; }
 
         /// <summary>
-        /// A comma between placeholders of the integer part groups its digits. A trailing comma changes <see cref="Scale"/> instead.
+        /// A comma between placeholders or digits before the numerator groups the digits of the integer part. A trailing comma changes <see cref="Scale"/> instead.
         /// </summary>
         public bool ThousandSeparator { get; set; }
 
@@ -250,7 +250,7 @@ namespace ExcelNumberFormat
             {
                 format.IntegerPart = tokens.GetRange(0, integerEnd);
                 format.IntegerSuffix = tokens.GetRange(integerEnd, start - integerEnd);
-                format.ThousandSeparator = Parser.HasThousandSeparator(format.IntegerPart);
+                format.ThousandSeparator = Parser.HasThousandSeparator(tokens.GetRange(0, start));
                 tokens = tokens.GetRange(start, tokens.Count - start);
             }
 
