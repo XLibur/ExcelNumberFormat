@@ -200,7 +200,7 @@ namespace ExcelNumberFormat
         private static bool IsForText(Section section)
         {
             return section.GeneralTextDateDurationParts != null
-                && !section.GeneralTextDateDurationParts.Exists(token => token == "%" || Token.IsDigit19(token) || Token.IsSubSecond(token) || Token.IsDatePart(token));
+                && !section.GeneralTextDateDurationParts.Exists(token => Token.IsPercent(token) || Token.IsDigit19(token) || Token.IsSubSecond(token) || Token.IsDatePart(token));
         }
 
         /// <summary>
@@ -288,8 +288,20 @@ namespace ExcelNumberFormat
 
             var hasHijriPrefix = calendarPrefix == '2';
             var hasOnlyBrackets = true;
-            while ((token = ReadToken(reader, out syntaxError)) != null)
+            var points = new List<char>();
+            var hasBrokenZeros = false;
+            var start = -1;
+            while (true)
             {
+                var previousStart = start;
+                start = reader.Peek();
+                if ((token = ReadToken(reader, out syntaxError)) == null)
+                    break;
+
+                hasBrokenZeros |= token == "0" && tokens.Count > 0 && tokens[tokens.Count - 1] == "0" && (previous != "0" || start != previousStart);
+                if (token == ".")
+                    points.Add((char)start);
+
                 if (token != ";")
                     parts.Add(TrimElapsedTime(token));
 
@@ -463,9 +475,13 @@ namespace ExcelNumberFormat
             // After a B1 without a date code a . or / is only text
             for (var i = 0; hasCalendarPrefix && !hasDateParts && i < tokens.Count; i++)
             {
-                if (tokens[i] == "." || tokens[i] == "/")
-                    tokens[i] = "\\" + tokens[i];
+                if (tokens[i] == "/")
+                    tokens[i] = "\\/";
             }
+
+            // So is a . after a colon or an AM/PM that follows a number
+            if (!hasDateParts)
+                EscapePoints(tokens, points, hasCalendarPrefix ? 0 : FindEndOfNumber(tokens));
 
             if (!hasDateParts && tokens.Exists(Token.IsBareLiteral) && !AllowsBareLiterals(tokens))
             {
@@ -483,7 +499,7 @@ namespace ExcelNumberFormat
                 tokens = ReplaceAmPm(tokens, token => token.Length == 3 ? token.Substring(0, 1) : "AM");
 
             var hasNumberPart = tokens.Exists(Token.IsNumberPart);
-            var hasPercent = tokens.Contains("%");
+            var hasPercent = tokens.Exists(Token.IsPercent);
             if (!hasDateParts && CountDecimalPlaces(tokens) > MaxDecimalPlaces)
             {
                 syntaxError = true;
@@ -493,9 +509,9 @@ namespace ExcelNumberFormat
             if (
                 (hasTextPart && (hasNumberPart || hasPercent)) ||
                 (hasGeneralPart && !hasDateParts && (hasNumberPart || tokens.Exists(Token.IsExponent))) ||
-                (hasDateParts && !DateSection.IsValid(tokens, hasCalendarPrefix)))
+                (hasDateParts && (hasBrokenZeros || !DateSection.IsValid(tokens, hasCalendarPrefix))))
             {
-                // Excel accepts General% and AM/PM%, but no other %, digit or exponent next to these parts
+                // Excel accepts General% and AM/PM%, but no other %, digit or exponent next to these parts. The zeros of a second are one character, with no brackets between them
                 syntaxError = true;
                 return null;
             }
@@ -517,7 +533,7 @@ namespace ExcelNumberFormat
 
             if (hasDateParts)
             {
-                ParseMilliseconds(tokens, out var dateParts);
+                ParseMilliseconds(tokens, points, out var dateParts);
                 section.Type = hasDurationParts ? SectionType.Duration : SectionType.Date;
                 section.GeneralTextDateDurationParts = dateParts;
                 var prefixState = LocaleCode.GetHijriPrefixState(lcid, tagIndex, section.Calendar, hasHijriPrefix);
@@ -613,7 +629,7 @@ namespace ExcelNumberFormat
                     continue;
 
                 var isNumber = isNumberAllowed && (Token.IsNumberPart(token) || (token == "," && isAfterNumber));
-                var isLiteral = !isNumber && token != "%" && Token.IsLiteral(token);
+                var isLiteral = !isNumber && !Token.IsPercent(token) && Token.IsLiteral(token);
                 if (!(isNumber && isAfterNumber) && !(isLiteral && isAfterLiteral))
                     count++;
 
@@ -643,6 +659,24 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
+        /// Makes each decimal point from a position on a literal, with its character in <paramref name="points"/>. Excel takes some other characters for a point, and prints them as they are in a literal.
+        /// </summary>
+        private static void EscapePoints(List<string> tokens, List<char> points, int start)
+        {
+            var point = 0;
+            for (var i = 0; i < tokens.Count; i++)
+            {
+                if (tokens[i] != ".")
+                    continue;
+
+                if (i >= start)
+                    tokens[i] = "\\" + points[point];
+
+                point++;
+            }
+        }
+
+        /// <summary>
         /// Whether the section shows the fraction of a second after a colon, as in ":.0". Excel takes that as a date without any date code.
         /// </summary>
         private static bool HasSubSecondAfterColon(List<string> tokens)
@@ -669,7 +703,7 @@ namespace ExcelNumberFormat
         private static char ReadCalendarPrefix(Tokenizer reader)
         {
             var digit = '\0';
-            while (reader.Peek() is 'B' or 'b' && reader.Peek(1) is '1' or '2' && (digit == '\0' || reader.Peek(1) == digit))
+            while (Token.GetDateCode(reader.Peek()) == 'b' && reader.Peek(1) is '1' or '2' && (digit == '\0' || reader.Peek(1) == digit))
             {
                 digit = (char)reader.Peek(1);
                 reader.Advance(2);
@@ -702,7 +736,7 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Letters often contain a code by accident. Excel rejects "0E+x", because it allows only one exponent, with a digit on both sides.
+        /// Letters often contain a code by accident. Excel rejects "0E+x", because it allows only one exponent, with a digit or a decimal point on both sides.
         /// </summary>
         private static bool AllowsBareLiterals(List<string> tokens)
         {
@@ -712,7 +746,7 @@ namespace ExcelNumberFormat
 
             return tokens.FindLastIndex(Token.IsExponent) == exponent
                 && tokens.FindIndex(Token.IsNumberPart) < exponent
-                && tokens.FindLastIndex(Token.IsPlaceholderOrDigit) > exponent;
+                && tokens.FindLastIndex(Token.IsNumberPart) > exponent;
         }
 
         /// <summary>
@@ -817,7 +851,7 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// After a colon or an AM/PM, Excel takes a . or / or , as text, and rejects a digit or an exponent. A run of commas prints one.
+        /// After a colon or an AM/PM, Excel takes a / or , as text, and rejects a digit or an exponent. A run of commas prints one.
         /// A % still scales the number.
         /// </summary>
         private static bool TryQuoteAfterNumber(List<string> tokens, out List<string> result)
@@ -837,7 +871,7 @@ namespace ExcelNumberFormat
                 if (token == "," && tokens[i - 1] == ",")
                     continue;
 
-                result.Add(token == ":" || token == "." || token == "/" || token == "," ? "\"" + token + "\"" : token);
+                result.Add(token == ":" || token == "/" || token == "," ? "\"" + token + "\"" : token);
             }
 
             return true;
@@ -861,12 +895,13 @@ namespace ExcelNumberFormat
 
         internal static int GetPercentCount(List<string> tokens)
         {
-            return tokens.FindAll(token => token == "%").Count;
+            return tokens.FindAll(Token.IsPercent).Count;
         }
 
-        private static void ParseMilliseconds(List<string> tokens, out List<string> result)
+        private static void ParseMilliseconds(List<string> tokens, List<char> points, out List<string> result)
         {
-            // if tokens form .0 through .000.., combine to single subsecond token
+            // if tokens form .0 through .000.., combine to single subsecond token. Another point prints the character of the format
+            var point = 0;
             result = new List<string>();
             for (var i = 0; i < tokens.Count; i++)
             {
@@ -883,7 +918,9 @@ namespace ExcelNumberFormat
                     if (zeros > 0)
                         result.Add("." + new string('0', zeros));
                     else
-                        result.Add(".");
+                        result.Add(points[point] == '.' ? "." : "\\" + points[point]);
+
+                    point++;
                 }
                 else
                 {
@@ -903,6 +940,13 @@ namespace ExcelNumberFormat
             {
                 syntaxError = false;
                 return dateCode;
+            }
+
+            var symbol = ReadNonAsciiSymbol(reader);
+            if (symbol != null)
+            {
+                syntaxError = false;
+                return symbol;
             }
 
             var offset = reader.Position;
@@ -956,6 +1000,32 @@ namespace ExcelNumberFormat
             var start = reader.Position;
             reader.Advance(length);
             return isAscii ? reader.Token(start, length) : new string(code, length);
+        }
+
+        /// <summary>
+        /// Reads a character that Excel takes for a symbol of a number, and returns null if there is none. Excel prints it as that symbol, but a % and the E of an exponent as they are.
+        /// </summary>
+        private static string ReadNonAsciiSymbol(Tokenizer reader)
+        {
+            var c = reader.Peek();
+            var symbol = c < 128 ? '\0' : NonAsciiCodes.GetSymbol((char)c);
+            var next = reader.Peek(1);
+            var length = symbol is '*' or 'E' ? 2 : 1;
+            if (symbol == '\0' || (symbol == '*' && next < 0) || (symbol == 'E' && next is not ('+' or '-')))
+                return null;
+
+            var start = reader.Position;
+            reader.Advance(length);
+            switch (symbol)
+            {
+                case '%':
+                case 'E':
+                    return reader.Token(start, length);
+                case '*':
+                    return "*" + (char)next;
+                default:
+                    return symbol.ToString();
+            }
         }
 
         /// <summary>
