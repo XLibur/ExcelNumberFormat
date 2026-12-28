@@ -712,7 +712,7 @@ namespace ExcelNumberFormat
 
             return tokens.FindLastIndex(Token.IsExponent) == exponent
                 && tokens.FindIndex(Token.IsNumberPart) < exponent
-                && tokens.FindLastIndex(Token.IsPlaceholderOrDigit) > exponent;
+                && tokens.FindLastIndex(Token.IsNumberPart) > exponent;
         }
 
         /// <summary>
