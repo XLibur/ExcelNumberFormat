@@ -1135,5 +1135,17 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Recorded with Excel 16. The last value is ##### in Excel, and the library shows the plain number
+        [Test]
+        [Arguments(1234567.5, "0,7 0/0", "1,234,5677 1/2")]
+        [Arguments(1234567.5, "0%0,7%0?/0", "12,345,675,00%07%00/1")]
+        [Arguments(1234567.5, "0-0,7-?/0", "1,234,56-77-1/2")]
+        [Arguments(1234567.5, "0-0,-0 0/0", "12345-6-7 1/2")]
+        [Arguments(1234567.5, "0,1-0/01%0-0", "1234567.5")]
+        public async Task TestFractionThousandSeparatorBeforeDigit(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }
