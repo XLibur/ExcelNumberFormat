@@ -27,7 +27,7 @@ namespace ExcelNumberFormat
             switch (node.Type)
             {
                 case SectionType.Number:
-                    return FormatNumber(ToDoubleHidingSign(value, node, culture), node.Number, culture);
+                    return FormatNumber(ToDoubleHidingSign(value, node, culture), node.Number, node.Numerals, culture);
 
                 case SectionType.Date:
                 case SectionType.Duration:
@@ -95,7 +95,7 @@ namespace ExcelNumberFormat
 
             var tokens = Parser.ReplaceAmPm(node.NumberWithAmPm, token =>
                 FormatDate(date, new Section() { Lcid = node.Lcid, TagIndex = node.TagIndex, DateTokens = DateToken.Create(new List<string>() { token }, node.Lcid, 0, out _) }, culture, 0, 0, 0));
-            var section = new Section() { HidesSign = node.HidesSign };
+            var section = new Section() { HidesSign = node.HidesSign, Numerals = node.Numerals };
             Parser.TryParseNumber(tokens, section);
             var text = Format(value, section, culture, isDate1904);
             if (!value.IsNegative || isDate1904)
@@ -162,7 +162,13 @@ namespace ExcelNumberFormat
 
         static string FormatGeneralNumber(double value, Section node, CultureInfo culture)
         {
-            return node.HasNumeralShape ? GeneralNumber.FormatLong(value, culture) : GeneralNumber.Format(value, culture);
+            var text = node.HasLongGeneral ? GeneralNumber.FormatLong(value, culture) : GeneralNumber.Format(value, culture);
+            if (node.Numerals == null || (node.HasNumeralsOfShape && text.Contains('E')))
+                return text;
+
+            var result = new StringBuilder(text);
+            node.Numerals.ReplaceNumber(result, 0);
+            return result.ToString();
         }
 
         static FormatValue ToDays(FormatValue value)
@@ -173,7 +179,7 @@ namespace ExcelNumberFormat
         /// <summary>
         /// The whole hours, minutes or seconds in a number of days, which Excel first rounds to the displayed fraction of a second. It shows 15 significant digits, as for any number.
         /// </summary>
-        static void AppendElapsedTime(StringBuilder result, double days, DateToken token, int digits)
+        static void AppendElapsedTime(StringBuilder result, double days, DateToken token, NumeralSystem numerals, int digits)
         {
             double elapsed;
             if (digits == 0)
@@ -186,7 +192,9 @@ namespace ExcelNumberFormat
                 elapsed = Math.Floor(units / (PowersOfTen[digits] * token.SecondsPerUnit));
             }
 
+            var start = result.Length;
             result.Append(RoundToFixed(elapsed, 0, 0).PadLeft(token.Digits, '0'));
+            numerals?.ReplaceNumber(result, start);
         }
 
         /// <summary>
@@ -338,6 +346,7 @@ namespace ExcelNumberFormat
         private static string FormatDate(ExcelDateTime date, Section node, CultureInfo culture, double days, double roundedDays, int fractionDigits)
         {
             var lcid = node.Lcid;
+            var numerals = node.Numerals;
             var hasReadDate = false;
             int year = 0, month = 0, day = 0;
             if (date != null)
@@ -359,13 +368,15 @@ namespace ExcelNumberFormat
                 switch (token.Kind)
                 {
                     case DateTokenKind.Year:
-                        var shownYear = year + token.YearOffset;
+                        // Excel leaves the calendar out of "yy" where date codes show words
+                        var hasOffset = !(token.Digits == 2 && numerals != null && numerals.HasDateWords);
+                        var shownYear = hasOffset ? year + token.YearOffset : year;
                         if (hasEraYears && hasJapaneseEras && JapaneseEra.TryGet(date.AdjustedDateTime, out var japaneseEra))
-                            AppendEraYear(result, date.Year - japaneseEra.StartYear + 1, 2, hasFirstYearName);
+                            AppendEraYear(result, date.Year - japaneseEra.StartYear + 1, 2, hasFirstYearName, numerals);
                         else if (hasEraYears)
-                            AppendPadded(result, year, 4);
+                            AppendPadded(result, year, 4, numerals);
                         else
-                            AppendPadded(result, token.Digits == 2 ? shownYear % 100 : shownYear, token.Digits);
+                            AppendPadded(result, token.Digits == 2 ? shownYear % 100 : shownYear, token.Digits, numerals);
 
                         break;
 
@@ -377,11 +388,15 @@ namespace ExcelNumberFormat
                             thaiYear = (thaiYear > 9999 ? thaiYear / 10 : thaiYear) % 100;
                         }
 
-                        AppendPadded(result, thaiYear, token.Digits);
+                        if (token.Digits == 2 && numerals != null && numerals.HasWords)
+                            AppendRepeatedYear(result, thaiYear, numerals);
+                        else
+                            AppendPadded(result, thaiYear, token.Digits, numerals);
+
                         break;
 
                     case DateTokenKind.Minute:
-                        AppendPadded(result, date.Minute, token.Digits);
+                        AppendPadded(result, date.Minute, token.Digits, numerals);
                         break;
 
                     case DateTokenKind.Month:
@@ -403,13 +418,13 @@ namespace ExcelNumberFormat
                         }
                         else
                         {
-                            AppendPadded(result, month, token.Digits);
+                            AppendPadded(result, month, token.Digits, numerals);
                         }
 
                         break;
 
                     case DateTokenKind.Day:
-                        AppendPadded(result, day, token.Digits);
+                        AppendPadded(result, day, token.Digits, numerals);
                         break;
 
                     case DateTokenKind.Weekday:
@@ -424,11 +439,11 @@ namespace ExcelNumberFormat
                         break;
 
                     case DateTokenKind.Hour:
-                        AppendPadded(result, node.DateContainsAmPm ? (date.Hour + 11) % 12 + 1 : date.Hour, token.Digits);
+                        AppendPadded(result, node.DateContainsAmPm ? (date.Hour + 11) % 12 + 1 : date.Hour, token.Digits, numerals);
                         break;
 
                     case DateTokenKind.Second:
-                        AppendPadded(result, date.Second, token.Digits);
+                        AppendPadded(result, date.Second, token.Digits, numerals);
                         break;
 
                     case DateTokenKind.Era:
@@ -443,9 +458,9 @@ namespace ExcelNumberFormat
                     case DateTokenKind.EraYear:
                         // Only the Japanese locale and calendar count years from the start of the era, all others print the year
                         if (hasJapaneseEras && JapaneseEra.TryGet(date.AdjustedDateTime, out japaneseEra))
-                            AppendEraYear(result, date.Year - japaneseEra.StartYear + 1, token.Digits, hasFirstYearName);
+                            AppendEraYear(result, date.Year - japaneseEra.StartYear + 1, token.Digits, hasFirstYearName, numerals);
                         else
-                            AppendPadded(result, year, 4);
+                            AppendPadded(result, year, 4, numerals);
 
                         break;
 
@@ -474,7 +489,9 @@ namespace ExcelNumberFormat
                         break;
 
                     case DateTokenKind.SubSecond:
+                        var subSecondStart = result.Length;
                         AppendSubSeconds(result, date.Millisecond, token.Digits);
+                        numerals?.ReplaceDigits(result, subSecondStart);
                         break;
 
                     case DateTokenKind.SystemDate:
@@ -486,7 +503,7 @@ namespace ExcelNumberFormat
                         break;
 
                     case DateTokenKind.Elapsed:
-                        AppendElapsedTime(result, hasReadDate ? GetRestOfDate(days, fractionDigits) : roundedDays, token, fractionDigits);
+                        AppendElapsedTime(result, hasReadDate ? GetRestOfDate(days, fractionDigits) : roundedDays, token, numerals, fractionDigits);
                         break;
 
                     case DateTokenKind.General:
@@ -520,14 +537,26 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Appends the year of a Japanese era. The first year can have the name 元, which is gannen.
+        /// Appends the year of a Japanese era. The first year can have the name 元, which is gannen. Excel shows the digit one instead where date codes show words.
         /// </summary>
-        private static void AppendEraYear(StringBuilder result, int year, int digits, bool hasFirstYearName)
+        private static void AppendEraYear(StringBuilder result, int year, int digits, bool hasFirstYearName, NumeralSystem numerals)
         {
             if (year == 1 && hasFirstYearName)
-                result.Append('元');
+                result.Append(numerals != null && numerals.HasDateWords ? NumeralSystem.GetDigit(numerals, '1') : '元');
             else
-                AppendPadded(result, year, digits);
+                AppendPadded(result, year, digits, numerals);
+        }
+
+        /// <summary>
+        /// Appends what "bb" shows in a numeral system with words. Excel has a defect there: the two digits of the year replace the two characters before them, and then appear again.
+        /// </summary>
+        private static void AppendRepeatedYear(StringBuilder result, int year, NumeralSystem numerals)
+        {
+            result.Length = Math.Max(0, result.Length - 2);
+            var start = result.Length;
+            AppendPadded(result, year, 2);
+            AppendPadded(result, year, 2);
+            numerals.ReplaceDigits(result, start);
         }
 
         /// <summary>
@@ -604,6 +633,16 @@ namespace ExcelNumberFormat
         private static readonly string[] PaddedFormats = { "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9" };
 
         /// <summary>
+        /// Appends the number of a date code in the digits or words of the section, see <see cref="AppendPadded(StringBuilder, long, int)"/>.
+        /// </summary>
+        private static void AppendPadded(StringBuilder result, long value, int digits, NumeralSystem numerals)
+        {
+            var start = result.Length;
+            AppendPadded(result, value, digits);
+            numerals?.ReplaceDateNumber(result, start);
+        }
+
+        /// <summary>
         /// Appends a number left-padded with zeros to at least the given number of digits, like ToString("D" + digits) does.
         /// </summary>
         private static void AppendPadded(StringBuilder result, long value, int digits)
@@ -640,7 +679,7 @@ namespace ExcelNumberFormat
             }
         }
 
-        static string FormatNumber(double value, DecimalSection format, CultureInfo culture)
+        static string FormatNumber(double value, DecimalSection format, NumeralSystem numerals, CultureInfo culture)
         {
             // NaN and infinity have no digits to lay out
             if (double.IsNaN(value) || double.IsInfinity(value))
@@ -653,7 +692,7 @@ namespace ExcelNumberFormat
             var sign = value < 0 && valueString.AsSpan().IndexOfAnyInRange('1', '9') >= 0;
 
             var result = StringBuilderCache.Acquire();
-            FormatNumber(valueString, sign, format.BeforeDecimal, format.DecimalSeparator, format.AfterDecimal, format.ThousandSeparator, culture, result);
+            FormatNumber(valueString, sign, format.BeforeDecimal, format.DecimalSeparator, format.AfterDecimal, format.ThousandSeparator, numerals, culture, result);
             var text = StringBuilderCache.GetStringAndRelease(result);
             return text.Length > MaxTextLength ? null : text;
         }
@@ -661,7 +700,7 @@ namespace ExcelNumberFormat
         /// <summary>
         /// Lays out a number that is rounded already, with a point before its decimals if it has any.
         /// </summary>
-        static void FormatNumber(string valueString, bool sign, List<string> beforeDecimal, bool decimalSeparator, List<string> afterDecimal, bool thousandSeparator, CultureInfo culture, StringBuilder result)
+        static void FormatNumber(string valueString, bool sign, List<string> beforeDecimal, bool decimalSeparator, List<string> afterDecimal, bool thousandSeparator, NumeralSystem numerals, CultureInfo culture, StringBuilder result)
         {
             var decimalPoint = valueString.IndexOf('.');
             var thousandsString = decimalPoint < 0 ? valueString : valueString.Substring(0, decimalPoint);
@@ -676,7 +715,7 @@ namespace ExcelNumberFormat
             {
                 // Without a placeholder, as in the format "1", there is no place for the digits
                 if (beforeDecimal.Exists(Token.IsPlaceholder))
-                    FormatThousands(thousandsString, thousandSeparator, false, beforeDecimal, culture, result);
+                    FormatThousands(thousandsString, thousandSeparator, false, beforeDecimal, numerals, culture, result);
                 else
                     result.Append(GetLiterals(beforeDecimal));
             }
@@ -687,7 +726,7 @@ namespace ExcelNumberFormat
 
             if (afterDecimal != null)
             {
-                FormatDecimals(decimalString, afterDecimal, result);
+                FormatDecimals(decimalString, afterDecimal, numerals, result);
             }
         }
 
@@ -729,7 +768,7 @@ namespace ExcelNumberFormat
         /// <summary>
         /// Prints right-aligned, left-padded integer before the decimal separator. With optional most-significant zero.
         /// </summary>
-        public static void FormatThousands(string valueString, bool thousandSeparator, bool significantZero, List<string> tokens, CultureInfo culture, StringBuilder result)
+        public static void FormatThousands(string valueString, bool thousandSeparator, bool significantZero, List<string> tokens, NumeralSystem numerals, CultureInfo culture, StringBuilder result)
         {
             var significant = false;
             var formatDigits = GetDigitCount(tokens);
@@ -751,7 +790,7 @@ namespace ExcelNumberFormat
             for (; digitIndex < (valueString.Length - formatDigits); digitIndex++)
             {
                 significant = true;
-                result.Append(valueString[digitIndex]);
+                result.Append(NumeralSystem.GetDigit(numerals, valueString[digitIndex]));
 
                 if (thousandSeparator)
                     FormatThousandSeparator(valueString, digitIndex, culture.NumberFormat.NumberGroupSeparator, result);
@@ -766,7 +805,7 @@ namespace ExcelNumberFormat
                     var c = valueString[digitIndex];
                     if (c != '0' || (significantZero && digitIndex == valueString.Length - 1)) significant = true;
 
-                    FormatPlaceholder(token, c, significant, result);
+                    FormatPlaceholder(token, c, significant, numerals, result);
 
                     if (thousandSeparator && (significant || token.Equals("0")))
                         FormatThousandSeparator(valueString, digitIndex, culture.NumberFormat.NumberGroupSeparator, result);
@@ -794,7 +833,7 @@ namespace ExcelNumberFormat
         /// <summary>
         /// Prints left-aligned, right-padded integer after the decimal separator. Does not print significant zero.
         /// </summary>
-        public static void FormatDecimals(string valueString, List<string> tokens, StringBuilder result)
+        public static void FormatDecimals(string valueString, List<string> tokens, NumeralSystem numerals, StringBuilder result)
         {
             var significant = true;
             var unpaddedDigits = valueString.Length;
@@ -812,7 +851,7 @@ namespace ExcelNumberFormat
                     var c = valueString[valueIndex];
                     significant = valueIndex < unpaddedDigits;
 
-                    FormatPlaceholder(token, c, significant, result);
+                    FormatPlaceholder(token, c, significant, numerals, result);
                     valueIndex++;
                 }
                 else
@@ -873,7 +912,7 @@ namespace ExcelNumberFormat
             }
 
             var result = StringBuilderCache.Acquire();
-            FormatNumber(mantissa, value < 0, beforeDecimal, node.DecimalSeparator, node.AfterDecimal, node.ThousandSeparator, culture, result);
+            FormatNumber(mantissa, value < 0, beforeDecimal, node.DecimalSeparator, node.AfterDecimal, node.ThousandSeparator, format.Numerals, culture, result);
 
             result.Append(node.ExponentialToken[0]);
             result.Append(GetLiterals(node.PowerPrefix));
@@ -888,14 +927,14 @@ namespace ExcelNumberFormat
             }
 
             if (node.Power.Exists(Token.IsPlaceholder))
-                FormatThousands(Math.Abs(exponent).ToString(CultureInfo.InvariantCulture), node.ThousandSeparator, true, node.Power, culture, result);
+                FormatThousands(Math.Abs(exponent).ToString(CultureInfo.InvariantCulture), node.ThousandSeparator, true, node.Power, format.Numerals, culture, result);
             else
                 result.Append(GetLiterals(node.Power));
 
             if (node.PowerAfterDecimal != null)
             {
                 result.Append(culture.NumberFormat.NumberDecimalSeparator);
-                FormatDecimals("", node.PowerAfterDecimal, result);
+                FormatDecimals("", node.PowerAfterDecimal, format.Numerals, result);
             }
 
             return StringBuilderCache.GetStringAndRelease(result);
@@ -1021,7 +1060,11 @@ namespace ExcelNumberFormat
 
                 // Excel shows the 0 of "0 0/8" too, but not for a last # directly before a numerator that starts with 0, as in "# 0/8"
                 var significantZero = numerator == 0 && !(lastPlaceholder == "#" && firstNumeratorPlaceholder == "0");
-                FormatThousands(SignificantDigits.FromDouble(whole).ToWhole(), format.Fraction.ThousandSeparator, significantZero, format.Fraction.IntegerPart, culture, result);
+                FormatThousands(SignificantDigits.FromDouble(whole).ToWhole(), format.Fraction.ThousandSeparator, significantZero, format.Fraction.IntegerPart, format.Numerals, culture, result);
+
+                // Excel keeps the usual 0 where a # shows a zero, also next to a fraction that it shows as in "# ?0/8"
+                if (significantZero && integral == 0 && lastPlaceholder == "#" && format.Numerals != null)
+                    result[result.Length - 1] = '0';
 
                 // After an integer part that shows no 0, Excel keeps the literals if the last integer placeholder is 0. It blanks them if that is ? or the numerator starts with ?, and drops them otherwise.
                 // It cannot show the value then if it added the numerator's placeholder. With a numerator of only digits, it keeps the literals.
@@ -1045,16 +1088,16 @@ namespace ExcelNumberFormat
             var fraction = new StringBuilder();
 
             if (format.Fraction.Numerator.Exists(Token.IsPlaceholder))
-                FormatThousands(numeratorString, false, true, format.Fraction.Numerator, culture, fraction);
+                FormatThousands(numeratorString, false, true, format.Fraction.Numerator, format.Numerals, culture, fraction);
             else
                 fraction.Append(GetLiterals(format.Fraction.Numerator));
 
-            FormatFractionSuffix(format.Fraction.AfterImpliedNumerator, new DenominatorSuffixWriter(string.Empty, 0, 0, false), fraction);
+            FormatFractionSuffix(format.Fraction.AfterImpliedNumerator, new DenominatorSuffixWriter(string.Empty, 0, 0, false), format.Numerals, fraction);
 
             fraction.Append("/");
 
             if (format.Fraction.DenominatorPrefix != null)
-                FormatThousands("", false, false, format.Fraction.DenominatorPrefix, culture, fraction);
+                FormatThousands("", false, false, format.Fraction.DenominatorPrefix, format.Numerals, culture, fraction);
 
             var denominatorStart = fraction.Length;
             DenominatorSuffixWriter suffixWriter;
@@ -1091,7 +1134,8 @@ namespace ExcelNumberFormat
                 suffixWriter = new DenominatorSuffixWriter(string.Empty, blanks, zeros, false, groupSeparator);
             }
 
-            var hiddenEnd = FormatFractionSuffix(format.Fraction.DenominatorSuffix, suffixWriter, fraction);
+            format.Numerals?.ReplaceDigits(fraction, denominatorStart);
+            var hiddenEnd = FormatFractionSuffix(format.Fraction.DenominatorSuffix, suffixWriter, format.Numerals, fraction);
             if (suffixWriter.IsUnprintable)
             {
                 StringBuilderCache.GetStringAndRelease(result);
@@ -1107,7 +1151,7 @@ namespace ExcelNumberFormat
                 result.Append(integerSuffix).Append(fraction);
 
             var fractionSuffixStart = result.Length;
-            hiddenEnd = FormatFractionSuffix(format.Fraction.FractionSuffix, suffixWriter, result);
+            hiddenEnd = FormatFractionSuffix(format.Fraction.FractionSuffix, suffixWriter, format.Numerals, result);
             fullLength += result.Length - fractionSuffixStart;
 
             if (hideFraction)
@@ -1156,9 +1200,9 @@ namespace ExcelNumberFormat
             return text.Length;
         }
 
-        static int FormatFractionSuffix(List<string> tokens, DenominatorSuffixWriter suffixWriter, StringBuilder result)
+        static int FormatFractionSuffix(List<string> tokens, DenominatorSuffixWriter suffixWriter, NumeralSystem numerals, StringBuilder result)
         {
-            return tokens == null ? result.Length : suffixWriter.Format(tokens, result);
+            return tokens == null ? result.Length : suffixWriter.Format(tokens, numerals, result);
         }
 
         /// <summary>
@@ -1283,8 +1327,6 @@ namespace ExcelNumberFormat
 
         /// <summary>
         /// Prints a denominator when there is a decimal point before the slash. Its digits start at the first placeholder then, as decimals do.
-        /// Excel's rule for the placeholders left over, found by testing Excel 16: a 0 prints a zero, and a # or ? prints nothing or a space.
-        /// But a # or ? after a different placeholder without a digit makes up for that one with a zero: 1 with 00# is 100, with #?# it is "1 0".
         /// </summary>
         /// <param name="digits">The digits of the denominator</param>
         /// <param name="placeholders">The placeholders of the denominator</param>
@@ -1292,46 +1334,22 @@ namespace ExcelNumberFormat
         /// <param name="unused">The number of placeholders without a digit that nothing made up for</param>
         static void FormatDenominatorAfterPoint(string digits, List<string> placeholders, StringBuilder result, out int unused)
         {
-            result.Append(digits);
+            var writer = new DecimalPlaceholderWriter(digits, 0);
+            foreach (var placeholder in placeholders)
+                writer.Append(placeholder, result);
 
-            // Above 0 for zeros, below 0 for blanks
-            var balance = 0;
-            string blankToken = null;
-            for (var i = digits.Length; i < placeholders.Count; i++)
-            {
-                var token = placeholders[i];
-                if (token == "0")
-                {
-                    result.Append('0');
-                    balance++;
-                    blankToken = null;
-                }
-                else if (balance == 0 || blankToken == token)
-                {
-                    if (token == "?")
-                        result.Append(' ');
-                    balance--;
-                    blankToken = token;
-                }
-                else
-                {
-                    result.Append('0');
-                    balance -= Math.Sign(balance);
-                    blankToken = null;
-                }
-            }
-
-            unused = Math.Abs(balance);
+            unused = writer.Unmatched;
         }
 
-        static void FormatPlaceholder(string token, char c, bool significant, StringBuilder result)
+        static void FormatPlaceholder(string token, char c, bool significant, NumeralSystem numerals, StringBuilder result)
         {
+            c = NumeralSystem.GetDigit(numerals, c);
             if (token == "0")
             {
                 if (significant)
                     result.Append(c);
                 else
-                    result.Append("0");
+                    result.Append(NumeralSystem.GetDigit(numerals, '0'));
             }
             else if (token == "#")
             {

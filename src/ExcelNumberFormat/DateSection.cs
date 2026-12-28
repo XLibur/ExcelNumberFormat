@@ -29,7 +29,7 @@ namespace ExcelNumberFormat
                     continue;
                 }
 
-                if (Token.IsPlaceholderOrDigit(token) || Token.IsExponent(token) || (token == "%" && !allowsPercent))
+                if (Token.IsPlaceholderOrDigit(token) || Token.IsExponent(token) || (Token.IsPercent(token) && !allowsPercent))
                     return false;
 
                 if ((token == "." || token == "/") && !hasStarted)

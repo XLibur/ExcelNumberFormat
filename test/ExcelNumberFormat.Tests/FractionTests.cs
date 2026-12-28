@@ -1100,5 +1100,52 @@ namespace ExcelNumberFormat.Tests
         {
             await Test(value, format, expected);
         }
+
+        // Each comma that scales the value moves the exponent, so the whole part shows how many there are. Without an integer part Excel shows #####,
+        // because one comma multiplies by 10^253, and the library shows the plain number. Recorded with Excel 16
+        [Test]
+        [Arguments(0.3, "0/0-.,", "0.3")]
+        [Arguments(1234.5, "./0-.,", "1234.5")]
+        [Arguments(0.3, "0/0-.,.0", "0.3")]
+        [Arguments(0.3, "0/0-.,0", "2/7-.0")]
+        [Arguments(0.3, "0/0-.,-.", "2/7-.-.")]
+        [Arguments(0.3, "0%%%%%%%%%%%% 0/0-0,-0", "300000000000000000000000%%%%%%%%%%%% 0/1-0-0")]
+        [Arguments(0.3, "0%%%%%%%%%%%% 0/0-0,.-0", "300000000000000000000000%%%%%%%%%%%% 0/1-0.-0")]
+        [Arguments(0.3, "0%%%%%%%%%%%% 0/0--0,.", "300000000000000000000%%%%%%%%%%%% 0/1--0.")]
+        [Arguments(0.3, "0%%%%%%%%%%%% 0/0-.,.0", "300000000000000000000%%%%%%%%%%%% 0/1-..0")]
+        [Arguments(0.3, "0%%%%%%%%%%%% 0/0-.,,", "300000000000000000%%%%%%%%%%%% 0/1-.")]
+        public async Task TestFractionCommaScale(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Recorded with Excel 16
+        [Test]
+        [Arguments(0.3, "0/0-.00#", "2/7-.000")]
+        [Arguments(0.3, "0/0-.00?", "2/7-.000")]
+        [Arguments(0.3, "0/0-0.000-?", "2/7-0.000-0")]
+        [Arguments(0.3, "./0-0-0#", "2./7-0-0")]
+        [Arguments(0.3, "./0-0-0?", "2./7-0-0 ")]
+        [Arguments(1234.5, "./0-0.0#", "2469./2-0.0")]
+        [Arguments(0.3, "./0-00#0#", "2./7-0000")]
+        [Arguments(0.3, "./000#0#", "3./100000")]
+        [Arguments(1234.5, "./000#0#", "2469./20000")]
+        [Arguments(1234.0625, "./7-.?", "19745./7-6. ")]
+        public async Task TestFractionPlaceholdersAfterPoint(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Recorded with Excel 16. The last value is ##### in Excel, and the library shows the plain number
+        [Test]
+        [Arguments(1234567.5, "0,7 0/0", "1,234,5677 1/2")]
+        [Arguments(1234567.5, "0%0,7%0?/0", "12,345,675,00%07%00/1")]
+        [Arguments(1234567.5, "0-0,7-?/0", "1,234,56-77-1/2")]
+        [Arguments(1234567.5, "0-0,-0 0/0", "12345-6-7 1/2")]
+        [Arguments(1234567.5, "0,1-0/01%0-0", "1234567.5")]
+        public async Task TestFractionThousandSeparatorBeforeDigit(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
     }
 }

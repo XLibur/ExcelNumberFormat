@@ -295,6 +295,85 @@ namespace ExcelNumberFormat.Tests
             await Assert.That(new NumberFormat(format).IsValid).IsEqualTo(isValid);
         }
 
+        // Excel takes some characters for a digit, another placeholder, a separator, a point, a % or the E of an exponent. Recorded with Excel 16
+        [Test]
+        [Arguments(408.4912697209919, "٠", "408")]
+        [Arguments(408.4912697209919, "٠٠٠٠", "0408")]
+        [Arguments(408.4912697209919, "०", "408")]
+        [Arguments(408.4912697209919, "〇〇〇〇", "0408")]
+        [Arguments(408.4912697209919, "⓿", "408")]
+        [Arguments(408.4912697209919, "꯰", "408")]
+        [Arguments(408.4912697209919, "؞", "408")]
+        [Arguments(408.4912697209919, "⁗⁗⁗⁗", "408")]
+        [Arguments(408.4912697209919, "⁇⁇⁇⁇", " 408")]
+        [Arguments(408.4912697209919, "꘏꘏꘏꘏", " 408")]
+        [Arguments(408.4912697209919, "\u2024\u2024", "408..")]
+        [Arguments(408.4912697209919, "⁒⁒", "$$")]
+        [Arguments(408.4912697209919, "⁒#,##٠.٠٠", "$408.49")]
+        [Arguments(408.4912697209919, "⁏⁏", "⁏⁏")]
+        [Arguments(408.4912697209919, "٠⁏;-٠⁏;⁒", "40849⁏")]
+        [Arguments(408.4912697209919, "#⁏ ?/?", "40849⁏ 1/8")]
+        [Arguments(408.4912697209919, "0⁏/0", "326793⁏/8")]
+        [Arguments(408.4912697209919, "h;⁏", "11")]
+        [Arguments(408.4912697209919, "# ⁇/⁇⁇", "408 28/57")]
+        [Arguments(408.4912697209919, "٠/٠٠٠", "350894/859")]
+        [Arguments(408.4912697209919, "٠.٠,", "0.4")]
+        [Arguments(408.4912697209919, "[<5]٠\u037E[>9]٠⁏;General", "40849⁏")]
+        [Arguments(408.4912697209919, "٠1", "4081")]
+        [Arguments(408.4912697209919, "0É+0", "4É+2")]
+        [Arguments(408.4912697209919, "0.0é-0", "4.1é2")]
+        [Arguments(408.4912697209919, "0É-0", "4É2")]
+        [Arguments(408.4912697209919, "0,É+0", "4É+2")]
+        [Arguments(408.4912697209919, "#,##٠É+0", "408É+0")]
+        [Arguments(408.4912697209919, "[Red]٠;[Blue]؞", "408")]
+        [Arguments(408.4912697209919, "h\u2024s", "11\u202426")]
+        [Arguments(408.4912697209919, "h.\u2024.0", "11.\u2024.7")]
+        [Arguments(408.4912697209919, "0:.\u2024", "408:.\u2024")]
+        [Arguments(408.4912697209919, "0:⳹x\u2024", "408:⳹x\u2024")]
+        [Arguments(408.4912697209919, "0AM/PM\u2024.⳹", "408AM\u2024.⳹")]
+        [Arguments(408.4912697209919, "B1\u2024", "\u2024")]
+        [Arguments(408.4912697209919, "0\u20240\u2024", "408.5.")]
+        [Arguments(408.4912697209919, "ss.٠٠٠", "25.704")]
+        [Arguments(408.4912697209919, "h:mm:ss.٠٠", "11:47:25.70")]
+        [Arguments(408.4912697209919, "mm:ss⳹〇", "47:25.7")]
+        [Arguments(408.4912697209919, ":.٠", ":.7")]
+        [Arguments(408.4912697209919, "B1h.٠", "11.7")]
+        [Arguments(408.4912697209919, "ƀ1", "")]
+        [Arguments(408.4912697209919, "ƀ1d", "11")]
+        [Arguments(408.4912697209919, "Ḃ2yyyy", "1318")]
+        [Arguments(408.4912697209919, "ḃ1B1d", "11")]
+        [Arguments(408.4912697209919, "[Red]ⓑ1h", "11")]
+        public async Task NonAsciiSymbols(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // The zeros of a second are one character, with no brackets between them. A symbol does not count in brackets. Recorded with Excel 16
+        [Test]
+        [Arguments("0;0;0;⁏@")]
+        [Arguments("٠h")]
+        [Arguments("٠General")]
+        [Arguments("General٠")]
+        [Arguments("٠@")]
+        [Arguments("[$-4٠9]d")]
+        [Arguments("ss.٠0")]
+        [Arguments("ss.0٠")]
+        [Arguments("ss.٠↉꯰")]
+        [Arguments("ss.0[Red]0")]
+        [Arguments("ss.0[$-409]0")]
+        [Arguments("ss.٠[Red]٠")]
+        [Arguments("B1٠")]
+        [Arguments("ƀ1 0")]
+        [Arguments("hÉ+")]
+        [Arguments("É")]
+        [Arguments("xÉ+0")]
+        [Arguments("0É+0É+0")]
+        [Arguments("\u02C9")]
+        public async Task NonAsciiSymbolsThatAreInvalid(string format)
+        {
+            await Assert.That(new NumberFormat(format).IsValid).IsFalse();
+        }
+
         // Recorded with Excel 16
         [Test]
         [Arguments("aaa0", false)]
