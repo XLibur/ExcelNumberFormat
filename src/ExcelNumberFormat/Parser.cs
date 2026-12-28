@@ -71,7 +71,15 @@ namespace ExcelNumberFormat
             ReplaceSystemFormats(sections);
 
             for (var i = 0; i < sections.Count; i++)
-                sections[i].HidesSign = HidesSign(sections, i);
+            {
+                var section = sections[i];
+                section.HidesSign = HidesSign(sections, i);
+
+                // Excel applies the locale of the first section to all, but a numeral shape only to its own
+                var localeNumerals = NumeralSystem.Find(sections[0].Lcid);
+                section.Numerals = localeNumerals ?? NumeralSystem.Find(sections[0].Lcid, section.NumeralShape);
+                section.HasNumeralsOfShape = localeNumerals == null;
+            }
 
             return sections;
         }
@@ -261,6 +269,7 @@ namespace ExcelNumberFormat
             endedWithSeparator = false;
             var invalidBrackets = false;
             var bracketKinds = BracketKinds.None;
+            var numeralShape = 0;
             bool hasDateParts = false;
             bool hasDurationParts = false;
             bool hasGeneralPart = false;
@@ -380,8 +389,11 @@ namespace ExcelNumberFormat
                         lcid = ParseLcid(expression, out tagIndex, out variant, out monthCasesIndex);
                         hasLocale = true;
                     }
-                    else if (IsNumeralShape(expression))
+                    else if (TryParseNumeralShape(expression, out var parseNumeralShape))
+                    {
                         kind = BracketKinds.NumeralShape;
+                        numeralShape = parseNumeralShape;
+                    }
                     else if (IsLanguage(expression))
                         kind = BracketKinds.Language;
 
@@ -512,7 +524,8 @@ namespace ExcelNumberFormat
                 Variant = variant,
                 MonthCasesIndex = monthCasesIndex,
                 Calendar = LocaleCode.GetDateCalendar(lcid, hasHijriPrefix),
-                HasNumeralShape = (bracketKinds & BracketKinds.NumeralShape) != 0
+                NumeralShape = numeralShape,
+                HasLongGeneral = numeralShape != 0 && !(numeralShape == 4 && hasLocale)
             };
 
             if (hasDateParts)
@@ -1081,10 +1094,13 @@ namespace ExcelNumberFormat
         /// <summary>
         /// [DBNum1] to [DBNum4]. Excel ignores what follows the digit.
         /// </summary>
-        private static bool IsNumeralShape(string token)
+        private static bool TryParseNumeralShape(string token, out int shape)
         {
+            const string Prefix = "dbnum";
             var tokenizer = new Tokenizer(token);
-            return tokenizer.ReadString("dbnum", true) && tokenizer.ReadOneOf("1234");
+            var isShape = tokenizer.ReadString(Prefix, true) && tokenizer.ReadOneOf("1234");
+            shape = isShape ? token[Prefix.Length] - '0' : 0;
+            return isShape;
         }
 
         /// <summary>
