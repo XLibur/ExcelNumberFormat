@@ -46,9 +46,14 @@ namespace ExcelNumberFormat
         public int TagIndex { get; set; } = LocaleCode.NoTag;
 
         /// <summary>
-        /// Whether the first year of a Japanese era has the name 元 and not the number 1, as the language tag ja-JP-x-gannen asks for.
+        /// What the private part of the language tag changes, as in [$-ja-JP-x-gannen].
         /// </summary>
-        public bool HasFirstYearName { get; set; }
+        public LanguageVariant Variant { get; set; }
+
+        /// <summary>
+        /// The index in <see cref="MonthCases.Tags"/> of the language tag, or -1 if the genitive names of its months are the usual ones.
+        /// </summary>
+        public int MonthCasesIndex { get; set; } = LocaleCode.NoTag;
 
         /// <summary>
         /// The calendar for the year, the number of the month and the day.

@@ -224,7 +224,8 @@ namespace ExcelNumberFormat
         }
 
         /// <summary>
-        /// Number of fractional second digits requested by a ".0" token, or 0 if there is none. Excel supports up to 3.
+        /// The most fractional second digits that a ".0" token of the section requests, or 0 if there is none. Excel supports up to 3.
+        /// Excel rounds the value once to these digits. A token with fewer digits drops the others.
         /// </summary>
         static int GetFractionDigits(List<string> tokens)
         {
@@ -232,7 +233,7 @@ namespace ExcelNumberFormat
             foreach (var token in tokens)
             {
                 if (Token.IsSubSecond(token))
-                    digits = Math.Min(token.Length - 1, 3);
+                    digits = Math.Max(digits, Math.Min(token.Length - 1, 3));
             }
 
             return digits;
@@ -348,8 +349,8 @@ namespace ExcelNumberFormat
             // Excel shows the first year of an era as a name only after the era as "gg" or "ggg"
             var hasFirstYearName = false;
 
-            // After an era, "yyyy" and "yy" show the year of the era, as they do anywhere in the Japanese calendar
-            var hasJapaneseYears = LocaleCode.HasJapaneseYears(lcid);
+            // "yyyy" and "yy" show the same year as "e" anywhere in the Japanese calendar, and after an era in the Japanese language, also in a calendar without eras
+            var hasEraYears = LocaleCode.HasJapaneseYears(lcid);
             var result = StringBuilderCache.Acquire();
             foreach (var token in node.DateTokens)
             {
@@ -359,8 +360,10 @@ namespace ExcelNumberFormat
                 {
                     case DateTokenKind.Year:
                         var shownYear = year + token.YearOffset;
-                        if (hasJapaneseYears && JapaneseEra.TryGet(date.AdjustedDateTime, out var japaneseEra))
+                        if (hasEraYears && hasJapaneseEras && JapaneseEra.TryGet(date.AdjustedDateTime, out var japaneseEra))
                             AppendEraYear(result, date.Year - japaneseEra.StartYear + 1, 2, hasFirstYearName);
+                        else if (hasEraYears)
+                            AppendPadded(result, year, 4);
                         else
                             AppendPadded(result, token.Digits == 2 ? shownYear % 100 : shownYear, token.Digits);
 
@@ -392,11 +395,11 @@ namespace ExcelNumberFormat
                         }
                         else if (token.Digits == 4)
                         {
-                            result.Append(GetDateNames(node, token, culture, year).MonthNames[month - 1]);
+                            result.Append(GetMonthName(node, token, culture, year, month));
                         }
                         else if (token.Digits == 5)
                         {
-                            AppendMonthInitial(result, GetDateNames(node, token, culture, year).MonthNames[month - 1], HasHebrewNames(node));
+                            AppendMonthInitial(result, GetMonthName(node, token, culture, year, month), HasHebrewNames(node));
                         }
                         else
                         {
@@ -433,8 +436,8 @@ namespace ExcelNumberFormat
                         if (hasJapaneseEras && JapaneseEra.TryGet(date.AdjustedDateTime, out japaneseEra))
                             result.Append(token.Digits == 1 ? japaneseEra.Initial : token.Digits == 2 ? japaneseEra.ShortName : japaneseEra.Name);
 
-                        hasFirstYearName |= node.HasFirstYearName && token.Digits > 1;
-                        hasJapaneseYears |= hasJapaneseEras;
+                        hasFirstYearName |= node.Variant == LanguageVariant.FirstYearName && token.Digits > 1;
+                        hasEraYears |= LocaleCode.IsJapanese(lcid);
                         break;
 
                     case DateTokenKind.EraYear:
@@ -525,6 +528,15 @@ namespace ExcelNumberFormat
 
             var isCommonYear = node.Calendar == DateCalendar.Hebrew && !HebrewCalendar.IsLeapYear(year);
             return LocaleCode.GetDateNames(node.Lcid, node.TagIndex, node.Calendar == DateCalendar.HijriPrefix, isCommonYear) ?? culture.DateTimeFormat;
+        }
+
+        /// <summary>
+        /// The name that "mmmm" shows, in the case that the private part of the language tag asks for.
+        /// </summary>
+        private static string GetMonthName(Section node, DateToken token, CultureInfo culture, int year, int month)
+        {
+            var name = GetDateNames(node, token, culture, year).MonthNames[month - 1];
+            return node.Calendar == DateCalendar.HijriPrefix ? name : LocaleCode.ChangeMonthCase(name, month, node);
         }
 
         /// <summary>

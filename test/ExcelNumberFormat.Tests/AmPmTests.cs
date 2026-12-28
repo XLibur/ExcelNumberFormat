@@ -53,5 +53,51 @@ namespace ExcelNumberFormat.Tests
             await Assert.That(Format(Evening, "[$-409]h:mm AM/PM", cs)).IsEqualTo("6:00 PM");
             await Assert.That(Format(Evening, "[$-1010409]h:mm AM/PM", cs)).IsEqualTo("6:00 PM");
         }
+
+        // After B1 or B2, a point before an AM/PM is a literal and not a number. Recorded with Excel 16
+        [Test]
+        [Arguments(43600.0, "B1.AM/PM", ".AM")]
+        [Arguments(43600.76, "B1.AM/PM", ".PM")]
+        [Arguments(43600.76, "B1..AM/PM", "..PM")]
+        [Arguments(43600.76, "B1.AM/PM.", ".PM.")]
+        [Arguments(43600.76, "B1.\"x\"AM/PM", ".xPM")]
+        [Arguments(43600.76, "B1.,AM/PM", ".,PM")]
+        [Arguments(43600.76, "B1.%AM/PM", ".%PM")]
+        [Arguments(43600.76, "B1.AM/PM%", ".PM%")]
+        [Arguments(43600.76, "B1.0AM/PM", ".0PM")]
+        [Arguments(43600.0, "B1.AM/PMGeneral", ".AM0.499999803")]
+        [Arguments(43600.76, "B1.AM/PMGeneral", ".PM24.49999998")]
+        [Arguments(43600.76, "B1.GeneralAM/PM", ".24.49999998PM")]
+        [Arguments(43600.76, "B1General.AM/PM", "24.49999998.PM")]
+        [Arguments(43600.76, "B1-.AM/PM", "-.PM")]
+        [Arguments(43600.76, "B1.AM/PM.0", ".PM.0")]
+        [Arguments(43600.76, "B1.AM/PM:", ".PM:")]
+        [Arguments(43600.76, "B1.A/P", ".P")]
+        [Arguments(43600.76, "B2.AM/PM", ".PM")]
+        [Arguments(43600.76, "B2.A/PGeneral", ".P24.49999998")]
+        [Arguments(43600.76, "B1[$-404].AM/PM", ".下午")]
+        [Arguments(43600.76, "[$-409]B1.AM/PM", ".PM")]
+        [Arguments(43600.76, "B1[Red].AM/PMGeneral", ".PM24.49999998")]
+        [Arguments(43600.76, "B1.AM/PM;0", ".PM")]
+        [Arguments(43600.76, "0;B1.AM/PM", "43601")]
+        [Arguments(43600.76, ".AM/PM", "43601.PM")]
+        [Arguments(43600.76, "B1/AM/PM", "/PM")]
+        public async Task PointBeforeAmPmAfterACalendarPrefix(double value, string format, string expected)
+        {
+            await Test(value, format, expected);
+        }
+
+        // Recorded with Excel 16, which takes these as a section for text
+        [Test]
+        [Arguments("B1.AM/PM@", ".AMtxt")]
+        [Arguments("B1.@AM/PM", ".txtAM")]
+        [Arguments("B2/AM/PM@", "/AMtxt")]
+        [Arguments("B1:.AM/PM@", ":.AMtxt")]
+        [Arguments("B1.A/P@", ".Atxt")]
+        [Arguments("0;0;0;B1.AM/PM", ".AM")]
+        public async Task PointBeforeAmPmInASectionForText(string format, string expected)
+        {
+            await Assert.That(Format("txt", format, CultureInfo.InvariantCulture)).IsEqualTo(expected);
+        }
     }
 }
