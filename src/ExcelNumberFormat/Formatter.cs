@@ -399,7 +399,7 @@ namespace ExcelNumberFormat
                         }
                         else if (token.Digits == 3)
                         {
-                            result.Append(GetDateNames(node, token, culture, year).AbbreviatedMonthNames[month - 1]);
+                            result.Append(GetName(GetDateNames(node, token, culture, year).AbbreviatedMonthNames, month));
                         }
                         else if (token.Digits == 4)
                         {
@@ -579,8 +579,16 @@ namespace ExcelNumberFormat
         /// </summary>
         private static string GetMonthName(Section node, DateToken token, CultureInfo culture, int year, int month)
         {
-            var name = GetDateNames(node, token, culture, year).MonthNames[month - 1];
+            var name = GetName(GetDateNames(node, token, culture, year).MonthNames, month);
             return node.Calendar == DateCalendar.HijriPrefix || token.PrefixName > HijriPrefixName.Locale ? name : LocaleCode.ChangeMonthCase(name, month, node);
+        }
+
+        /// <summary>
+        /// The name of a month. A lunar calendar has a month 14 on one day of some years, such as 18 February 1905. Excel shows the name of the month 13 for it.
+        /// </summary>
+        private static string GetName(string[] names, int month)
+        {
+            return names[Math.Min(month, names.Length) - 1];
         }
 
         /// <summary>
